@@ -1,5 +1,7 @@
 # Hand on the Switch
 
+![31 July 2012 twice, as a simulation: on the left what happened, 807 million people without power, on the right the same day with the AI at the switch, 19 million](docs/opening.gif)
+
 **In July 2012 the lights went out across north India, two days in a row. This plays both days again, with an AI in the control room. All of it is a simulation.**
 
 On 30 July the AI only gives advice, half an hour before the blackout, and in our simulation the grid holds. On 31 July the same advice comes too late, because a phone call takes longer than the grid has left. Then you give the AI the switch, and it holds that day too: 19 million people without power by turns, instead of 807 million.
