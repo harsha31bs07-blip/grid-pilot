@@ -40,7 +40,10 @@ impl Cut {
 pub struct Order { pub cut: Cut, pub over: f64, pub ties: Vec<usize>, pub flow: Vec<f64>, pub limit: Vec<f64>, pub after: Vec<f64>, pub effect: Vec<f64>, pub loss: Vec<f64>, pub most: Vec<f64>, pub total: f64, pub already: f64 }
 
 impl Day {
-    pub fn new(india: &Json, d: &Json) -> Result<Day, String> {
+    pub fn new(india: &Json, d: &Json) -> Result<Day, String> { Day::with(india, d, true) }
+
+    /// corrected: false leaves out the two corrections made after the first comparison with the readings (lines out of service, Bhinmal), so that both results can be shown.
+    pub fn with(india: &Json, d: &Json, corrected: bool) -> Result<Day, String> {
         let buses = india.get("buses").list();
         let region: Vec<String> = india.get("region").list().iter().map(|r| r.text().into()).collect();
         let n = buses.len();
@@ -64,10 +67,10 @@ impl Day {
         let mut lines: Vec<Line> = india.get("lines").list().iter().map(|l| Line { a: l.at(0).int(), b: l.at(1).int(), kv: l.at(2).num(), circuits: l.at(3).num(), x: l.at(5).num(), limit: l.at(6).num() }).collect();
         lines.retain(|l| {
             let (p, q, ends) = (region[l.a].as_str(), region[l.b].as_str(), [l.a, l.b]);
-            (p == q && p != "SR" && !ends.contains(&175) && !ends.contains(&1129) && !(l.kv == 400.0 && ends.contains(&298))) || matches!((p, q), ("ER", "NER") | ("NER", "ER"))
+            (p == q && p != "SR" && !ends.contains(&175) && !ends.contains(&1129) && !(corrected && l.kv == 400.0 && ends.contains(&298))) || matches!((p, q), ("ER", "NER") | ("NER", "ER"))
         });
         // lines that were out of service that day: every one whose two ends we find by name
-        for o in d.get("out").list() {
+        for o in d.get("out").list().iter().filter(|_| corrected) {
             let find = |k: &Json| { let k = k.text().to_lowercase(); (0..n).filter(|&i| k.len() >= 4 && buses[i].at(0).text().to_lowercase().starts_with(&k)).collect::<Vec<_>>() };
             let (p, q, gone) = (find(o.get("ends").at(0)), find(o.get("ends").at(1)), o.get("circuits").num());
             if p.is_empty() || q.is_empty() { continue; }
@@ -124,7 +127,7 @@ impl Day {
     /// The share of a lost tie k that moves to tie t. None: nothing goes around k.
     fn moves(&self, t: usize, k: usize) -> Option<f64> { let own = 1.0 - self.pair(k, k); (t != k && own >= 0.02).then(|| self.pair(t, k) / own) }
     /// What a cut changes on tie t.
-    fn change(&self, t: usize, c: &Cut) -> f64 { self.homes.iter().zip(&c.homes).map(|(h, x)| self.push[t][h.0] * x).sum::<f64>() - self.stations.iter().zip(&c.stations).map(|(s, x)| self.push[t][s.0] * x).sum::<f64>() }
+    pub fn change(&self, t: usize, c: &Cut) -> f64 { self.homes.iter().zip(&c.homes).map(|(h, x)| self.push[t][h.0] * x).sum::<f64>() - self.stations.iter().zip(&c.stations).map(|(s, x)| self.push[t][s.0] * x).sum::<f64>() }
 
     pub fn none(&self) -> Cut { Cut { homes: vec![0.0; self.homes.len()], stations: vec![0.0; self.stations.len()] } }
     pub fn first(&self) -> Vec<Option<f64>> { self.ties.iter().map(|t| Some(t.first)).collect() }

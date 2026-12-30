@@ -1,0 +1,40 @@
+// The Rust engine as the page uses it, the numbers on "How good is it?", and the words that we do not allow ourselves.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { engine } from '../src/engine.js';
+import { Desk } from '../src/desk.js';
+import { blood, check, desk } from '../src/guard.js';
+import { DAYS, people, say, words } from '../src/story.js';
+const file = (f) => readFileSync(new URL('../public/' + f, import.meta.url)), E = await engine(['engine.wasm', 'india.json', 'july.json'].map(file)), R = JSON.parse(file('results.json')), G = await blood(file('guard.wasm'));
+/** One day as the page plays it; returns the most people without power on both sides, in millions. */
+function play(d, mode, stopAfterFirst = false) {
+  const day = E.day(d), room = mode === 'switch' ? new Desk(G) : null; E.clear(0); E.clear(1);
+  const order = (k, minute) => { const p = E.plan(d, k); if (k && p.before <= 1) return p; const go = !room || room.send(E.facts(d, k, p)).sent; if (go) E.send(1, k, minute, room ? 0 : 30); return { ...p, go }; };
+  const first = order(0, day.first); if (stopAfterFirst) room.stop(); const last = order(1, day.last), most = [0, 1].map((s) => { let m = 0; for (let t = 10; t <= day.hours * 60; t += 10) m = Math.max(m, E.moment(d, s, day.start + t).dark); return Math.round(m / 1e6); });
+  return { most, holds: E.holds(d, 1), first, last, day };
+}
+test('the page plays the same numbers that the results page shows', () => {
+  for (const d of [0, 1]) for (const [i, mode] of ['advice', 'switch'].entries()) { const r = play(d, mode), want = R.days[d]; assert.deepEqual(r.most, [want.people[0], want.people[i + 1]]); assert.equal(Math.round(r.first.mw), want.mw); assert.equal(Math.round(100 * r.first.later), want.later); }
+});
+test('by phone the second day is lost, with the switch it holds, and one word from a human takes the switch back', () => {
+  assert.equal(play(1, 'advice').holds, false); assert.equal(play(1, 'switch').holds, true);
+  const r = play(1, 'switch', true); assert.equal(r.last.go, false); assert.equal(r.holds, false); assert.equal(r.most[0], r.most[1]);
+});
+test('no place loses more than half of its power to the AI, and the power stations go down by as much as the homes', () => {
+  for (const d of [0, 1]) for (const k of [0, 1]) {
+    E.day(d); E.plan(d, 0); const p = E.plan(d, k), f = E.facts(d, k, p), sum = (a) => a.reduce((x, y) => x + y, 0);
+    f.order.forEach((x, i) => assert.ok(x >= 0 && x <= f.most[i] + 1e-6)); assert.ok(Math.abs(sum(f.order.slice(0, f.homes)) - sum(f.order.slice(f.homes))) < 0.01);
+  }
+  play(1, 'switch'); assert.ok(E.moment(1, 1, 779).served.every((v) => v >= 0.499));
+});
+test('the guard in JavaScript, the reserve, says the same', () => { E.plan(1, 0); const p = E.plan(1, 1), f = E.facts(1, 1, p); assert.ok(new Desk({ desk, check }).send(f).sent); assert.ok(new Desk(G).send(f).sent); });
+test('numbers in words', () => {
+  assert.deepEqual(people(807e6), ['807', 'million without power']); assert.equal(people(612000)[0], '0.6'); assert.equal(people(3.04e6)[0], '3.0'); assert.equal(words(0), 'Nobody'); assert.equal(words(23.4e6), '23 million');
+});
+test('we never claim more than a simulation', () => {
+  const root = new URL('../', import.meta.url), all = [...readdirSync(new URL('src/', root)).map((f) => 'src/' + f), 'index.html', 'README.md'].map((f) => [f, readFileSync(new URL(f, root), 'utf8')]);
+  for (const [f, text] of all) for (const no of [/would have (saved|prevented|stopped)/i, /runs India.s (power )?grid/i, /\bfirst (ever|in the world|AI)\b/i, /guarantee/i, /provably safe/i]) assert.ok(!no.test(text), `${f}: ${no}`);
+  for (const d of [0, 1]) { const r = play(d, 'advice'), text = say.end({ ok: r.holds, mode: 'advice', first: r.first, last: r.last, day: r.day, d }).join(' '); if (r.holds) assert.match(text, /our simulation/); assert.match(text, /assumptions/); assert.doesNotMatch(text, /NaN|undefined/); }
+  assert.equal(DAYS.length, 2);
+});

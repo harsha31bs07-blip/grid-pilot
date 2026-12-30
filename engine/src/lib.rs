@@ -3,4 +3,5 @@ pub mod flow;
 pub mod json;
 pub mod july;
 pub mod least;
+#[cfg(target_arch = "wasm32")]
 pub mod web;

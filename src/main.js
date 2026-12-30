@@ -1,0 +1,173 @@
+// The page: two sides of the same day. Left what happened, right the same grid with the AI. The engine is asked again for every picture.
+import { engine } from './engine.js';
+import { Desk, guard } from './desk.js';
+import { guardPage } from './guard-page.js';
+import { NightMap } from './map.js';
+import { DAYS, clock, count, people, say, words } from './story.js';
+
+const $ = (q) => document.querySelector(q), el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+const phone = matchMedia('(max-width: 760px)'), calm = matchMedia('(prefers-reduced-motion: reduce)'), HOME = { x: 74.6, y: 22.9, far: 60, tilt: 0.28 }, STEP = 10;
+const file = async (f, how) => { const r = await fetch(`./${f}`); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r[how](); };
+let E, G, map, grid, towns, run = null, share = 0.5, focus = null;
+
+// ---- one day
+function open(d, mode) {
+  const day = E.day(d);
+  E.clear(0); E.clear(1);
+  run = { d, mode, day, t: day.start, far: day.start, playing: true, ended: false, hold: 0, orders: [], next: 0, desk: mode === 'switch' ? new Desk(G) : null, no: false, stopped: false, dirty: true };
+  run.events = [...DAYS[d].news.map(([t, title, text]) => ({ t, go: () => card(title, text) })), { t: day.first, go: first }, { t: day.last, go: last }, { t: day.trip, go: trip }];
+  document.body.dataset.state = 'run'; document.body.classList.remove('ended', 'lost');
+  $('#title').textContent = `Blackout, ${DAYS[d].name}`; $('.right strong').textContent = mode === 'switch' ? 'AI at the switch' : 'AI as adviser'; $('#stop').hidden = mode !== 'switch'; $('#stop').disabled = false; $('#find').value = ''; focus = null;
+  map.lines(day.lines, day.ties.map((t) => t.line)); card(); curves(); split(phone.matches ? 0.42 : 0.5); fly(calm.matches ? 0 : 2.4); button(); labels(true);
+}
+function home() {
+  run = null; focus = null; document.body.dataset.state = 'intro'; document.body.classList.remove('ended', 'lost');
+  map.sides[1].full = null; map.sides[1].planned = false; map.show(1, new Float64Array(map.n).fill(1)); split(0); fly(calm.matches ? 0 : 2);
+}
+function fly(seconds) {
+  const small = phone.matches;
+  if (!run) return map.look(small ? { x: 82.3, y: 9.5, far: 92, tilt: 0.2 } : HOME, seconds);
+  const v = focus ? { x: focus.x, y: focus.y, far: focus.far, tilt: 0.55 } : DAYS[run.d].view;
+  map.look(v, seconds);
+}
+
+function first() {
+  const { d, day, mode } = run, p = (run.first = E.plan(d, 0));
+  if (mode === 'advice') {
+    const row = el('div', undefined, 'row'), yes = el('button', 'Approve', 'yes'), no = el('button', 'Do nothing');
+    yes.onclick = () => { E.send(1, 0, day.first, 30); run.orders.push(0); on(); }; no.onclick = () => { run.no = true; on(); };
+    const on = () => { run.asking = false; run.playing = true; card(); curves(); button(); };
+    row.append(yes, no); run.asking = true; run.playing = false; card(...say.ask(p, day), cuts(p), row); button(); yes.focus({ preventScroll: true });
+  } else order(0, p, say.own(p, day));
+}
+function last() {
+  const { d, day, mode, orders } = run; if (!orders.includes(0)) { if (run.stopped) card(...say.refused()); return; }
+  const p = E.plan(d, 1); if (p.before <= 1) return; // the first cut is still enough
+  run.last = p;
+  if (mode === 'advice') { E.send(1, 1, day.last, 30); orders.push(1); curves(); card(...say.late(p, day)); wait(4); } else order(1, p, say.more(p, day));
+}
+/** The AI's own order: the guard works it out again, and only its yes opens the switches. */
+function order(k, p, text) {
+  const { d, day, desk, orders } = run, r = desk.send(E.facts(d, k, p));
+  if (!r.sent) { card(...say.refused()); return; }
+  E.send(1, k, k ? day.last : day.first, 0); orders.push(k); curves();
+  const list = el('ul', undefined, 'checks');
+  for (const line of ['Readings are fresh', 'You gave the AI the switch', 'Every line stays inside its limit, also if any other one fails', `${r.off}% is off in all, the most it may do is 10%`]) list.append(el('li', line));
+  card(...text, cuts(p), list, el('p', `The guard said yes in ${r.ms} ms.`, 'ms')); wait(5);
+}
+function trip() { const ok = E.holds(run.d, 1); run.ok = ok; card(...say.trip(ok, run.last ?? run.first, run.day, run.d, run.mode)); }
+function end() {
+  const { d, day, mode, ok, no, stopped } = run, small = phone.matches, [a, b] = run.peaks = [0, 1].map((s) => Math.max(...run.curve[s])), where = focus ? ` in ${focus.name}` : '';
+  run.ended = true; run.playing = false; run.far = day.start + day.hours * 60; run.t = day.start + STEP * (run.curve[0].indexOf(a) + 1); run.dirty = true; $('#stop').hidden = true;
+  document.body.classList.add('ended'); document.body.classList.toggle('lost', !ok && b > a / 2);
+  const title = no ? 'You did nothing' : stopped && !ok ? 'You took the switch back' : !ok ? 'The advice came too late' : a < 5e4 ? `The lights stayed on${where}` : `${words(b)} without power${where}, instead of ${words(a)}`;
+  const about = say.end({ ...run, small }).map((t, i) => el('p', t, i ? 'dim' : undefined)), row = el('div', undefined, 'row'), add = (text, go, cls) => { const b = el('button', text, cls); b.onclick = go; row.append(b); };
+  if (d === 0) add('The next day', () => open(1, 'advice'), 'yes'); else if (!ok) add('Give the AI the switch', () => open(1, 'switch'), 'yes'); else add('Can you trick the guard?', trick, 'yes');
+  add('Back to the start', home);
+  if (small) { const more = el('details'); more.append(el('summary', 'What this shows, and what it leaves out'), ...about); card(title, undefined, row, more); } else card(title, undefined, ...about, row);
+  fly(small ? 1.2 : 0); button();
+}
+
+function card(title, text, ...rest) { const c = $('#card'); c.replaceChildren(); if (title) { c.append(el('h2', title)); if (text) c.append(el('p', text)); c.append(...rest); } }
+function cuts(p) { const ul = el('ul', undefined, 'cuts'); for (const [state, mw] of p.states.filter((s) => s[1] > 20).slice(0, 4)) { const li = el('li'); li.append(el('b', count(mw)), `MW in ${state}`); ul.append(li); } return ul; }
+/** Stop for a moment, so that the card can be read. A tap or Play goes on at once. */
+function wait(seconds) { run.hold = seconds; button(); }
+const button = () => { $('#play').textContent = run.ended ? 'Again' : run.playing && !run.hold ? 'Pause' : 'Play'; };
+
+// ---- people
+/** People without power on one side, in the place that is looked at. */
+function dark(side, minute) {
+  const m = E.moment(run.d, side, minute); if (!focus) return m.dark;
+  return focus.town ? focus.people * (1 - focus.fed.reduce((s, [i, k]) => s + k * m.served[i], 0)) : grid.buses.reduce((s, b, i) => (b[4] === focus.name ? s + b[5] * (1 - m.served[i]) : s), 0);
+}
+function curves() {
+  const { day } = run, n = (day.hours * 60) / STEP; run.curve = [0, 1].map((s) => Array.from({ length: n }, (_, k) => dark(s, day.start + STEP * (k + 1)))); run.dirty = true;
+  const top = Math.max(1, ...run.curve[0], ...run.curve[1]), path = (c) => 'M0,58' + c.map((v, k) => `L${((k + 1) / n) * 1000},${(58 - (54 * v) / top).toFixed(1)}`).join(''), mark = (t) => { const x = ((t - day.start) / (day.hours * 60)) * 1000; return `<path class="mark" d="M${x},14V58"/>`; };
+  $('#line').innerHTML = `<clipPath id="until"><rect x="0" y="-4" height="70" width="0"/></clipPath><path class="mark" d="M0,58H1000"/>${mark(day.first)}${mark(day.trip)}<g clip-path="url(#until)"><path class="a" d="${path(run.curve[0])}"/><path class="b" d="${path(run.curve[1])}"/></g><path class="now" d="M0,2V58"/>`;
+}
+
+// ---- every picture
+function step(dt) {
+  const { day } = run, stop = day.start + day.hours * 60;
+  if (run.hold) { run.hold = Math.max(0, run.hold - dt); if (!run.hold) button(); }
+  else if (run.playing) {
+    const t = run.t, speed = t < day.first - 20 ? (day.first - day.start) / 5 : t < day.trip ? 9 : t < day.trip + 25 ? 12 : 130, to = Math.min(stop, t + speed * dt), e = run.events[run.next];
+    if (e && e.t <= to) { run.t = e.t; run.next++; run.far = Math.max(run.far, run.t); e.go(); } else run.t = to; // one event at a time, also after a long pause of the browser
+    run.far = Math.max(run.far, run.t); run.dirty = true; if (run.t >= stop) end();
+  }
+  if (!run.dirty) return; run.dirty = false;
+  $('#clock b').textContent = clock(run.t);
+  [$('.left'), $('.right')].forEach((box, s) => {
+    const m = E.moment(run.d, s, run.t); map.show(s, m.served, m.full); map.sides[s].planned = s === 1 && (run.ok || run.t < day.trip); run.served ??= []; run.served[s] = m.served.slice();
+    const [n, unit] = people(run.ended ? run.peaks[s] : dark(s, run.t)); box.children[1].textContent = n; box.children[2].textContent = run.ended ? unit.replace('without power', 'at the worst moment') : unit;
+  });
+  const x = ((run.t - day.start) / (day.hours * 60)) * 1000; $('#until rect').setAttribute('width', run.ended ? 1000 : x); $('#line .now').setAttribute('d', `M${x},2V58`);
+}
+const pool = [];
+let looked = 0;
+function labels(now) {
+  if (!run || (!now && performance.now() - looked < (map.from ? 0 : 120))) return; looked = performance.now();
+  const taken = [...document.querySelectorAll('header, #clock, .score, #card, #play, #stop')].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }).filter((r) => r[2] > r[0]), most = phone.matches ? 6 : 13; let k = 0;
+  for (const pane of map.panes) {
+    let shown = 0; const list = focus?.town ? [focus.town, ...towns] : towns;
+    for (const t of list) {
+      if (shown >= most) break;
+      const [x, y, ok] = map.place(t[2], t[3], pane), W = innerWidth, H = innerHeight, wide = t[0].length * 8 + 14; if (!ok || x < pane.x * W + 6 || x + wide > (pane.x + pane.w) * W || y < pane.y * H + 10 || y > (pane.y + pane.h) * H - 8) continue;
+      const box = [x, y - 11, x + wide, y + 11]; if (taken.some((b) => b[0] < box[2] + 14 && b[2] > box[0] - 14 && b[1] < box[3] + 7 && b[3] > box[1] - 7)) continue;
+      const span = (pool[k] ??= $('#labels').appendChild(el('span'))), power = run.served ? t[5].reduce((s, [i, q]) => s + q * run.served[pane.side][i], 0) : 1; k++; shown++; taken.push(box);
+      span.hidden = false; if (span.textContent !== t[0]) span.textContent = t[0]; span.style.transform = `translate(${x + 8}px, ${y - 12}px)`; span.className = power < 0.5 ? 'off' : t === focus?.town ? 'you' : '';
+    }
+  }
+  for (; k < pool.length; k++) pool[k].hidden = true;
+}
+let before = performance.now();
+function loop(now) {
+  const dt = Math.min(0.1, (now - before) / 1000); before = now;
+  if (run) step(dt);
+  map.draw(calm.matches ? 0 : now / 1000, dt); labels(); requestAnimationFrame(loop);
+}
+
+// ---- controls
+function split(v) {
+  share = v; const small = phone.matches, d = $('#divider');
+  map.panes = !run ? [{ side: 1, x: 0, y: 0, w: 1, h: 1 }] : small ? [{ side: 0, x: 0, y: 0, w: 1, h: v, up: -0.2 }, { side: 1, x: 0, y: v, w: 1, h: 1 - v, up: 0.24 }] : [{ side: 0, x: 0, y: 0, w: v, h: 1 }, { side: 1, x: v, y: 0, w: 1 - v, h: 1 }];
+  d.style.left = small ? '' : `${v * 100}%`; d.style.top = small ? `${v * 100}%` : ''; d.setAttribute('aria-valuenow', Math.round(v * 100));
+}
+const drag = (node, go) => { node.addEventListener('pointerdown', (e) => { node.setPointerCapture(e.pointerId); go(e); }); node.addEventListener('pointermove', (e) => { if (node.hasPointerCapture(e.pointerId)) go(e); }); };
+const cap = (v, a, b) => Math.min(b, Math.max(a, v));
+drag($('#divider'), (e) => split(cap(phone.matches ? e.clientY / innerHeight : e.clientX / innerWidth, 0.12, 0.88)));
+$('#divider').addEventListener('keydown', (e) => { const k = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]; if (k) { e.preventDefault(); split(cap(share + k * 0.04, 0.12, 0.88)); } });
+/** Back in time, or anywhere once the day is over. What has not happened yet cannot be skipped. */
+function seek(t) { if (run.asking) return; run.t = cap(t, run.day.start, run.far); run.hold = 0; run.dirty = true; button(); }
+drag($('#line'), (e) => { const r = $('#line').getBoundingClientRect(); seek(run.day.start + ((e.clientX - r.left) / r.width) * run.day.hours * 60); });
+$('#line').addEventListener('keydown', (e) => { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (k) { e.preventDefault(); seek(run.t + k * 20); } });
+function play() { if (run.asking) return; if (run.ended) return open(run.d, run.mode); if (run.hold) { run.hold = 0; run.playing = true; } else run.playing = !run.playing; button(); }
+$('#play').onclick = play;
+$('#card').addEventListener('click', (e) => { if (run.hold && !e.target.closest('button')) play(); });
+addEventListener('keydown', (e) => { if (e.key === ' ' && run && !e.target.closest('button, input, dialog')) { e.preventDefault(); play(); } });
+$('#stop').onclick = () => { run.desk.stop(); run.stopped = true; $('#stop').disabled = true; if (run.hold) play(); };
+function trick() { E.plan(1, 0); const p = E.plan(1, 1); if (run?.d === 1 && run.mode === 'advice') curves(); guardPage($('#guard'), { ...G, facts: { ...E.facts(1, 1, p), lines: p.lines, mw: p.mw } }); }
+$('#trick').onclick = trick;
+$("#how").onclick = async () => (await import("./about.js")).about($("#about"));
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+for (const b of document.querySelectorAll('[data-day]')) b.onclick = () => { if (E) open(+b.dataset.day, 'advice'); };
+$('#find').addEventListener('change', () => {
+  const want = $('#find').value.trim().toLowerCase(), t = towns.find((x) => `${x[0]}, ${x[1]}`.toLowerCase() === want) ?? towns.find((x) => x[0].toLowerCase() === want), state = [...new Set(grid.buses.map((b) => b[4]))].find((s) => s.toLowerCase() === want);
+  if (state) { const at = grid.buses.filter((b) => b[4] === state), mid = (k) => (Math.min(...at.map((b) => b[k])) + Math.max(...at.map((b) => b[k]))) / 2, size = Math.max(...[2, 3].map((k) => Math.max(...at.map((b) => b[k])) - Math.min(...at.map((b) => b[k])))); focus = { name: state, x: mid(2), y: mid(3) - 0.2, far: cap(size * 2.6, 6, 30) }; }
+  else focus = t ? { name: t[0], town: t, people: t[4], fed: t[5], x: t[2], y: t[3] - 0.1, far: 5 } : null;
+  fly(calm.matches ? 0 : 1.6); curves(); if (run.ended) end(); if (t || state) $('#find').blur();
+});
+let small = phone.matches;
+addEventListener('resize', () => { if (!map) return; if (small !== phone.matches) { small = phone.matches; split(run ? (small ? 0.42 : 0.5) : 0); if (run?.ended) end(); } fly(0); labels(true); });
+
+// ---- start
+try {
+  $('#wait').textContent = 'Loading the grid';
+  const [code, india, july, land, lights, places, g] = await Promise.all([file('engine.wasm', 'arrayBuffer'), file('india.json', 'arrayBuffer'), file('july.json', 'arrayBuffer'), file('map/land.json', 'json'), file('map/lights.bin', 'arrayBuffer'), file('map/places.json', 'json'), guard(fetch('./guard.wasm'))]);
+  grid = JSON.parse(new TextDecoder().decode(new Uint8Array(india))); towns = places; G = g;
+  map = new NightMap($('#map'), { lights: new Uint8Array(lights), land, buses: grid.buses }); E = await engine([code, india, july]);
+  $('#towns').append(...[...new Set(grid.buses.map((b) => b[4]))].sort().map((s) => new Option(s)), ...towns.slice(0, 600).map((t) => new Option(`${t[0]}, ${t[1]}`)));
+  split(0); fly(0); requestAnimationFrame(loop); $('#wait').textContent = '';
+  // for tests and for the film: open a day, or go straight to its end
+  window.hand = { open, get run() { return run; }, skip() { while (run && !run.ended && !run.asking) { run.hold = 0; run.playing = true; step(0.05); } } };
+} catch (e) { console.error(e); $('#wait').textContent = `This page could not start: ${e.message}`; }

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Hand on the Switch</title>
+    <meta name="description" content="India’s two great blackouts of 2012, played again with an AI in the control room. In a simulation of the Indian grid, built from public data." />
+    <meta name="theme-color" content="#080c0a" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body data-state="intro">
+    <canvas id="map" aria-label="Night map of India: every light is a place where people live"></canvas>
+    <div id="labels" aria-hidden="true"></div>
+
+    <main id="intro">
+      <h1>Hand on the Switch</h1>
+      <p class="lead">In July 2012 the lights went out across north India, two days in a row. Our AI gets the same grid, half an hour before. In our simulation its advice saves one day. With its hand on the switch, it saves both.</p>
+      <div class="days"><button type="button" data-day="0" class="go"><b>30 July 2012</b><span>The first blackout</span></button><button type="button" data-day="1"><b>31 July 2012</b><span>One day later</span></button></div>
+      <div class="more"><button type="button" id="trick">Can you trick the guard?</button><button type="button" id="how">How good is it?</button></div>
+      <p class="small">A simulation of India’s power grid, built from public data and the two official reports. The engine is written in Rust, the guard in Blood, and everything you see is worked out in your browser right now.</p>
+      <p id="wait" class="small" role="status"></p>
+    </main>
+
+    <header><b>Hand on the Switch</b><span id="title"></span><input id="find" list="towns" placeholder="Your town or state" aria-label="Your town or state" autocomplete="off" /><datalist id="towns"></datalist></header>
+    <div id="clock"><b></b><span>Indian time</span></div>
+    <div class="score left"><strong>What happened</strong><b>0</b><span></span></div>
+    <div class="score right"><strong></strong><b>0</b><span></span></div>
+    <div id="divider" role="slider" tabindex="0" aria-label="Move the line between the two sides" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <section id="card" aria-live="polite"></section>
+    <footer><button type="button" id="play">Pause</button><button type="button" id="stop" hidden>Take the switch back</button><svg id="line" viewBox="0 0 1000 60" preserveAspectRatio="none" role="slider" tabindex="0" aria-label="Time of the day"></svg></footer>
+
+    <dialog id="guard"><form method="dialog"><h2>The guard</h2><button>Close</button></form><div class="text"></div></dialog>
+    <dialog id="about"><form method="dialog"><h2>How good is it?</h2><button>Close</button></form><div class="text"></div></dialog>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

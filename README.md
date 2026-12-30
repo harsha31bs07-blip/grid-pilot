@@ -1,0 +1,55 @@
+# Hand on the Switch
+
+**In July 2012 the lights went out across north India, two days in a row. This plays both days again, with an AI in the control room. All of it is a simulation.**
+
+On 30 July the AI only gives advice, half an hour before the blackout, and in our simulation the grid holds. On 31 July the same advice comes too late, because a phone call takes longer than the grid has left. Then you give the AI the switch, and it holds that day too: 23 million people without power by turns, instead of 807 million.
+
+An AI should not get that switch without a check. So a second, separate program works out every order again, and only its yes opens the switches. You can try to trick it.
+
+| Million people without power at the worst moment | What happened | AI as adviser | AI at the switch |
+| --- | --- | --- | --- |
+| 30 July 2012 | 436 | 20 | 20 |
+| 31 July 2012 | 807 | **807** | 23 |
+
+People are counted as they live there today. "What happened" comes from the two official reports, the rest is our simulation.
+
+## How it works
+
+- **The grid.** 1,399 substations, 3,276 lines and 1,042 power stations from public data, set back to what stood in July 2012.
+- **The engine, in Rust** (`engine/`). It has no outside packages: a JSON reader, the power flow, and our own optimiser that looks for the smallest cut which lets the grid lose any one line. The AI reads the meters about half an hour before the blackout (02:00 and 12:30) and once more just before it (02:30 and 12:57), and never sees what comes later.
+- **The guard, in Blood** (`guard/`). Blood is a new language for code that has to be right. The guard checks each order line by line, and keeps five rules about who may do what. Blood's model checker went through all 5,412 states and 119,064 moves without finding a way around them. Take one rule away and it finds one.
+- **The page** (`src/`) is plain JavaScript with our own small WebGL map, without a framework. Nothing is recorded: the Rust engine works out every picture in the browser while you watch.
+
+## How good is it?
+
+- **Against real readings.** Without being told the readings, our grid agrees with them at 0.76 (30 July) and 0.68 (31 July), where 1 is perfect, on 16 connections each. In a first comparison it was 0.60 and 0.67; then we corrected two mistakes, lines that the report lists as out of service and a station that was not built yet.
+- **When things go wrong.** 6,000 more runs of 31 July: with three in ten places not obeying, the grid could still lose any one line in all 1,000 runs. With every reading about 3% off, in 824 of 1,000; with 5%, in 712.
+- **What it leaves out.** Voltage and frequency, which a real control room needs. Hospitals, dams, factories and trains that need power first. Many real limits, which are not public; we set them by the usual rule for long lines. That a cut by phone takes 30 minutes and lasts six hours is our assumption. After 12:57 on 31 July no reading exists to check our result against.
+
+Every number on the page "How good is it?" is written by one program: `cargo run --release --manifest-path engine/Cargo.toml --bin results`.
+
+## Why
+
+After 2012, an automatic cut-off was installed for the lines from Gwalior to Agra that the AI watches here. The rules tell every state to build a scheme that sheds load by itself. In 2015 the regulator found that most states had none that worked, and in 2023 Delhi's was still not fully automatic. The switch is wanted. What is missing is something that knows how much, where and when, and that people can trust with it.
+
+## Run it
+
+```sh
+npm install
+npm run dev
+```
+
+The two WebAssembly files are in `public/`. To build them again: `sh tools/engine.sh` (Rust with `wasm32-unknown-unknown`, we used 1.100.0) and `sh tools/guard.sh` (Blood 0.0.28 and LLVM). Tests: `npm test` and `cargo test --release --manifest-path engine/Cargo.toml`.
+
+## What was made when
+
+hackmas started on 30 December 2026 at 18:00 IST. That afternoon, before the start, we made a prototype in JavaScript with other parts, and prepared the data: the grid, the two days, the map and the borders (`data/prepared/`, `public/map/`). This repository began after the start. The engine, the guard, the page and the map were written after 18:00. The guard was written that evening inside the prototype's folder and moved here.
+
+It was built with Claude Code by one student.
+
+## Sources
+
+- Enquiry committee, *Report on the grid disturbances on 30th July 2012 and 31st July 2012*; Central Electricity Regulatory Commission, orders of 2012 and order 5/SM/2014; Northern Regional Power Committee, agenda of 24 August 2023.
+- Lines, substations, power stations: © OpenStreetMap contributors (ODbL). Power stations and demand: Central Electricity Authority.
+- People: WorldPop (CC BY 4.0). Towns: GeoNames (CC BY 4.0). Borders: DataMeet (CC BY 4.0). Neighbours: Natural Earth.
+- Font: Anek Latin (OFL).
