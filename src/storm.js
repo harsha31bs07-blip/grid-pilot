@@ -196,29 +196,40 @@ export function paint(canvas, map, panes, { line, run, step, seconds, bent }) {
           c.stroke();
         } // here the way can be taken and bent
       draw([...run.path.slice(0, i + 1), [eye.lon, eye.lat]], 'rgba(190, 225, 235, .55)', 1.5);
-      const [x, y] = at([eye.lon, eye.lat]),
-        [x2] = at([eye.lon + eye.reach / 102, eye.lat]),
-        R = Math.max(14, x2 - x),
-        power = Math.min(1, eye.wind / 40);
-      if (eye.wind > 8)
-        for (let arm = 0; arm < 5; arm++) {
-          // five arms that turn against the clock, as north of the equator
-          c.beginPath();
-          for (let k = 0; k <= 26; k++) {
-            const q = k / 26,
-              r = R * (0.1 + 0.9 * q),
-              w = (arm / 5) * 2 * Math.PI + 3.4 * (1 - q) ** 1.3 * -1 - seconds * 1.5,
-              px = x + r * Math.cos(w),
-              py = y + r * Math.sin(w) * 0.93;
-            k ? c.lineTo(px, py) : c.moveTo(px, py);
-          }
-          c.setLineDash([]);
-          c.strokeStyle = `rgba(196, 232, 242, ${0.5 * power})`;
-          c.lineWidth = Math.max(1.5, R * 0.03);
-          c.stroke();
-        }
+      cyclone(c, at, eye, seconds);
     }
     c.restore();
+  }
+}
+/** The storm itself: five arms that turn against the clock, as north of the equator. at: a place to a point of the page. */
+export function cyclone(c, at, eye, seconds) {
+  const [x, y] = at([eye.lon, eye.lat]),
+    [x2] = at([eye.lon + eye.reach / 102, eye.lat]),
+    R = Math.max(14, x2 - x),
+    power = Math.min(1, eye.wind / 40);
+  if (eye.wind <= 8) return;
+  c.setLineDash([]);
+  c.lineCap = c.lineJoin = 'round';
+  const g = c.createRadialGradient(x, y, 0, x, y, R);
+  g.addColorStop(0, `rgba(196, 226, 230, ${0.3 * power})`);
+  g.addColorStop(1, 'rgba(196, 226, 230, 0)');
+  c.fillStyle = g;
+  c.beginPath();
+  c.arc(x, y, R, 0, 7);
+  c.fill();
+  for (let arm = 0; arm < 5; arm++) {
+    c.beginPath();
+    for (let k = 0; k <= 26; k++) {
+      const q = k / 26,
+        r = R * (0.1 + 0.9 * q),
+        w = (arm / 5) * 2 * Math.PI + 3.4 * (1 - q) ** 1.3 * -1 - seconds * 1.5,
+        px = x + r * Math.cos(w),
+        py = y + r * Math.sin(w) * 0.93;
+      k ? c.lineTo(px, py) : c.moveTo(px, py);
+    }
+    c.strokeStyle = `rgba(206, 232, 236, ${0.5 * power})`;
+    c.lineWidth = Math.max(1.5, R * 0.03);
+    c.stroke();
   }
 }
 /** What the big numbers show: everybody without power, and how many of them the storm itself cut off. */

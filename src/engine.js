@@ -78,6 +78,17 @@ export async function engine(files) {
     storm(way, seed) {
       return e.storm(...give(new TextEncoder().encode(JSON.stringify(way))), seed);
     },
+    /** Free play: today's grid in quiet air, for as long as somebody plays. */
+    free(seed) {
+      e.today();
+      lines = text().length / 2;
+      e.free_play(seed);
+    },
+    /** Something breaks: { lines, hours }, { station, hours }, { heat: [lon, lat, km, share] } or { storm: [[lon, lat], ...] } */
+    trouble(what) {
+      if (!e.trouble(...give(new TextEncoder().encode(JSON.stringify(what))))) throw new Error('This cannot break.');
+    },
+    tick: () => e.trouble_tick(),
     /** Ten more minutes on one side. ask(order, facts) says yes or no to what the AI wants; without it the AI stays silent. */
     step(side, ask) {
       let yes = 0;

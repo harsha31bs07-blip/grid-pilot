@@ -29,19 +29,29 @@ export class Spot {
     this.now = { town, side: pane.side, main, past, way: null, power: null };
     const lit = this.power('goal') > 0.03;
     this.now.way = lit ? this.ways.back(main, full, past) : { places: [main], lines: [], station: null };
-    this.line = el('p');
-    const b = el('button', 'Count only this place');
-    b.type = 'button';
+    const b = el('button', 'Count only this place'),
+      off = el('button', 'Close');
+    b.type = off.type = 'button';
     b.onclick = () => {
       this.close();
       only(town);
     };
+    off.onclick = () => this.close();
+    const both = el('dl');
+    this.lines = [0, 1].map((k) => {
+      const d = el('dd');
+      both.append(el('dt', document.querySelectorAll('.score strong')[k].textContent), d);
+      return d;
+    });
+    this.told = [null, null];
+    const row = el('div', undefined, 'row');
+    row.append(b, off);
     box.replaceChildren(
       el('h3', town[0]),
       el('small', `${town[1]}, ${count(Math.round(town[4] / 1000) * 1000)} people`),
-      this.line,
+      both,
       (this.text = el('p', this.ways.tell(this.now.way, past), 'dim')),
-      b,
+      row,
     );
     box.hidden = false;
   }
@@ -50,8 +60,8 @@ export class Spot {
     $('#spot').hidden = true;
   }
   /** The share of the homes with power: as the lights are now, or as they will be when they have stopped fading. */
-  power(which = 'shown') {
-    const { town, side } = this.now,
+  power(which = 'shown', side = this.now.side) {
+    const { town } = this.now,
       lit = this.map.sides[side][which];
     return town[5].reduce((s, [i, k]) => s + k * lit[i], 0);
   }
@@ -67,38 +77,25 @@ export class Spot {
         this.text.textContent = this.ways.tell(way, past);
       }
     }
-    const { town, side, way } = this.now,
+    const { side, way } = this.now,
       pane = this.map.panes.find((p) => p.side === side);
     if (!pane) return this.close();
     const power = Math.round(this.power() * 100),
-      box = $('#spot'),
       at = (p) => this.map.place(p[0], p[1], pane),
-      [x, y, ok] = at([town[2], town[3]]),
       W = innerWidth,
       H = innerHeight;
     c.save();
     c.beginPath();
     c.rect(pane.x * W, pane.y * H, pane.w * W, pane.h * H);
     c.clip();
-    drawWay(c, at, this.map.buses, way, seconds, power > 3);
+    drawWay(c, at, this.map, way, seconds, power > 3);
     c.restore();
-    if (power !== this.now.power) {
-      this.now.power = power;
-      this.line.textContent =
-        power > 99
-          ? 'The lights are on.'
-          : power > 3
-            ? `${power}% of the homes have power, the others wait their turn.`
-            : 'No power.';
-      this.line.className = power > 99 ? 'yes' : power > 3 ? 'part' : 'no';
-    }
-    if (!ok) return;
-    const w = box.offsetWidth,
-      h = box.offsetHeight,
-      left = x + 22 + w < (pane.x + pane.w) * W - 8 ? x + 22 : x - 22 - w,
-      end = way.places.at(-1),
-      far = at([this.map.buses[end][2], this.map.buses[end][3]]),
-      top = way.lines.length ? (far[1] > y ? y - h - 14 : y + 14) : y - h / 2; // never on top of the way
-    box.style.transform = `translate(${Math.min(W - w - 8, Math.max(8, left))}px, ${Math.min(H - h - 90, Math.max(left < 260 ? 96 : 8, top))}px)`;
+    this.lines.forEach((line, k) => {
+      const v = Math.round(this.power('shown', k) * 100);
+      if (v === this.told[k]) return;
+      this.told[k] = v;
+      line.textContent = v > 99 ? 'The lights are on' : v > 3 ? `${v}% of the homes have power` : 'No power';
+      line.className = v > 99 ? 'yes' : v > 3 ? 'part' : 'no';
+    });
   }
 }

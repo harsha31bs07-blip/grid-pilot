@@ -4,6 +4,8 @@ import { Desk, guard } from './desk.js';
 import { guardPage } from './guard-page.js';
 import { labels } from './labels.js';
 import { NightMap } from './map.js';
+import { Free } from './free.js';
+import { draw, icon } from './icons.js';
 import { forecast, report, rings, spots } from './now.js';
 import { Opening } from './opening.js';
 import { $, calm, cap, card, el, overlay, phone, row } from './page.js';
@@ -13,12 +15,12 @@ import { feel, sound } from './sound.js';
 import { Spot } from './spot.js';
 import { LONG, REAL, StormRun, paint, split as shares } from './storm.js';
 import { DAYS, clock, count, people, say, words } from './story.js';
-import { Touch } from './touch.js';
 import { Turn } from './turn.js';
 import { Ways } from './way.js';
 
-const HOME = { x: 74.6, y: 22.9, far: 60, tilt: 0.28 },
-  HOME_PHONE = { x: 82.3, y: 9.5, far: 92, tilt: 0.2 },
+const HOME = { x: 82.6, y: 22.9, far: 72, tilt: 0 },
+  HOME_PHONE = { x: 82.3, y: 22.6, far: 66, tilt: 0 },
+  WHOLE = { x: 82.6, y: 22.7, far: 70, tilt: 0 },
   STEP = 10; // minutes from one point of the curve to the next
 const LATER = 1,
   ALONE = 2,
@@ -35,10 +37,11 @@ let E,
   land,
   towns,
   ways,
-  touch,
   spot,
   lever,
   big = null; // what is loaded once
+let play_ = null, // free play, made at its first use
+  slide = null; // the line between the sides, when it moves by itself
 let run = null,
   turn = null,
   opening = null,
@@ -50,12 +53,35 @@ let run = null,
   storms = null,
   free = false,
   start = null,
-  townAt = null;
+  townAt = null,
+  taken = false,
+  let_go = 0,
+  files = null; // the engine's files once more, for free play
 const state = (name) => {
   document.body.dataset.state = name;
-  document.body.classList.remove('ended', 'lost');
+  document.body.dataset.kind = run?.kind ?? 'july';
+  document.body.classList.remove('ended', 'lost', 'low');
+  if (run?.kind !== 'free') play_?.leave();
+  if (run?.kind !== 'free') document.body.classList.remove('armed');
   spot?.close();
+  if (lever) lever.at();
 };
+/** The names of the two sides, on the map and over the numbers. */
+const sides = (a, b) => {
+  $('.left strong').textContent = $('#sides span:first-child').textContent = a;
+  $('.right strong').textContent = $('#sides span:last-child').textContent = b;
+};
+/** The part of the page that belongs to the map: the panel and the start text cover the rest. */
+function room() {
+  const small = phone.matches,
+    p = $('#panel').getBoundingClientRect(),
+    intro = document.body.dataset.state === 'intro';
+  if (document.body.dataset.state === 'opening') return {};
+  if (intro) return small ? { bottom: innerHeight * 0.5, top: 36 } : { left: Math.min(620, innerWidth * 0.36) };
+  return small ? { bottom: p.height, top: 56 } : { right: p.width };
+}
+/** How many pixels of the page the map has for itself. */
+const wide = () => (phone.matches || !run ? innerWidth : innerWidth - $('#panel').offsetWidth);
 
 // ---- one day of July 2012
 function begin(d, mode, day) {
@@ -92,16 +118,14 @@ function begin(d, mode, day) {
   $('#title').textContent = `Blackout, ${DAYS[d].name}`;
   $('#clock span').textContent = 'Indian time';
   $('#find').value = '';
-  $('.left strong').textContent = 'What happened';
-  $('.right strong').textContent = { switch: 'AI at the switch', advice: 'AI as adviser', you: 'You at the switch' }[
-    mode
-  ];
+  sides('What happened', { switch: 'AI at the switch', advice: 'AI as adviser', you: 'You at the switch' }[mode]);
   $('#lever').hidden = mode === 'you';
   lever.set(mode === 'switch');
   map.lines(
     day.lines,
     day.ties.map((t) => t.line),
   );
+  map.busy = false;
   ways.lines(day.lines, day.limits);
 }
 function open(d, mode) {
@@ -117,7 +141,7 @@ function open(d, mode) {
   ];
   card();
   curves();
-  split(phone.matches ? 0.42 : 0.5);
+  split(0.5);
   fly(calm.matches ? 0 : 2.4);
   button();
   names(true);
@@ -238,7 +262,7 @@ function trip() {
   map.wave(0, lon, lat, begin, 1.6);
   if (!ok) map.wave(1, lon, lat, begin, 1.6);
   if (!free && !focus) {
-    map.look({ x: lon, y: lat + 0.6, far: phone.matches ? 15 : 13, tilt: 0.5 }, 0.9);
+    map.look({ x: lon, y: lat + 0.4, far: 17, tilt: 0.5 }, 0.9);
     run.later.push({ in: begin + 0.35, go: () => fly(1.7, true) });
   }
 }
@@ -303,6 +327,21 @@ function end() {
   if (pull) big.at();
   fly(small ? 1.2 : 0.8, true);
   button();
+  glide([0.86, 1.2], [0.86, 1.4], [0.14, 1.8], [0.14, 1.4], [0.5, 1]); // first all of one side, then all of the other
+}
+/** The line between the sides moves by itself, until somebody takes it: [where, seconds], one after the other. */
+function glide(...way) {
+  slide = calm.matches ? null : { way, t: 0, from: share };
+}
+function gliding(dt) {
+  const [to, seconds] = slide.way[0];
+  slide.t = Math.min(1, slide.t + dt / seconds);
+  split(slide.from + (to - slide.from) * slide.t * slide.t * (3 - 2 * slide.t));
+  if (slide.t < 1) return;
+  slide.way.shift();
+  slide.from = to;
+  slide.t = 0;
+  if (!slide.way.length) slide = null;
 }
 /** The switch itself, big, on the card: pull it over and the day begins again with the AI at it. */
 function bigLever() {
@@ -321,6 +360,10 @@ function bigLever() {
 /** Somebody pulled the switch while a day or a storm is running. */
 function turned(ai) {
   if (!run || run.ended) return;
+  if (run.kind === 'free') {
+    run.give(ai);
+    return sides('Nobody at the switch', ai ? 'AI at the switch' : 'You took it back');
+  }
   run.stopped = !ai;
   if (ai) run.desk.give();
   else run.desk.stop();
@@ -333,7 +376,7 @@ function turned(ai) {
   let rest = false;
   if (ai && run.ok === undefined) {
     // once the line has tripped, no switch changes what happened
-    $('.right strong').textContent = 'AI at the switch';
+    sides('What happened', 'AI at the switch');
     run.handed ||= run.mode === 'advice';
     run.mode = 'switch';
     E.hurry(1, run.far); // what the phone has not reached yet, the switch does at once
@@ -379,11 +422,8 @@ function yours(clocked = true) {
   map.show(1, m.served, m.full, true);
   $('#title').textContent = 'Your turn, 31 July 2012';
   $('#clock span').textContent = 'until the line from Bina trips';
+  $('#lever').hidden = true;
   split(0);
-  map.look(
-    phone.matches ? { x: 78.4, y: 28.8, far: 34, tilt: 0.12 } : { x: 78.6, y: 29.2, far: 27, tilt: 0.16 },
-    calm.matches ? 0 : 1.4,
-  );
   turn = new Turn({
     E,
     G,
@@ -408,6 +448,11 @@ function yours(clocked = true) {
       'yes',
     ]),
   );
+  const see = () => {
+    map.leave(room());
+    map.look({ x: 78.2, y: 30.2, far: phone.matches ? 24 : 27, tilt: 0 }, calm.matches ? 0 : 1.4);
+  };
+  see();
 }
 function finish(d, day, you) {
   const { ai } = you;
@@ -431,7 +476,7 @@ function finish(d, day, you) {
   }
   card(ok ? 'The switches open' : '13:00', ok ? `${count(you.plan.mw)} MW go off, by turns.` : 'No order went out.');
   curves();
-  split(phone.matches ? 0.42 : 0.5);
+  split(0.5);
   fly(calm.matches ? 0 : 1.2);
   wait(1.6);
 }
@@ -469,10 +514,8 @@ function compare({ plan, ai, seconds, late, clocked }) {
 // ---- today's grid: a storm of your own, and the wind of this minute
 function today() {
   const pairs = E.today();
-  map.lines(
-    pairs,
-    pairs.filter((_, i) => i % 2).map((_, i) => i),
-  );
+  map.lines(pairs, []);
+  map.busy = true;
   ways.lines(
     pairs,
     grid.lines.map((l) => l[6]),
@@ -495,10 +538,8 @@ function empty() {
     map.sides[s].planned = false;
   }
   split(0);
-  map.look(
-    phone.matches ? { x: 82.3, y: 17, far: 80, tilt: 0.15 } : { x: 84.5, y: 22.4, far: 56, tilt: 0.2 },
-    calm.matches ? 0 : 1.6,
-  );
+  map.leave(room());
+  map.look(WHOLE, calm.matches ? 0 : 1.6);
 }
 async function now() {
   empty();
@@ -578,14 +619,13 @@ function storm(way, name = null, bend = null) {
     : bend?.from
       ? `Cyclone ${bend.from}, moved by you`
       : 'Your storm, today’s grid';
-  $('.left strong').textContent = 'Nobody at the switch';
-  $('.right strong').textContent = 'AI at the switch';
+  sides('Nobody at the switch', 'AI at the switch');
   $('#clock span').textContent = 'after the start';
   $('#find').value = '';
   if (bend) card('The storm takes your way', 'Everything else is the same as before, also the luck.');
   else card('Bend its way', 'Take the dotted line and pull it somewhere else. The storm starts again and follows.');
   $('#line').innerHTML = '<path class="mark" d="M0,58H1000"/><path class="a"/><path class="b"/><path class="now"/>';
-  split(phone.matches ? 0.42 : 0.46);
+  split(0.5);
   fly(calm.matches ? 0 : 1.2);
   button();
 }
@@ -647,6 +687,69 @@ function stormEnd() {
   button();
 }
 
+// ---- break something: today's grid that runs on and on
+async function freely() {
+  if (!play_) {
+    const [results, storms] = await Promise.all(['free-results.json', 'storm-results.json'].map((f) => file(f, 'json')));
+    play_ = new Free({ grid, map, files, near: nearTown, results, storms: storms.drawn, changed: freeShow });
+    play_.build(freely);
+    play_.reset = freely;
+    play_.hit = (at) => {
+      if (!at) return;
+      const x = map.place(...at)[0] / wide();
+      if (x > 0.08 && x < 0.92) glide([x, 0.7]);
+    };
+  }
+  turn = line = wind = focus = null;
+  free = false;
+  $('#turn').replaceChildren();
+  card();
+  today();
+  const whole = new Float32Array(map.n).fill(1),
+    full = new Float32Array(grid.lines.length).fill(0.3);
+  for (const s of [0, 1]) {
+    map.show(s, whole, full, true);
+    map.sides[s].planned = false;
+  }
+  run = play_;
+  state('run');
+  run.start();
+  $('#title').textContent = 'Break something';
+  $('#clock span').textContent = 'hours';
+  $('#find').value = '';
+  $('#lever').hidden = false;
+  lever.set(true);
+  sides('Nobody at the switch', 'AI at the switch');
+  split(0.5);
+  freeShow();
+  fly(calm.matches ? 0 : 1.4);
+  names(true);
+  button();
+}
+function freeShow() {
+  if (run !== play_) return;
+  $('#clock b').textContent = run.time;
+  $('#line').innerHTML = run.curves();
+}
+function freeStep(dt) {
+  run.tick(dt);
+  numbers();
+}
+/** A big town close to a point: the nearer and the bigger, the better. */
+function nearTown(lon, lat) {
+  let best = towns[0],
+    least = 1e9;
+  for (const t of towns) {
+    const far = Math.hypot((t[2] - lon) * 0.93, t[3] - lat) * 111.2,
+      k = far + 18 * Math.max(0, 6.3 - Math.log10(Math.max(1, t[4]))) ** 2;
+    if (k < least) {
+      least = k;
+      best = t;
+    }
+  }
+  return best[0];
+}
+
 // ---- the start page: the evening of 31 July 2012 twice, with a line between them that can be moved
 function evening() {
   const day = E.day(1),
@@ -676,12 +779,14 @@ function stage() {
     day.lines,
     day.ties.map((t) => t.line),
   );
+  map.busy = false;
   for (const s of map.sides) s.planned = false;
 }
-const rest = () => (phone.matches ? 0.44 : 0.7);
+const rest = () => (phone.matches ? 0.5 : 0.68);
 function home() {
   stage();
   state('intro');
+  sides('31 July 2012', 'The same day with our AI');
   map.show(0, start.happened.served, start.happened.full);
   map.show(1, start.saved.served, start.saved.full);
   split(rest());
@@ -690,7 +795,8 @@ function home() {
 function play8() {
   if (calm.matches) return home();
   stage();
-  map.look(phone.matches ? { x: 82.3, y: 21, far: 74, tilt: 0.2 } : { x: 82, y: 22.4, far: 52, tilt: 0.24 });
+  map.leave({});
+  map.look({ x: 82.3, y: phone.matches ? 19 : 22.4, far: 66, tilt: 0 });
   opening = new Opening({
     map,
     ...start,
@@ -700,6 +806,7 @@ function play8() {
     done: () => {
       opening = null;
       state('intro');
+      sides('31 July 2012', 'The same day with our AI');
       split(rest());
       fly(calm.matches ? 0 : 1.2);
     },
@@ -711,15 +818,15 @@ function play8() {
 function fly(seconds, auto = false) {
   if (auto && free) return;
   free = false;
-  document.body.classList.remove('moved');
-  const small = phone.matches;
-  if (!run) return map.look(small ? HOME_PHONE : HOME, seconds);
-  if (focus) return map.look({ x: focus.x, y: focus.y, far: focus.far, tilt: 0.55 }, seconds);
+  map.leave(room());
+  if (!run) return map.look(document.body.dataset.state === 'intro' ? (phone.matches ? HOME_PHONE : HOME) : WHOLE, seconds);
+  if (focus) return map.look({ x: focus.x, y: focus.y, far: focus.far, tilt: focus.town ? 0.6 : 0.2 }, seconds);
+  if (run.kind === 'free') return map.look(WHOLE, seconds);
   if (run.kind === 'storm') {
     const xs = run.path.map((p) => p[0]),
       ys = run.path.map((p) => p[1]),
       mid = (a) => (Math.min(...a) + Math.max(...a)) / 2;
-    return map.look({ x: cap(mid(xs), 76, 86), y: cap(mid(ys), 16, 26), far: small ? 50 : 46, tilt: 0.3 }, seconds);
+    return map.look({ x: cap(mid(xs), 76, 86), y: cap(mid(ys), 16, 26), far: 46, tilt: 0 }, seconds);
   }
   map.look(DAYS[run.d].view, seconds);
 }
@@ -738,10 +845,14 @@ function wait(seconds) {
   button();
 }
 const button = () => {
-  $('#play').textContent = run.ended ? 'Again' : run.playing && !run.hold ? 'Pause' : 'Play';
+  const [name, text] = run.ended ? ['again', 'Again'] : run.playing && !run.hold ? ['pause', 'Pause'] : ['play', 'Play'];
+  if ($('#play').dataset.now === name) return;
+  $('#play').dataset.now = name;
+  $('#play').innerHTML = icon(name);
+  $('#play').setAttribute('aria-label', text);
 };
 const names = (at = false) =>
-  labels(map, towns, { now: at, focus, hide: !!wind || !!opening || !!turn || !(run || line) });
+  labels(map, towns, { now: at, focus, hide: !!wind || !!opening || !!turn || !(run || line) || map.libre.getZoom() > 9.4 });
 
 // ---- people
 /** What people call a substation: the biggest town that hangs on it. */
@@ -820,6 +931,9 @@ function step(dt) {
     $('#until rect').setAttribute('width', run.ended ? 1000 : x);
     $('#line .now').setAttribute('d', `M${x},2V58`);
   }
+  numbers();
+}
+function numbers() {
   [$('.left'), $('.right')].forEach((box, s) => {
     // the numbers count along with the lights
     const [n, unit] = people(run.ended ? run.peaks[s] : inPlace(map.sides[s].shown)),
@@ -872,6 +986,7 @@ function spark(c, { a, b, at, t, ok }) {
 }
 let before = performance.now();
 function loop(at) {
+  requestAnimationFrame(loop); // before the map draws, so that it never draws twice
   const dt = Math.min(0.1, (at - before) / 1000),
     seconds = calm.matches ? 0 : at / 1000;
   before = at;
@@ -879,8 +994,9 @@ function loop(at) {
   else if (turn) {
     const t = turn.step(dt, map.panes[0]);
     if (t) $('#clock b').textContent = t;
-  } else if (run) run.kind === 'storm' ? stormStep(dt) : step(dt);
-  touch.tick(dt);
+  } else if (run) run.kind === 'free' ? freeStep(dt) : run.kind === 'storm' ? stormStep(dt) : step(dt);
+  if (slide) gliding(dt);
+  map.let(!!(run || wind) && !turn && !opening && !taken);
   map.draw(seconds, dt);
   const windy = run?.kind === 'storm' && run.done,
     { c } = overlay();
@@ -894,48 +1010,26 @@ function loop(at) {
       seconds,
     });
   if (turn) turn.paint(c, (p) => map.place(p[0], p[1], map.panes[0]), seconds);
+  if (run?.kind === 'free') run.paint(c, seconds);
   if (run?.spark) spark(c, run.spark);
   if (spot.now) spot.paint(c, seconds, run?.full[spot.now.side]);
   if (sound.on) sound.grid(run || turn ? map.sides.map((s) => (turn ? map.sides[1] : s).shown) : null);
   names();
-  requestAnimationFrame(loop);
 }
 
 // ---- the line between the two sides, and time
 function split(v) {
   share = v;
-  const small = phone.matches,
-    d = $('#divider'),
-    one = !run || turn,
-    across = one || !small,
-    whole = { x: 0, y: 0, w: 1, h: 1 };
+  const d = $('#divider'),
+    x = (v * wide()) / innerWidth;
   const alone = document.body.dataset.state === 'draw' || document.body.dataset.state === 'turn';
   map.panes = alone
-    ? [
-        {
-          side: 1,
-          ...whole,
-          ...(turn || document.body.dataset.state === 'turn' ? (small ? { up: 0.26 } : { aside: -0.24 }) : {}),
-        },
-      ]
-    : one
-      ? [
-          { side: 0, x: 0, y: 0, w: v, h: 1, whole },
-          { side: 1, x: v, y: 0, w: 1 - v, h: 1, whole },
-        ]
-      : small
-        ? [
-            { side: 0, x: 0, y: 0, w: 1, h: v, up: -0.2 },
-            { side: 1, x: 0, y: v, w: 1, h: 1 - v, up: 0.24 },
-          ]
-        : [
-            { side: 0, x: 0, y: 0, w: v, h: 1 },
-            { side: 1, x: v, y: 0, w: 1 - v, h: 1, aside: run.kind === 'storm' && innerWidth > 1000 ? -0.3 : 0 },
-          ];
-  document.body.classList.toggle('across', across);
-  d.style.left = across ? `${v * 100}%` : '';
-  $('#sides').style.left = `${v * 100}%`;
-  d.style.top = across ? '' : `${v * 100}%`;
+    ? [{ side: 1, x: 0, y: 0, w: 1, h: 1 }]
+    : [
+        { side: 0, x: 0, y: 0, w: x, h: 1 },
+        { side: 1, x, y: 0, w: 1 - x, h: 1 },
+      ];
+  d.style.left = $('#sides').style.left = `${x * 100}%`;
   d.setAttribute('aria-valuenow', Math.round(v * 100));
 }
 const drag = (node, go) => {
@@ -947,9 +1041,11 @@ const drag = (node, go) => {
     if (node.hasPointerCapture(e.pointerId)) go(e);
   });
 };
-const across = () => document.body.classList.contains('across'),
-  edge = () => (run ? 0.12 : 0.03);
-drag($('#divider'), (e) => split(cap(across() ? e.clientX / innerWidth : e.clientY / innerHeight, edge(), 1 - edge())));
+const edge = () => 0.04;
+drag($('#divider'), (e) => {
+  slide = null;
+  split(cap(e.clientX / wide(), edge(), 1 - edge()));
+});
 $('#divider').addEventListener('keydown', (e) => {
   const k = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
   if (k) {
@@ -959,6 +1055,7 @@ $('#divider').addEventListener('keydown', (e) => {
 });
 /** Back in time, or anywhere once the day is over. What has not happened yet cannot be skipped. */
 function seek(t) {
+  if (run.kind === 'free') return;
   if (run.kind === 'storm') {
     run.t = cap(t, 0, run.done - 1);
     run.playing = false;
@@ -985,6 +1082,10 @@ $('#line').addEventListener('keydown', (e) => {
   }
 });
 function play() {
+  if (run.kind === 'free') {
+    run.playing = !run.playing;
+    return button();
+  }
   if (run.asking) return;
   if (run.ended)
     return run.kind === 'storm'
@@ -1021,6 +1122,11 @@ function hands(canvas) {
   const at = (e, pane = map.panes[0]) => map.under(e.clientX, e.clientY, pane);
   let on = null,
     finger = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!before(e)) return;
+    taken = true;
+    map.let(false); // the map keeps still under this finger
+  });
   const near = (e) => {
     // the way of the storm under the finger
     if (run?.kind !== 'storm' || run.ended) return null;
@@ -1047,8 +1153,20 @@ function hands(canvas) {
     return null;
   };
   const before = (e) => {
+    if (on === 'break' && e.pointerType === 'touch') {
+      // a second finger: now both move the map, and nothing breaks
+      run.drop(false);
+      on = null;
+      taken = false;
+      let_go = performance.now();
+      map.let(true);
+      return false;
+    }
     if (on) return true; // one finger at a time
-    if (line) {
+    if (run?.kind === 'free') {
+      if (!run.press(at(e), e.clientX, e.clientY)) return false;
+      on = 'break';
+    } else if (line) {
       on = 'draw';
       line = [at(e)];
     } else if (turn) {
@@ -1071,7 +1189,8 @@ function hands(canvas) {
   };
   canvas.addEventListener('pointermove', (e) => {
     if (on && e.pointerId !== finger) return;
-    if (on === 'draw') {
+    if (on === 'break') run.move?.(at(e), e.clientX, e.clientY);
+    else if (on === 'draw') {
       const p = at(e),
         q = line.at(-1);
       if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.12) line.push(p);
@@ -1098,7 +1217,10 @@ function hands(canvas) {
     if (on && e.pointerId !== finger) return;
     const was = on;
     on = null;
-    if (was === 'draw') {
+    taken = false;
+    if (was) let_go = performance.now();
+    if (was === 'break') run?.drop?.(e.type === 'pointerup');
+    else if (was === 'draw') {
       let far = 0;
       for (let i = 1; i < line.length; i++) far += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
       if (far > LONG && e.type === 'pointerup') storm({ line });
@@ -1122,13 +1244,13 @@ function hands(canvas) {
   };
   canvas.addEventListener('pointerup', done);
   canvas.addEventListener('pointercancel', done);
-  return before;
 }
-function tapped(x, y, pane) {
-  if (!run || turn) return;
+function tapped(x, y) {
+  if (!run || turn || performance.now() - let_go < 80) return;
+  const pane = map.panes.find((p) => x <= (p.x + p.w) * innerWidth) ?? map.panes[0];
   const t = spot.find(x, y, pane);
   if (!t || !run.full[pane.side]) return spot.close();
-  spot.open(t, pane, run.full[pane.side], run.kind !== 'storm', (town) => {
+  spot.open(t, pane, run.full[pane.side], !run.kind, (town) => {
     $('#find').value = `${town[0]}, ${town[1]}`;
     look();
   });
@@ -1152,7 +1274,7 @@ function look() {
   spot.close();
   fly(calm.matches ? 0 : 1.6);
   if (run.kind === 'storm') run.dirty = true;
-  else {
+  else if (!run.kind) {
     curves();
     if (run.ended) end();
   }
@@ -1169,11 +1291,27 @@ $('#mine').onclick = () => {
 $('#how').onclick = async () => (await import('./about.js')).about($('#about'));
 $('#sound').onclick = async () => {
   const on = !sound.on;
-  $('#sound').textContent = on ? 'Sound is on' : 'Sound is off';
+  $('#sound').innerHTML = icon(on ? 'loud' : 'mute');
   $('#sound').setAttribute('aria-pressed', on);
   await sound.set(on);
 };
-$('#whole').onclick = () => fly(calm.matches ? 0 : 0.9);
+$('#whole').onclick = () => {
+  focus = null;
+  $('#find').value = '';
+  if (run && !run.kind) curves();
+  fly(calm.matches ? 0 : 0.9);
+};
+$('#in').onclick = () => map.libre.zoomIn();
+$('#out').onclick = () => map.libre.zoomOut();
+$('#home').onclick = home;
+$('#break').onclick = () => {
+  if (E) freely();
+};
+$('#grip').onclick = () => {
+  document.body.classList.toggle('low');
+  fly(calm.matches ? 0 : 0.4, true);
+};
+draw();
 for (const d of document.querySelectorAll('dialog'))
   d.addEventListener('click', (e) => {
     if (e.target === d) d.close();
@@ -1183,14 +1321,24 @@ for (const b of document.querySelectorAll('[data-day]'))
     if (E) open(+b.dataset.day, 'advice');
   };
 $('#find').addEventListener('change', look);
+// the panel grows and shrinks with its text; on a phone the map makes room for it
+let tall = 0;
+new ResizeObserver(() => {
+  const h = $('#panel').offsetHeight;
+  document.documentElement.style.setProperty('--low', `${phone.matches ? h : 0}px`);
+  if (!map || !phone.matches || Math.abs(h - tall) < 12) return;
+  tall = h;
+  if (run && !turn) fly(calm.matches ? 0 : 0.35, true);
+}).observe($('#panel'));
 let small = phone.matches;
 addEventListener('resize', () => {
   if (!map) return;
   if (small !== phone.matches) {
     small = phone.matches;
-    split(run ? (small ? 0.42 : 0.5) : rest());
+    split(run ? 0.5 : rest());
     if (run?.ended) run.kind === 'storm' ? stormEnd() : end();
   }
+  split(share);
   if (!turn && !opening) fly(0);
   names(true);
 });
@@ -1198,12 +1346,14 @@ addEventListener('resize', () => {
 // ---- start
 try {
   $('#wait').textContent = 'Loading the grid';
-  const [code, india, july, ground, lights, places, g] = await Promise.all([
+  const [code, india, july, ground, night, fed, routes, places, g] = await Promise.all([
     file('engine.wasm', 'arrayBuffer'),
     file('india.json', 'arrayBuffer'),
     file('july.json', 'arrayBuffer'),
     file('map/land.json', 'json'),
-    file('map/lights.bin', 'arrayBuffer'),
+    file(`map/night${phone.matches ? '-small' : ''}.webp`, 'blob').then((b) => createImageBitmap(b, { colorSpaceConversion: 'none' })),
+    file('map/fed.bin', 'arrayBuffer'),
+    file('map/routes.bin', 'arrayBuffer'),
     file('map/places.json', 'json'),
     guard(fetch('./guard.wasm')),
   ]);
@@ -1214,20 +1364,20 @@ try {
     const all = t[5].reduce((s, [, k]) => s + k, 0);
     return [...t.slice(0, 5), t[5].map(([i, k]) => [i, k / all])];
   }); // the shares of the places that feed a town, together one
-  map = new NightMap($('#map'), { lights: new Uint8Array(lights), land: ground, buses: grid.buses });
+  map = await NightMap.make($('#map'), { land: ground, buses: grid.buses, grid, night, fed, routes, mobile: phone.matches });
   E = await engine([code, india, july]);
   ways = new Ways(grid);
   spot = new Spot(map, towns, ways);
   lever = new Lever($('#lever'), turned);
-  touch = new Touch($('#map'), map, {
-    before: hands($('#map')),
-    free: () => !!(run || wind) && !turn,
-    tap: tapped,
-    moved: () => {
+  files = [code.slice(0), india.slice(0), july.slice(0)];
+  hands($('#map'));
+  map.libre.on('click', (e) => tapped(e.point.x, e.point.y));
+  for (const k of ['dragstart', 'zoomstart', 'pitchstart'])
+    map.libre.on(k, (e) => {
+      if (!e.originalEvent) return; // the page itself moves the camera
       free = true;
       document.body.classList.add('moved');
-    },
-  });
+    });
   $('#towns').append(
     ...[...new Set(grid.buses.map((b) => b[4]))].sort().map((s) => new Option(s)),
     ...towns.slice(0, 600).map((t) => new Option(`${t[0]}, ${t[1]}`)),
@@ -1243,6 +1393,7 @@ try {
     storm,
     yours,
     home,
+    freely,
     get run() {
       return run;
     },

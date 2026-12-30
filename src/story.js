@@ -20,7 +20,7 @@ export const words = (x) => {
 export const DAYS = [
   {
     name: '30 July 2012',
-    view: { x: 78.6, y: 26.6, far: 31, tilt: 0.36 },
+    view: { x: 78.8, y: 27.4, far: 36, tilt: 0 },
     dark: 'the whole north went dark. It was using about 36,000 MW.',
     kept: 'Badarpur in Delhi',
     news: [
@@ -34,7 +34,7 @@ export const DAYS = [
   },
   {
     name: '31 July 2012',
-    view: { x: 81.4, y: 25.4, far: 36, tilt: 0.36 },
+    view: { x: 81.8, y: 26.4, far: 40, tilt: 0 },
     dark: 'the north, the east and the north-east went dark, about 48,000 MW.',
     kept: 'parts of Delhi and Kolkata',
     news: [
@@ -78,8 +78,8 @@ export const say = {
         ]
       : [`${clock(day.trip)}: too late`, `As in the reports, ${DAYS[d].dark} The grid could no longer lose a line.`],
   /** The last card: what it shows, then what it leaves out. */
-  end({ ok, no, declined, stopped, late, handed, orders = [], mode, last, seen, day, d, small }) {
-    const [left, right] = small ? ['Above', 'Below'] : ['Left', 'Right'],
+  end({ ok, no, declined, stopped, late, handed, orders = [], mode, last, seen, day, d }) {
+    const [left, right] = ['Left', 'Right'],
       real = `${left}: what happened, from the two official reports.`,
       phone =
         mode === 'you' || (mode === 'switch' && !handed)

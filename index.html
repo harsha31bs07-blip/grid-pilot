@@ -4,38 +4,49 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Hand on the Switch</title>
-    <meta name="description" content="India’s two great blackouts of 2012, played again with an AI in the control room. In a simulation of the Indian grid, built from public data." />
-    <meta name="theme-color" content="#080c0a" />
+    <meta name="description" content="A simulation of India’s power grid. Break it wherever you like: on one side nobody helps, on the other an AI has its hand on the switch." />
+    <meta name="theme-color" content="#050908" />
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body data-state="loading">
-    <canvas id="map" aria-label="Night map of India: every light is a place where people live"></canvas>
+    <div id="map" role="img" aria-label="Night map of India, from a NASA picture, with the power lines"></div>
     <canvas id="over" aria-hidden="true"></canvas>
     <div id="labels" aria-hidden="true"></div>
+    <div id="shade" aria-hidden="true"></div>
+
+    <div id="sides" aria-hidden="true"><span></span><span></span></div>
+    <div id="divider" role="slider" tabindex="0" aria-label="Move the line between the two sides" aria-valuemin="0" aria-valuemax="100"><i></i></div>
 
     <main id="intro">
       <h1>Hand on the Switch</h1>
-      <p class="lead">In July 2012 the lights went out across north India, two days in a row. Our AI gets the same grid, half an hour before. In our simulation its advice saves one day. With its hand on the switch, it saves both.</p>
-      <div class="days"><button type="button" data-day="0" class="go"><b>Start</b><span>30 July 2012, 2 in the morning</span></button><button type="button" id="mine"><b>Your turn</b><span>Can you save the grid by hand?</span></button></div>
-      <details class="more"><summary>More</summary><div><button type="button" data-day="1">31 July 2012</button><button type="button" id="draw">Draw your own storm</button><button type="button" id="now">India now</button><button type="button" id="trick">Can you trick the guard?</button><button type="button" id="how">How good is it?</button></div></details>
-      <p class="small">A simulation of India’s power grid, built from public data and the two official reports. The engine is written in Rust, the guard in Blood, and everything you see is worked out in your browser right now.</p>
+      <p class="lead">India’s power grid, simulated in your browser. Break it wherever you like. On one side nobody helps, on the other our AI has its hand on the switch.</p>
+      <div class="days"><button type="button" id="break" class="go">Break something</button><button type="button" data-day="0">The blackouts of July 2012</button></div>
+      <details class="more"><summary>More</summary><div><button type="button" id="mine">Save the grid by hand</button><button type="button" id="draw">Send a cyclone</button><button type="button" id="now">India’s wind now</button><button type="button" id="trick">Trick the guard</button><button type="button" id="how">How good is it?</button></div></details>
+      <p class="small">Behind it: the evening of 31 July 2012, on the left as it was, on the right in our simulation with the AI. The engine is written in Rust, the guard in Blood.</p>
       <p id="wait" class="small" role="status"></p>
     </main>
-
     <div id="opening" aria-hidden="true"><p class="a"><span>31 July 2012, what happened</span><b>0</b><span>million without power</span></p><p class="b"><span>The same day, our AI at the switch</span><b>0</b><span>million without power</span></p><small>Tap to skip</small></div>
-    <div id="sides" aria-hidden="true"><span>31 July 2012</span><span>The same day with our AI</span></div>
 
-    <button type="button" id="sound" aria-pressed="false">Sound is off</button>
-    <header><b>Hand on the Switch</b><span id="title"></span><input id="find" list="towns" placeholder="Your town or state" aria-label="Your town or state" autocomplete="off" /><datalist id="towns"></datalist><button type="button" id="whole">Whole map</button></header>
-    <div id="clock"><b></b><span>Indian time</span></div>
-    <div class="score left"><strong>What happened</strong><b>0</b><span></span></div>
-    <div class="score right"><strong></strong><b>0</b><span></span></div>
-    <div id="divider" role="slider" tabindex="0" aria-label="Move the line between the two sides" aria-valuemin="0" aria-valuemax="100"><i></i></div>
-    <section id="card" aria-live="polite"></section>
-    <section id="turn"></section>
-    <aside id="spot" aria-live="polite" hidden></aside>
-    <footer><button type="button" id="play">Pause</button><button type="button" id="lever" class="lever" role="switch" aria-checked="false" aria-label="The AI is at the switch"><span>You</span><i></i><span>AI</span></button><svg id="line" viewBox="0 0 1000 60" preserveAspectRatio="none" role="slider" tabindex="0" aria-label="Time of the day"></svg></footer>
+    <div id="search"><i data-icon="find"></i><input id="find" list="towns" placeholder="Town or state" aria-label="Your town or state" autocomplete="off" /><datalist id="towns"></datalist></div>
+    <div id="zoom"><button type="button" id="in" aria-label="Closer" data-icon="plus"></button><button type="button" id="out" aria-label="Further away" data-icon="minus"></button><button type="button" id="whole" aria-label="Whole map" data-icon="whole"></button></div>
+    <p id="credit">Night photo: NASA. Map: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>, <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a></p>
+
+    <div id="panel">
+      <button type="button" id="grip" aria-label="Show less or more"></button>
+      <header><button type="button" id="home" aria-label="Start page" data-icon="back"></button><span id="title"></span><button type="button" id="sound" aria-pressed="false" aria-label="Sound" data-icon="mute"></button></header>
+      <div id="top">
+        <div class="score left"><strong>What happened</strong><b>0</b><span></span></div>
+        <div id="clock"><b></b><span>Indian time</span></div>
+        <div class="score right"><strong></strong><b>0</b><span></span></div>
+      </div>
+      <svg id="line" viewBox="0 0 1000 60" preserveAspectRatio="none" role="slider" tabindex="0" aria-label="Time of the day"></svg>
+      <aside id="spot" aria-live="polite" hidden></aside>
+      <section id="card" aria-live="polite"></section>
+      <section id="turn"></section>
+      <div id="tools" role="group" aria-label="What should break?"></div>
+      <footer><button type="button" id="play" aria-label="Pause"></button><button type="button" id="lever" class="lever" role="switch" aria-checked="false" aria-label="The AI is at the switch"><span>You</span><i></i><span>AI</span></button></footer>
+    </div>
 
     <dialog id="guard"><form method="dialog"><h2>The guard</h2><button>Close</button></form><div class="text"></div></dialog>
     <dialog id="sheet"><form method="dialog"><h2>The order</h2><button type="button" class="print">Print or save as PDF</button><button type="button" class="save">Save as a table</button><button>Close</button></form><div class="text"></div></dialog>

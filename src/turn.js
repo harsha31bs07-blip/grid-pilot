@@ -324,19 +324,15 @@ export class Turn {
       c.stroke();
     }
     if (!this.hot) return;
-    const { lines } = this.day,
-      end = (i) => at([this.buses[i][2], this.buses[i][3]]),
-      draw = (l, style, wide, dash) => {
-        const a = end(lines[2 * l]),
-          b = end(lines[2 * l + 1]);
+    const draw = (l, style, wide, dash) => {
+        const way = this.map.way(l).map(at);
         c.strokeStyle = style;
         c.lineWidth = wide;
         c.setLineDash(dash);
         c.beginPath();
-        c.moveTo(...a);
-        c.lineTo(...b);
+        way.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])));
         c.stroke();
-        return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        return way[way.length >> 1];
       };
     c.lineCap = 'round';
     if (this.hot.lost >= 0 && this.hot.lost !== this.hot.line) {

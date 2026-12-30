@@ -1,7 +1,7 @@
 // The names of the towns on the map: the biggest that fit, never over each other or under a card.
 import { $, el, phone } from './page.js';
 const pool = [],
-  IN_THE_WAY = 'header, #clock, .score, #card, #play, #lever, #spot, .panel, .cord';
+  IN_THE_WAY = 'header, #panel, #search, #zoom, #sides span, #divider i, #credit, .cord';
 let looked = 0;
 
 export function labels(map, towns, { now = false, focus = null, hide = false } = {}) {
@@ -9,7 +9,7 @@ export function labels(map, towns, { now = false, focus = null, hide = false } =
     for (const p of pool) p.hidden = true;
     return;
   }
-  if (!now && performance.now() - looked < (map.from ? 0 : 120)) return;
+  if (!now && performance.now() - looked < (map.flying ? 0 : 120)) return;
   looked = performance.now();
   const most = phone.matches ? 6 : 13,
     W = innerWidth,
@@ -20,6 +20,7 @@ export function labels(map, towns, { now = false, focus = null, hide = false } =
       return [r.left, r.top, r.right, r.bottom];
     })
     .filter((r) => r[2] > r[0]);
+  const past = []; // a town that finds no room keeps its small neighbours from standing for it
   let k = 0;
   for (const pane of map.panes) {
     const lit = map.sides[pane.side].shown;
@@ -31,11 +32,14 @@ export function labels(map, towns, { now = false, focus = null, hide = false } =
       if (
         !ok ||
         x < pane.x * W + 6 ||
-        x + wide > (pane.x + pane.w) * W ||
+        x > (pane.x + pane.w) * W ||
         y < pane.y * H + 10 ||
         y > (pane.y + pane.h) * H - 8
       )
         continue;
+      if (past.some(([u, v]) => Math.hypot(u - x, v - y) < 26)) continue;
+      past.push([x, y]);
+      if (x + wide > (pane.x + pane.w) * W) continue;
       const box = [x, y - 11, x + wide, y + 11];
       if (taken.some((b) => b[0] < box[2] + 14 && b[2] > box[0] - 14 && b[1] < box[3] + 7 && b[3] > box[1] - 7))
         continue;

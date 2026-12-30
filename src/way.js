@@ -107,8 +107,15 @@ export class Ways {
 }
 
 /** Draws the way on top of the map, with light that runs from the station to the town. */
-export function drawWay(c, at, buses, way, seconds, lit) {
-  const points = way.places.map((p) => at([buses[p][2], buses[p][3]])).reverse();
+export function drawWay(c, at, map, way, seconds, lit) {
+  const bus = (p) => [map.buses[p][2], map.buses[p][3]],
+    points = [bus(way.places[0])];
+  way.lines.forEach((l, i) => {
+    const w = map.way(l);
+    points.push(...(map.pairs[2 * l] === way.places[i] ? w : [...w].reverse()));
+  });
+  points.reverse();
+  points.forEach((p, i) => (points[i] = at(p)));
   c.lineCap = c.lineJoin = 'round';
   c.setLineDash([]);
   const trace = (style, wide) => {

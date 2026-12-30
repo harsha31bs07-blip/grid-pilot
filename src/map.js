@@ -1,192 +1,323 @@
-// The night map: one light for every few kilometres where people live, the power lines, the borders. Plain WebGL 2, no library.
-// Lights and lines ask two small textures what the engine says right now: how much power a place gets, how full a line is.
+// The night map. MapLibre moves the camera and draws streets and names; the picture of India at night (NASA), the power lines on their real ways
+// and the darkness are drawn here, inside the same picture. The shaders ask two small textures what the engine says right now:
+// how much power a place gets, and how full a line is.
+import { Map as Libre, setWorkerUrl } from 'maplibre-gl';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import 'maplibre-gl/dist/maplibre-gl.css';
+setWorkerUrl(workerUrl);
+
 const FLARE = 0.55; // seconds from the arrival of a blackout until a place is dark
 const WIDE = 64,
   KX = 0.92; // places per texture row; degrees of longitude are shorter than those of latitude
+const TILES = 'https://tiles.openfreemap.org/planet',
+  GLYPHS = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
 
-const LAND_V = `#version 300 es
-in vec2 at; uniform mat4 eye; out float in_; void main() { gl_Position = eye * vec4(at, 0., 1.); in_ = at.x; }`;
-const LAND_F = `#version 300 es
-precision mediump float; uniform vec4 paint; in float in_; out vec4 o;
-void main() { o = mix(vec4(.03, .045, .04, 1.), paint, smoothstep(-20., -12., in_) * (1. - smoothstep(16., 20., in_))); } // our data of the neighbours ends there`;
-const LIGHT_V = `#version 300 es
-precision highp float; precision highp int; precision highp sampler2D;
-in vec2 at; in vec2 how; in uvec2 fed; uniform mat4 eye; uniform float scale, halo, planned; uniform sampler2D served; out vec4 c;
+// the picture: pieces x 87 to 99 and y 49 to 62 of zoom 7. All points are counted from its corner, so that 32 bits are enough when zoomed in
+const FROM = [87 / 128, 49 / 128],
+  SIZE = [13 / 128, 14 / 128];
+
+const LOOK = `
+precision highp float; precision highp int; precision highp sampler2D; precision highp usampler2D;
+uniform sampler2D served; uniform usampler2D fed;
 float power(uint i) { return texelFetch(served, ivec2(int(i) % ${WIDE}, int(i) / ${WIDE}), 0).r; }
-void main() {
-  float v = mix(power(fed.x), power(fed.y), how.y), b = how.x, on = pow(v, 2.4); // some homes off already shows
-  gl_Position = eye * vec4((mix(66., 98., at.x) - 82.) * ${KX}, mix(6., 38., at.y) - 22., 0., 1.);
-  float turn = planned * smoothstep(.004, .1, 1. - v); // where the AI switches off by turns
-  vec3 lamp = mix(mix(vec3(1., .64, .28), vec3(1., .84, .58), b), vec3(.28, 1., .62), .9 * turn), ember = vec3(.93, .20, .08);
-  float near = scale / gl_Position.w;
-  float full = pow(b, 2.6); // people live close together in cities: that is what has to shine
-  if (halo > 0.) { gl_PointSize = near * (.25 + .9 * b); c = vec4(mix(ember * .5, lamp, on), .011 * full); if (b < .7) gl_Position = vec4(2., 2., 2., 1.); }
-  else { float s = near * (.03 + .06 * full), thin = clamp(s / 2.8, .5, 1.); gl_PointSize = clamp(s, 2.8, 22.); c = vec4(mix(ember * .8, lamp, on), (.085 + 1.15 * full) * thin); }
+// power and "is it India" at a place of the picture, softly between the pieces
+vec2 lit(vec2 uv) {
+  vec2 size = vec2(textureSize(fed, 0)), p = uv * size - .5, f = fract(p); ivec2 q = ivec2(floor(p)), most = ivec2(size) - 1; f = f * f * (3. - 2. * f);
+  float sum = 0., in_ = 0.;
+  for (int i = 0; i < 4; i++) {
+    ivec2 o = ivec2(i & 1, i >> 1); uint id = texelFetch(fed, clamp(q + o, ivec2(0), most), 0).r;
+    float w = (o.x == 1 ? f.x : 1. - f.x) * (o.y == 1 ? f.y : 1. - f.y);
+    if (id != 65535u) { sum += w * power(id); in_ += w; }
+  }
+  return vec2(in_ > .001 ? sum / in_ : 1., in_);
 }`;
-const LIGHT_F = `#version 300 es
-precision mediump float; in vec4 c; out vec4 o;
-void main() { float r = length(gl_PointCoord - .5) * 2.; float a = max(0., 1. - r); o = vec4(c.rgb * c.a * a * (.5 + a), 1.); }`;
+const SHEET_V = `#version 300 es
+precision highp float; uniform mat4 eye; out vec2 uv;
+void main() { uv = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = eye * vec4(uv * vec2(${SIZE}), 0., 1.); }`;
+const PHOTO_F = `#version 300 es
+${LOOK}
+in vec2 uv; uniform sampler2D night; uniform float near, planned; out vec4 o;
+void main() {
+  vec3 c = texture(night, uv).rgb; vec2 l = lit(uv);
+  // the picture holds two things: moonlit land, which is bluish, and lamps, which are not
+  float lamps = clamp(max((c.r - c.b * .82) * 2.2, (c.r - .36) * 1.7), 0., 1.), ground = max(0., c.b - lamps * .9);
+  vec3 land = mix(vec3(.012, .02, .021), vec3(.12, .20, .185), smoothstep(.02, .40, ground));
+  land = mix(land * .55, land * 1.25 + vec3(.012, .022, .020), l.y);
+  float on = pow(l.x, 1.7), cut = planned * smoothstep(.004, .1, 1. - l.x) * l.y;
+  vec3 lamp = mix(vec3(1., .62, .26), vec3(1., .90, .70), smoothstep(.25, 1., lamps)); lamp = mix(lamp, vec3(.36, 1., .66), cut * .85);
+  lamp *= mix(.42, 1.12, l.y); // the neighbours stay quiet
+  vec3 ember = vec3(.62, .13, .05) * lamps * .55 * l.y;
+  vec3 dead = land * mix(1., .42, l.y * (1. - on));
+  o = vec4((dead + mix(ember, lamp * pow(lamps, .8), on)) * near, 1.);
+  vec2 rim = smoothstep(vec2(0.), vec2(.13), uv) * smoothstep(vec2(0.), vec2(.13), 1. - uv); o.rgb = mix(vec3(.012, .02, .021), o.rgb, rim.x * rim.y);
+}`;
+const DARK_F = `#version 300 es
+${LOOK}
+in vec2 uv; uniform float near; out vec4 o;
+void main() { vec2 l = lit(uv); float off = l.y * (1. - pow(l.x, 1.3)) * near; o = vec4(vec3(.05, .008, .004) * off, .86 * off); }`; // over the streets
 const LINE_V = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-in vec2 corner; in vec4 ends; in uvec2 fed; in float tie; in float number; uniform mat4 eye; uniform vec2 screen; uniform float px; uniform sampler2D served, full;
-out vec4 c; out float along; out float side; flat out float off; flat out float hot; flat out float way_;
+in vec2 corner; in vec4 ends; in float before; in uvec4 how; // from, to, number, kind: 1 between the regions, 2 the 220 kV level
+uniform mat4 eye; uniform vec2 screen; uniform float px, wide, small; uniform sampler2D served, full;
+out vec4 c; out float along, side; flat out float off, gone, hot, way_, fat;
 float look(sampler2D t, uint i) { return texelFetch(t, ivec2(int(i) % ${WIDE}, int(i) / ${WIDE}), 0).r; }
 void main() {
   vec4 a = eye * vec4(ends.xy, 0., 1.), b = eye * vec4(ends.zw, 0., 1.);
-  vec2 way = (b.xy / b.w - a.xy / a.w) * screen; float len = max(length(way), .001); way /= len;
-  float f = look(full, uint(number)), on = min(look(served, fed.x), look(served, fed.y));
-  way_ = f < 0. ? -1. : 1.; off = on < .03 || f < -9. ? 1. : 0.; f = abs(f); hot = tie * smoothstep(.97, 1.03, f) * (1. - off);
-  float w = px * mix(1.6, 5., hot);
-  vec4 p = mix(a, b, corner.x); p.xy += vec2(-way.y, way.x) * corner.y * w / screen * p.w; gl_Position = p;
-  c = off > .5 ? vec4(.75, .16, .07, .55) : mix(vec4(1., .62, .27, .16 + .34 * min(f, 1.)), vec4(1., .36, .12, 1.), hot);
-  along = corner.x * len / px; side = corner.y; c.a *= mix(1., .45 + .55 * smoothstep(0., .5, f), 1. - off);
+  vec2 way = (b.xy / b.w - a.xy / a.w) * screen; float len = length(way); way = len < .01 ? vec2(1., 0.) : way / len;
+  float f = look(full, how.z), on = min(look(served, how.x), look(served, how.y)), tie = (how.w & 1u) == 1u ? 1. : 0., low = (how.w & 2u) == 2u ? 1. : 0.;
+  way_ = f < 0. ? -1. : 1.; gone = f < -9. ? 1. : 0.; off = max(gone, on < .03 ? 1. : 0.); f = abs(f); hot = mix(smoothstep(1.0, 1.06, f) * small, smoothstep(.97, 1.03, f), tie) * (1. - off);
+  float w = px * mix(mix(1.7, 1.2, low) * wide, 4.5, hot) + px; fat = w / px;
+  vec4 p = mix(a, b, corner.x); p.xy += (vec2(-way.y, way.x) * corner.y * w + way * (corner.x * 2. - 1.) * w * .5 * hot) / screen * p.w; gl_Position = p;
+  vec4 calm = vec4(.74, .84, .80, mix(.24, .13, low) + .30 * smoothstep(.5, 1., f)); calm.rgb = mix(calm.rgb, vec3(1., .74, .42), smoothstep(.7, 1., f));
+  c = off > .5 ? vec4(.92, .27, .13, mix(mix(.42, .2, low), .9, gone)) : mix(calm, vec4(1., .38, .16, 1.), hot);
+  along = before + corner.x * length(ends.zw - ends.xy); side = corner.y;
 }`;
 const LINE_F = `#version 300 es
-precision mediump float; in vec4 c; in float along; in float side; flat in float off; flat in float hot; flat in float way_; uniform float time; out vec4 o;
+precision highp float; in vec4 c; in float along, side; flat in float off, gone, hot, way_, fat; uniform float time, beat; out vec4 o;
 void main() {
-  float a = c.a * (1. - side * side);
-  if (off > .5) a *= step(.5, fract(along / 9.)); else { float bead = fract(way_ * along / 46. - time * .55); a *= .7 + 1.5 * smoothstep(.72, .98, bead) * (1. - smoothstep(.985, 1., bead)); a *= 1. + hot * .3 * sin(time * 5.); } // light that runs the way the power goes
-  o = vec4(c.rgb * a, 1.);
+  float edge = clamp((1. - abs(side)) * fat, 0., 1.), a = c.a * edge; vec3 rgb = c.rgb;
+  if (off > .5) a *= mix(1., step(.45, fract(along / beat * 9.)), gone);
+  else { float bead = fract(way_ * along / beat - time * .45), k = smoothstep(.86, .985, bead) * (1. - smoothstep(.985, 1., bead)); rgb = mix(rgb, vec3(1., .95, .82), k * .7); a = min(1., a * (.85 + 1.5 * k)); a *= 1. + hot * .25 * sin(time * 5.); } // light that runs the way the power goes
+  o = vec4(rgb * a, a);
 }`;
 
-// Lights add up without a ceiling in their own picture; this exposes it like a camera, so that bright places keep their colour.
-const FILM_V = `#version 300 es
-void main() { gl_Position = vec4(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1., 0., 1.); }`;
-const FILM_F = `#version 300 es
-precision highp float; uniform sampler2D seen; out vec4 o;
-void main() { vec3 c = texelFetch(seen, ivec2(gl_FragCoord.xy), 0).rgb; float most = max(max(c.r, c.g), max(c.b, 1e-4)), to = 1. - exp(-1.15 * most); o = vec4(mix(c / most, vec3(1., .94, .80), .4 * smoothstep(1.2, 5., most) * step(.35, c.g / most)) * to, 1.); }`;
-
-const times = (a, b) => {
-  const o = new Float32Array(16);
-  for (let i = 0; i < 4; i++)
-    for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) o[j * 4 + i] += a[k * 4 + i] * b[j * 4 + k];
-  return o;
+const shift = (m, [x, y]) => {
+  // the matrix of the map, with our own corner as the starting point; in 64 bits
+  const o = Float64Array.from(m);
+  for (let i = 0; i < 4; i++) o[12 + i] += m[i] * x + m[4 + i] * y;
+  return new Float32Array(o);
+};
+const merc = (lon, lat) => {
+  const s = Math.sin((lat * Math.PI) / 180);
+  return [(lon + 180) / 360 - FROM[0], 0.5 - Math.log((1 + s) / (1 - s)) / 4 / Math.PI - FROM[1]];
 };
 
-export class NightMap {
-  constructor(canvas, { lights, land, buses }) {
-    const gl = canvas.getContext('webgl2', {
-      stencil: true,
-      antialias: true,
-      alpha: false,
-      powerPreference: 'high-performance',
+/** Streets, water and names from OpenFreeMap: they come in when somebody goes near. */
+function style(land) {
+  const lamp = '#ffb35a',
+    grow = (...stops) => ['interpolate', ['exponential', 1.6], ['zoom'], ...stops],
+    road = (id, min, classes, color, width, opacity) => ({
+      id,
+      type: 'line',
+      source: 'near',
+      'source-layer': 'transportation',
+      minzoom: min,
+      filter: ['match', ['get', 'class'], classes, true, false],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': color, 'line-width': width, 'line-opacity': opacity },
+    }),
+    name = (id, min, classes, size, color, max = 24) => ({
+      id,
+      type: 'symbol',
+      source: 'near',
+      'source-layer': 'place',
+      minzoom: min,
+      maxzoom: max,
+      filter: ['match', ['get', 'class'], classes, true, false],
+      layout: {
+        'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']],
+        'text-font': ['Noto Sans Regular'],
+        'text-size': size,
+        'text-max-width': 8,
+        'text-padding': 6,
+      },
+      paint: { 'text-color': color, 'text-halo-color': 'rgba(6, 12, 12, .85)', 'text-halo-width': 1.4 },
+    }),
+    lines = (rings) => ({
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'MultiLineString', coordinates: rings.map((r) => [...r, r[0]]) },
     });
-    if (!gl) throw new Error('This page needs WebGL 2.');
+  return {
+    version: 8,
+    glyphs: GLYPHS,
+    sources: {
+      near: { type: 'vector', url: TILES },
+      states: { type: 'geojson', data: lines(Object.values(land.states).flat()) },
+      india: { type: 'geojson', data: lines(land.india) },
+    },
+    layers: [
+      { id: 'ground', type: 'background', paint: { 'background-color': '#030505' } },
+      {
+        id: 'water',
+        type: 'fill',
+        source: 'near',
+        'source-layer': 'water',
+        minzoom: 7,
+        paint: { 'fill-color': '#04090b', 'fill-opacity': grow(7, 0, 9, 0.85) },
+      },
+      {
+        id: 'rivers',
+        type: 'line',
+        source: 'near',
+        'source-layer': 'waterway',
+        minzoom: 8,
+        paint: { 'line-color': '#0c2226', 'line-width': grow(8, 0.6, 13, 3) },
+      },
+      {
+        id: 'houses',
+        type: 'fill',
+        source: 'near',
+        'source-layer': 'building',
+        minzoom: 13,
+        paint: { 'fill-color': '#5a3d1c', 'fill-opacity': grow(13, 0, 14, 0.6) },
+      },
+      road('streets', 11, ['minor', 'service', 'tertiary'], '#a86a2c', grow(11, 0.4, 14, 2.2), grow(11, 0.2, 13, 0.8)),
+      road('roads', 8.5, ['secondary', 'primary'], '#d88c3e', grow(8.5, 0.5, 14, 3.4), grow(8.5, 0.25, 11, 0.85)),
+      {
+        ...road('glow', 8, ['motorway', 'trunk', 'primary'], lamp, grow(8, 4, 14, 20), 0.16),
+        paint: { 'line-color': lamp, 'line-width': grow(8, 4, 14, 20), 'line-opacity': 0.14, 'line-blur': grow(8, 4, 14, 16) },
+      },
+      road('highways', 6.5, ['motorway', 'trunk'], '#ffd9a0', grow(6.5, 0.4, 14, 4.4), grow(6.5, 0.12, 9, 0.8)),
+      {
+        id: 'states',
+        type: 'line',
+        source: 'states',
+        paint: { 'line-color': '#9fb8ae', 'line-width': grow(3, 0.5, 9, 1.4), 'line-opacity': 0.2 },
+      },
+      {
+        id: 'india',
+        type: 'line',
+        source: 'india',
+        paint: { 'line-color': '#cfe0d6', 'line-width': grow(3, 0.8, 9, 1.8), 'line-opacity': 0.42 },
+      },
+      name('villages', 11, ['village', 'suburb', 'quarter', 'neighbourhood', 'hamlet'], 13, '#b9b6a4'),
+      name('cities', 9.4, ['city'], grow(9, 17, 13, 22), '#f1ead9'),
+      name('towns', 8.4, ['town'], grow(8, 12, 13, 17), '#d9d3be'),
+    ],
+  };
+}
+
+export class NightMap {
+  static async make(box, { land, buses, grid, night, fed, routes, mobile }) {
+    const map = new Libre({
+      container: box,
+      style: style(land),
+      center: [81.5, 22],
+      zoom: 4,
+      minZoom: 2.6,
+      maxZoom: 14.5,
+      maxPitch: 60,
+      maxBounds: [
+        [52, -6],
+        [114, 47],
+      ],
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
+      keyboard: false,
+      doubleClickZoom: true,
+      renderWorldCopies: false,
+      attributionControl: false,
+      fadeDuration: 150,
+      pixelRatio: Math.min(devicePixelRatio, mobile ? 1.75 : 2),
+      canvasContextAttributes: { antialias: false, powerPreference: 'high-performance' },
+    });
+    map.touchZoomRotate.disableRotation();
+    map.on('error', (e) => console.warn('map:', e.error?.message ?? e)); // no streets without the net; everything of ours still works
+    await new Promise((go) => map.once('style.load', go));
+    return new NightMap(map, { box, land, buses, grid, night, fed, routes });
+  }
+  constructor(libre, { box, land, buses, grid, night, fed, routes }) {
     Object.assign(this, {
-      canvas,
-      gl,
+      libre,
+      box,
       buses,
       n: buses.length,
       panes: [],
-      view: { x: 81.5, y: 21.5, far: 46, tilt: 0.42 },
-      from: null,
-      spin: 0,
-    });
-    const program = (v, f) => {
-      const p = gl.createProgram();
-      for (const [type, text] of [
-        [gl.VERTEX_SHADER, v],
-        [gl.FRAGMENT_SHADER, f],
-      ]) {
-        const s = gl.createShader(type);
-        gl.shaderSource(s, text);
-        gl.compileShader(s);
-        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
-        gl.attachShader(p, s);
-      }
-      gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-      const u = {};
-      for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) {
-        const { name } = gl.getActiveUniform(p, i);
-        u[name] = gl.getUniformLocation(p, name);
-      }
-      return { p, u, at: (name) => gl.getAttribLocation(p, name) };
-    };
-    this.land = program(LAND_V, LAND_F);
-    this.light = program(LIGHT_V, LIGHT_F);
-    this.line = program(LINE_V, LINE_F);
-    this.film = program(FILM_V, FILM_F);
-    this.empty = gl.createVertexArray();
-    this.wide = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
-    this.seen = gl.createTexture();
-    this.pass = gl.createFramebuffer();
-    // borders: every ring once as a fan for the ground and once as a line
-    const points = [],
-      ring = (list) =>
-        list.map((r) => {
-          const at = points.length / 2;
-          for (const [x, y] of r) points.push((x - 82) * KX, y - 22);
-          return [at, r.length];
-        });
-    // the neighbours' ground ends at the edge of our data: that edge is no coast, so it is not drawn as one
-    const cut = ([x, y]) => x < 60.02 || x > 103.98 || y < 2.02 || y > 41.98,
-      coast = land.others.flatMap((r) => {
-        const parts = [[]];
-        for (const q of r) cut(q) ? parts.push([]) : parts.at(-1).push(q);
-        return parts.filter((k) => k.length > 2);
-      });
-    this.rings = {
-      others: ring(land.others),
-      coast: ring(coast),
-      india: ring(land.india),
-      states: Object.values(land.states).flatMap(ring),
-    };
-    this.landShape = this.shape(() => {
-      this.fill(new Float32Array(points));
-      this.point(this.land.at('at'), 2, gl.FLOAT, false, 0, 0);
-    });
-    this.count = lights.byteLength / 10;
-    this.lightShape = this.shape(() => {
-      const p = this.light;
-      this.fill(lights);
-      this.point(p.at('at'), 2, gl.UNSIGNED_SHORT, true, 10, 0);
-      this.point(p.at('how'), 2, gl.UNSIGNED_BYTE, true, 10, 4);
-      gl.enableVertexAttribArray(p.at('fed'));
-      gl.vertexAttribIPointer(p.at('fed'), 2, gl.UNSIGNED_SHORT, 10, 6);
+      dirty: true,
+      time: 0,
+      room: { top: 0, right: 0, bottom: 0, left: 0 },
     });
     this.sides = [0, 1].map(() => ({
-      served: this.table(this.n, 1),
-      full: null,
       goal: new Float32Array(this.n).fill(1),
       shown: new Float32Array(this.n).fill(1),
       late: new Float32Array(this.n),
       from: new Float32Array(this.n),
+      moved: true,
+      full: null,
+      fuller: false,
     }));
+    this.read(grid, routes);
+    const layer = (id, before, draw, start) =>
+      libre.addLayer(
+        {
+          id,
+          type: 'custom',
+          renderingMode: '2d',
+          onAdd: (_, gl) => start?.(gl),
+          render: (gl, a) => this.paint(gl, a.defaultProjectionData.mainMatrix, draw),
+        },
+        before,
+      );
+    layer('photo', 'water', this.photo, (gl) => this.begin(gl, night, fed));
+    layer('dark', 'states', this.dark);
+    layer('power', 'villages', this.power);
+    libre.on('move', () => {
+      this.changed = true;
+    });
   }
 
-  shape(make) {
+  // ---- once
+  program(v, f) {
     const { gl } = this,
-      v = gl.createVertexArray();
-    gl.bindVertexArray(v);
-    make();
-    gl.bindVertexArray(null);
-    return v;
+      p = gl.createProgram();
+    for (const [type, text] of [
+      [gl.VERTEX_SHADER, v],
+      [gl.FRAGMENT_SHADER, f],
+    ]) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, text);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {};
+    for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) {
+      const { name } = gl.getActiveUniform(p, i);
+      u[name] = gl.getUniformLocation(p, name);
+    }
+    return { p, u, at: (name) => gl.getAttribLocation(p, name) };
   }
-  fill(data) {
-    const { gl } = this;
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-  }
-  point(at, size, type, norm, step, from, each = 0) {
-    const { gl } = this;
-    gl.enableVertexAttribArray(at);
-    gl.vertexAttribPointer(at, size, type, norm, step, from);
-    gl.vertexAttribDivisor(at, each);
+  begin(gl, night, fed) {
+    this.gl = gl;
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    this.photo_ = this.program(SHEET_V, PHOTO_F);
+    this.dark_ = this.program(SHEET_V, DARK_F);
+    this.line_ = this.program(LINE_V, LINE_F);
+    this.empty = gl.createVertexArray();
+    this.night = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.night);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, night);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    const [w, h, ...runs] = new Uint16Array(fed),
+      ids = new Uint16Array(w * h);
+    for (let i = 0, at = 0; i < runs.length; i += 2) ids.fill(runs[i], at, (at += runs[i + 1]));
+    this.fed = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.fed);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16UI, w, h, 0, gl.RED_INTEGER, gl.UNSIGNED_SHORT, ids);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+    for (const s of this.sides) s.servedT = this.table(this.n);
   }
   /** A list of numbers for the shaders, in rows of 64. */
-  table(n, value) {
+  table(n) {
     const { gl } = this,
       high = Math.ceil(n / WIDE),
-      data = new Float32Array(WIDE * high).fill(value),
+      data = new Float32Array(WIDE * high),
       t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, WIDE, high, 0, gl.RED, gl.FLOAT, data);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
     return {
       t,
-      data,
-      high,
+      n,
       put: (list) => {
         data.set(list);
         gl.bindTexture(gl.TEXTURE_2D, t);
@@ -194,64 +325,143 @@ export class NightMap {
       },
     };
   }
+  /** The real way of every line of the grid, by the pair of places it joins. */
+  read(grid, file) {
+    const q = new Uint16Array(file);
+    this.ways = new Map();
+    let at = 0;
+    for (const [a, b, kv] of grid.lines) {
+      const head = q[at++],
+        n = head & 32767,
+        list = [];
+      for (let i = 0; i < n; i++) list.push([66 + q[at + 2 * i] / 2000, 5 + q[at + 2 * i + 1] / 2000]);
+      at += 2 * n;
+      const key = a < b ? a * 8192 + b : b * 8192 + a,
+        w = { from: a, kv, known: !(head & 32768), list };
+      this.ways.has(key) ? this.ways.get(key).push(w) : this.ways.set(key, [w]);
+    }
+  }
+  /** The points of one line of the day, from its first place to its second. */
+  way(l) {
+    const [a, b] = [this.pairs[2 * l], this.pairs[2 * l + 1]],
+      w = this.routes[l];
+    if (!w) return [a, b].map((i) => [this.buses[i][2], this.buses[i][3]]);
+    return w.from === a ? w.list : [...w.list].reverse();
+  }
 
   /** The lines of a day: pairs of places, and the numbers of those between the regions. */
   lines(pairs, ties) {
-    const { gl, buses } = this,
-      m = pairs.length / 2,
+    const m = pairs.length / 2,
       between = new Set(ties),
-      at = (i) => [(buses[i][2] - 82) * KX, buses[i][3] - 22],
-      p = this.line;
-    const ends = new Float32Array(m * 4),
-      fed = new Uint16Array(m * 2),
-      rest = new Float32Array(m * 2);
-    for (let i = 0; i < m; i++) {
-      ends.set([...at(pairs[2 * i]), ...at(pairs[2 * i + 1])], 4 * i);
-      fed.set([pairs[2 * i], pairs[2 * i + 1]], 2 * i);
-      rest.set([between.has(i) ? 1 : 0, i], 2 * i);
+      used = new Map();
+    this.pairs = pairs;
+    this.routes = Array.from({ length: m }, (_, l) => {
+      const a = pairs[2 * l],
+        b = pairs[2 * l + 1],
+        key = a < b ? a * 8192 + b : b * 8192 + a,
+        all = this.ways.get(key);
+      if (!all) return null;
+      const k = used.get(key) ?? 0;
+      used.set(key, k + 1);
+      return all[Math.min(k, all.length - 1)];
+    });
+    const order = Array.from({ length: m }, (_, l) => l).sort((x, y) => this.low(x, between) - this.low(y, between)),
+      ends = [],
+      before = [],
+      how = [];
+    this.high = 0;
+    for (const l of order) {
+      const low = this.low(l, between),
+        list = this.way(l).map((p) => merc(...p));
+      let far = 0;
+      for (let i = 1; i < list.length; i++) {
+        ends.push(...list[i - 1], ...list[i]);
+        before.push(far);
+        how.push(pairs[2 * l], pairs[2 * l + 1], l, (between.has(l) ? 1 : 0) | (low ? 2 : 0));
+        far += Math.hypot(list[i][0] - list[i - 1][0], list[i][1] - list[i - 1][1]);
+      }
+      if (!low) this.high = before.length;
     }
     this.m = m;
-    this.lineShape = this.shape(() => {
-      this.fill(new Float32Array([0, -1, 1, -1, 0, 1, 1, 1]));
-      this.point(p.at('corner'), 2, gl.FLOAT, false, 0, 0);
-      this.fill(ends);
-      this.point(p.at('ends'), 4, gl.FLOAT, false, 0, 0, 1);
-      this.fill(fed);
-      gl.enableVertexAttribArray(p.at('fed'));
-      gl.vertexAttribIPointer(p.at('fed'), 2, gl.UNSIGNED_SHORT, 0, 0);
-      gl.vertexAttribDivisor(p.at('fed'), 1);
-      this.fill(rest);
-      this.point(p.at('tie'), 1, gl.FLOAT, false, 8, 0, 1);
-      this.point(p.at('number'), 1, gl.FLOAT, false, 8, 4, 1);
-    });
-    for (const s of this.sides) s.full = this.table(m, 0);
+    this.fresh = { ends: new Float32Array(ends), before: new Float32Array(before), how: new Uint16Array(how) };
+    for (const s of this.sides) {
+      s.full = new Float32Array(m);
+      s.fuller = true;
+    }
+  }
+  low(l, between) {
+    const w = this.routes[l];
+    return !between.has(l) && (!w || w.kv < 400) ? 1 : 0;
+  }
+  load() {
+    const { gl } = this,
+      p = this.line_,
+      { ends, before, how } = this.fresh;
+    this.fresh = null;
+    this.count = before.length;
+    const fill = (data) => {
+      const b = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      return b;
+    };
+    if (this.old) {
+      this.old.buffers.forEach((b) => gl.deleteBuffer(b));
+      gl.deleteVertexArray(this.old.shape);
+      for (const s of this.sides) gl.deleteTexture(s.fullT.t);
+    }
+    const shape = gl.createVertexArray(),
+      buffers = [];
+    gl.bindVertexArray(shape);
+    const point = (name, data, size, each) => {
+      buffers.push(fill(data));
+      const at = p.at(name);
+      gl.enableVertexAttribArray(at);
+      if (data instanceof Uint16Array) gl.vertexAttribIPointer(at, size, gl.UNSIGNED_SHORT, 0, 0);
+      else gl.vertexAttribPointer(at, size, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribDivisor(at, each);
+    };
+    point('corner', new Float32Array([0, -1, 1, -1, 0, 1, 1, 1]), 2, 0);
+    point('ends', ends, 4, 1);
+    point('before', before, 1, 1);
+    point('how', how, 4, 1);
+    gl.bindVertexArray(null);
+    this.old = { shape, buffers };
+    for (const s of this.sides) {
+      s.fullT = this.table(this.m);
+      s.fuller = true;
+    }
   }
 
-  /** What the engine says about one side. The lights follow within a moment, or at once. */
+  // ---- what the engine says
+  /** One side. The lights follow within a moment, or at once. */
   show(side, served, full, atOnce = false) {
     const s = this.sides[side];
     s.goal.set(served);
     if (atOnce) {
       s.shown.set(served);
       s.late.fill(0);
-      s.served.put(s.shown);
+      s.moved = true;
     }
-    if (full && s.full) s.full.put(full);
+    if (full && s.full) {
+      s.full.set(full);
+      s.fuller = true;
+    }
   }
   /** The next change on a side runs over the land from one point, like the blackout did: a place waits until the wave is there, flares up once and is dark. */
   wave(side, lon, lat, wait, seconds) {
     const s = this.sides[side],
-      far = this.buses.map((b) => Math.hypot((b[2] - lon) * KX, b[3] - lat)),
       most = 16;
     for (let i = 0; i < this.n; i++) {
-      s.late[i] = wait + 1e-3 + (seconds * Math.min(far[i], most)) / most + 0.12 * ((i * 0.618) % 1);
+      const b = this.buses[i],
+        far = Math.hypot((b[2] - lon) * KX, b[3] - lat);
+      s.late[i] = wait + 1e-3 + (seconds * Math.min(far, most)) / most + 0.12 * ((i * 0.618) % 1);
       s.from[i] = s.shown[i];
     }
   }
   follow(dt) {
     const quick = 1 - Math.exp(-dt / 0.14);
     for (const s of this.sides) {
-      let moved = false;
       for (let i = 0; i < this.n; i++) {
         const goal = s.goal[i];
         let v = s.shown[i];
@@ -269,223 +479,143 @@ export class NightMap {
         }
         if (v !== s.shown[i]) {
           s.shown[i] = v;
-          moved = true;
+          s.moved = true;
         }
       }
-      if (moved) s.served.put(s.shown);
     }
   }
 
-  /** Fly to a view: longitude, latitude, distance, tilt. */
-  look(to, seconds = 0) {
-    if (seconds) {
-      this.from = { ...this.view, to, t: 0, seconds };
-    } else {
-      this.from = null;
-      this.view = { ...to };
-    }
+  // ---- the camera
+  /** Our own measure of distance: `far` is about twice the height of the picture in degrees of latitude. */
+  zoom(far) {
+    const { clientWidth: w, clientHeight: h } = this.box,
+      { top, right, bottom, left } = this.room,
+      W = w - left - right,
+      H = h - top - bottom,
+      wide = W / H;
+    return Math.log2((H * 1.438) / far / (wide < 1 ? Math.min(1.9, 0.62 + 0.38 / wide) : 1));
   }
-
-  /** Where the camera stands for one pane. */
-  eye(pane) {
-    const { x, y, far, tilt } = this.view,
-      box = pane.whole ?? pane,
-      w = box.w * this.canvas.width,
-      h = box.h * this.canvas.height,
-      f = 1 / Math.tan(0.35),
-      wide = w / h,
-      back = far * (wide < 1 ? Math.min(1.9, 0.62 + 0.38 / wide) : 1) * 0.62;
-    const s = Math.sin(tilt),
-      c = Math.cos(tilt),
-      cx = (x - 82) * KX,
-      cy = y - 22,
-      near = 0.1,
-      away = 400;
-    const see = new Float32Array([
-      f / wide,
-      0,
-      0,
-      0,
-      0,
-      f,
-      0,
-      0,
-      0,
-      0,
-      (away + near) / (near - away),
-      -1,
-      0,
-      0,
-      (2 * away * near) / (near - away),
-      0,
-    ]);
-    const turn = new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, -cx, -cy * c, -cy * s - back, 1]);
-    const m = times(see, turn),
-      up = pane.up ?? 0,
-      aside = pane.aside ?? 0;
-    for (let i = 0; i < 4; i++) {
-      m[4 * i + 1] += up * m[4 * i + 3];
-      m[4 * i] += aside * m[4 * i + 3];
-    } // moves the picture out from behind a card
-    return { m, scale: (h * f) / 2 };
+  /** The part of the page that cards and panels leave free. */
+  leave(room) {
+    this.room = { top: 0, right: 0, bottom: 0, left: 0, ...room };
   }
-  /** Longitude and latitude to a point on the page, for the labels. */
-  place(lon, lat, pane) {
-    const { m } = this.eye(pane),
-      box = pane.whole ?? pane,
-      x = (lon - 82) * KX,
-      y = lat - 22,
-      w = m[3] * x + m[7] * y + m[15],
-      r = this.canvas.getBoundingClientRect();
-    return [
-      (box.x + box.w * (0.5 + (0.5 * (m[0] * x + m[4] * y + m[12])) / w)) * r.width,
-      (box.y + box.h * (0.5 - (0.5 * (m[1] * x + m[5] * y + m[13])) / w)) * r.height,
-      w > 0,
-    ];
+  look({ x, y, far, tilt = 0, zoom }, seconds = 0) {
+    const to = {
+      center: [x, y],
+      zoom: zoom ?? this.zoom(far),
+      pitch: tilt * 50,
+      bearing: 0,
+      padding: this.room,
+    };
+    if (seconds) this.libre.easeTo({ ...to, duration: seconds * 1000, essential: true, easing: (t) => t * t * (3 - 2 * t) });
+    else this.libre.jumpTo(to);
   }
-
+  get flying() {
+    return this.libre.isMoving();
+  }
+  /** Longitude and latitude to a point on the page. */
+  place(lon, lat) {
+    const p = this.libre.project([lon, lat]);
+    return [p.x, p.y, p.x > -400 && p.x < innerWidth + 400 && p.y > -400 && p.y < innerHeight + 400];
+  }
   /** The point of the page back to longitude and latitude. */
-  under(px, py, pane) {
-    const { m } = this.eye(pane),
-      box = pane.whole ?? pane,
-      r = this.canvas.getBoundingClientRect(),
-      X = (((px - r.left) / r.width - box.x) / box.w - 0.5) * 2,
-      Y = (0.5 - ((py - r.top) / r.height - box.y) / box.h) * 2;
-    const a = m[0] - X * m[3],
-      b = m[4] - X * m[7],
-      e = X * m[15] - m[12],
-      c = m[1] - Y * m[3],
-      d = m[5] - Y * m[7],
-      f = Y * m[15] - m[13],
-      D = a * d - b * c;
-    return [(e * d - b * f) / D / KX + 82, (a * f - e * c) / D + 22];
+  under(x, y) {
+    const p = this.libre.unproject([x, y]);
+    return [p.lng, p.lat];
+  }
+  /** May the visitor move the map now? */
+  let(free) {
+    if (free === this.free) return;
+    this.free = free;
+    for (const k of ['dragPan', 'scrollZoom', 'touchZoomRotate', 'doubleClickZoom'])
+      this.libre[k][free ? 'enable' : 'disable']();
+    if (free) this.libre.touchZoomRotate.disableRotation();
   }
 
+  // ---- every picture
   draw(seconds, dt) {
     this.follow(dt);
-    const { gl, canvas } = this,
-      ratio = Math.min(devicePixelRatio, 2),
-      W = Math.round(canvas.clientWidth * ratio),
-      H = Math.round(canvas.clientHeight * ratio);
-    if (canvas.width !== W || canvas.height !== H || !this.ready) {
-      canvas.width = W;
-      canvas.height = H;
-      this.ready = true;
-      gl.bindTexture(gl.TEXTURE_2D, this.seen);
-      if (this.wide) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null);
-      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.pass);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.seen, 0);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.time = seconds;
+    this.libre.redraw();
+  }
+  /** One of our layers, once for every side, cut at the line between them. */
+  paint(gl, matrix, draw) {
+    const eye = shift(matrix, FROM),
+      W = gl.drawingBufferWidth,
+      H = gl.drawingBufferHeight;
+    if (this.fresh) this.load();
+    for (const s of this.sides) {
+      if (s.moved) s.servedT.put(s.shown);
+      if (s.fuller && s.fullT) s.fullT.put(s.full);
+      s.moved = s.fuller = false;
     }
-    if (this.from) {
-      const f = this.from;
-      f.t = Math.min(1, f.t + dt / f.seconds);
-      const k = f.t * f.t * (3 - 2 * f.t);
-      for (const q of ['x', 'y', 'tilt']) this.view[q] = f[q] + (f.to[q] - f[q]) * k;
-      this.view.far = f.far * (f.to.far / f.far) ** k;
-      if (f.t === 1) this.from = null;
-    }
-    gl.disable(gl.SCISSOR_TEST);
-    gl.clearColor(0.03, 0.045, 0.04, 1);
-    gl.clearStencil(0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.STENCIL_TEST);
+    gl.disable(gl.CULL_FACE);
     gl.enable(gl.SCISSOR_TEST);
-    const inPixels = (p) => [
-      Math.round(p.x * W),
-      Math.round((1 - p.y - p.h) * H),
-      Math.round(p.w * W),
-      Math.round(p.h * H),
-    ];
-    const boxes = this.panes
-      .map((pane) => ({
-        pane,
-        side: this.sides[pane.side],
-        ...this.eye(pane),
-        cut: inPixels(pane),
-        box: inPixels(pane.whole ?? pane),
-      }))
-      .filter((p) => p.cut[2] > 1 && p.cut[3] > 1);
-    for (const { box, cut, m } of boxes) {
-      gl.viewport(...box);
-      gl.scissor(...cut);
-      gl.useProgram(this.land.p);
-      gl.uniformMatrix4fv(this.land.u.eye, false, m);
-      gl.bindVertexArray(this.landShape);
-      gl.disable(gl.BLEND);
-      const ground = (rings, ...paint) => {
-        // even-odd filling: a fan flips the stencil, then the marked ground is painted
-        gl.enable(gl.STENCIL_TEST);
-        gl.colorMask(false, false, false, false);
-        gl.stencilFunc(gl.ALWAYS, 0, 1);
-        gl.stencilOp(gl.INVERT, gl.INVERT, gl.INVERT);
-        for (const [at, n] of rings) gl.drawArrays(gl.TRIANGLE_FAN, at, n);
-        gl.colorMask(true, true, true, true);
-        gl.stencilFunc(gl.EQUAL, 1, 1);
-        gl.stencilOp(gl.ZERO, gl.ZERO, gl.ZERO);
-        gl.uniform4f(this.land.u.paint, ...paint);
-        for (const [at, n] of rings) gl.drawArrays(gl.TRIANGLE_FAN, at, n);
-        gl.disable(gl.STENCIL_TEST);
-      };
-      ground(this.rings.others, 0.038, 0.058, 0.05, 1);
-      ground(this.rings.india, 0.075, 0.066, 0.04, 1);
-      const edge = (rings, ...paint) => {
-        gl.uniform4f(this.land.u.paint, ...paint);
-        for (const [at, n] of rings) gl.drawArrays(gl.LINE_STRIP, at, n);
-      };
-      edge(this.rings.coast, 0.07, 0.11, 0.09, 1);
-      edge(this.rings.states, 0.16, 0.13, 0.075, 1);
-      edge(this.rings.india, 0.32, 0.25, 0.14, 1);
+    for (const p of this.panes) {
+      const a = Math.round(p.x * W),
+        b = Math.round((p.x + p.w) * W);
+      if (b - a < 1) continue;
+      gl.scissor(a, 0, b - a, H);
+      draw.call(this, gl, eye, this.sides[p.side], W, H);
     }
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.pass);
     gl.disable(gl.SCISSOR_TEST);
-    gl.clearColor(0, 0, 0, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.enable(gl.SCISSOR_TEST);
-    for (const { box, cut, m, scale, side } of boxes) {
-      gl.viewport(...box);
-      gl.scissor(...cut);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, side.served.t);
-      if (this.lineShape && side.full) {
-        const { p, u } = this.line;
-        gl.useProgram(p);
-        gl.uniformMatrix4fv(u.eye, false, m);
-        gl.uniform2f(u.screen, box[2] / 2, box[3] / 2);
-        gl.uniform1f(u.px, ratio);
-        gl.uniform1f(u.time, seconds);
-        gl.uniform1i(u.served, 0);
-        gl.uniform1i(u.full, 1);
-        gl.activeTexture(gl.TEXTURE1);
-        gl.bindTexture(gl.TEXTURE_2D, side.full.t);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindVertexArray(this.lineShape);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.m);
-      }
-      const { p, u } = this.light;
-      gl.useProgram(p);
-      gl.uniformMatrix4fv(u.eye, false, m);
-      gl.uniform1f(u.scale, scale);
-      gl.uniform1f(u.planned, side.planned ? 1 : 0);
-      gl.uniform1i(u.served, 0);
-      gl.bindVertexArray(this.lightShape);
-      for (const halo of [1, 0]) {
-        gl.uniform1f(u.halo, halo);
-        gl.drawArrays(gl.POINTS, 0, this.count);
-      }
-    }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.disable(gl.SCISSOR_TEST);
-    gl.viewport(0, 0, W, H);
-    gl.useProgram(this.film.p);
-    gl.uniform1i(this.film.u.seen, 0);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.seen);
-    gl.bindVertexArray(this.empty);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
+  }
+  use(gl, { p, u }, eye, side, textures) {
+    gl.useProgram(p);
+    gl.uniformMatrix4fv(u.eye, false, eye);
+    textures.forEach(([name, t], i) => {
+      gl.activeTexture(gl.TEXTURE0 + i);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.uniform1i(u[name], i);
+    });
+    return u;
+  }
+  photo(gl, eye, side) {
+    const z = this.libre.getZoom(),
+      u = this.use(gl, this.photo_, eye, side, [
+        ['night', this.night],
+        ['served', side.servedT.t],
+        ['fed', this.fed],
+      ]);
+    gl.uniform1f(u.near, z < 8 ? 1 : Math.max(0.12, 1 - (z - 8) * 0.5)); // near the ground the streets take over
+    gl.uniform1f(u.planned, side.planned ? 1 : 0);
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(this.empty);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.enable(gl.BLEND);
+  }
+  dark(gl, eye, side) {
+    const z = this.libre.getZoom();
+    if (z < 6.6) return;
+    const u = this.use(gl, this.dark_, eye, side, [
+      ['served', side.servedT.t],
+      ['fed', this.fed],
+    ]);
+    gl.uniform1f(u.near, Math.min(1, (z - 6.6) / 1.4));
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindVertexArray(this.empty);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  power(gl, eye, side, W, H) {
+    if (!side.fullT || !this.old) return;
+    const z = this.libre.getZoom(),
+      u = this.use(gl, this.line_, eye, side, [
+        ['served', side.servedT.t],
+        ['full', side.fullT.t],
+      ]);
+    gl.uniform2f(u.screen, W / 2, H / 2);
+    gl.uniform1f(u.px, this.libre.getPixelRatio() / 2);
+    gl.uniform1f(u.wide, Math.min(2.4, Math.max(0.5, 0.5 + (z - 4.4) * 0.3)));
+    gl.uniform1f(u.small, this.busy ? 1 : 0);
+    gl.uniform1f(u.time, this.time);
+    gl.uniform1f(u.beat, 120 / (512 * 2 ** z)); // one bead every 120 px
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindVertexArray(this.old.shape);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, z > 5.6 ? this.count : this.high);
   }
 }

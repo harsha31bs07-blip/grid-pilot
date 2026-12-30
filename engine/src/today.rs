@@ -287,6 +287,14 @@ impl World {
             overload: 0,
         }
     }
+    /// A station stands still at once; the rest has to make up for it.
+    pub fn stand(&mut self, k: usize) {
+        self.now[k] = 0.0;
+        self.may[k] = (0.0, 0.0);
+    }
+    pub fn gives(&self, k: usize) -> f64 {
+        self.now[k]
+    }
     pub fn minute(&self) -> f64 {
         self.step as f64 * STEP
     }

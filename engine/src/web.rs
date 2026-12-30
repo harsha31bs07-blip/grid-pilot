@@ -295,11 +295,13 @@ pub extern "C" fn full_at() -> *const f64 {
 
 // ---- a storm over today's grid
 use crate::{
+    free::{quiet, Trouble},
     storm::Storm,
     today::{self, Damage, Grid, World as Side},
 };
 struct Live {
     grid: Grid,
+    trouble: Trouble,
     damage: Option<Damage>,
     sides: Vec<Side>,
     order: Option<today::Order>,
@@ -345,31 +347,72 @@ pub unsafe extern "C" fn storm(a: *mut u8, n: usize, seed: u32) -> usize {
     } else {
         Storm::new(&points)
     };
+    fresh(|g| Damage::new(g, way, seed as u64, 6))
+}
+/// The whole grid again, with nothing broken, and the damage that will come. Returns the number of steps.
+fn fresh(damage: impl FnOnce(&Grid) -> Damage) -> usize {
+    let grid = with(|w| Grid::new(&w.india));
+    let d = damage(&grid);
+    let steps = d.steps;
     LIVE.with(|l| {
-        let mut l = l.borrow_mut();
-        let l = l.get_or_insert_with(|| {
-            let grid = with(|w| Grid::new(&w.india));
-            Live {
-                served: vec![1.0; grid.n],
-                full: vec![0.0; grid.limit.len()],
-                grid,
-                damage: None,
-                sides: vec![],
-                order: None,
-                text: String::new(),
-                facts: vec![],
+        *l.borrow_mut() = Some(Live {
+            served: vec![1.0; grid.n],
+            full: vec![0.0; grid.limit.len()],
+            sides: vec![Side::new(&grid), Side::new(&grid)],
+            trouble: Trouble::new(&grid),
+            grid,
+            damage: Some(d),
+            order: None,
+            text: String::new(),
+            facts: vec![],
+        })
+    });
+    steps
+}
+/// Free play: today's grid in quiet air, for as long as somebody plays.
+#[no_mangle]
+pub extern "C" fn free_play(seed: u32) {
+    fresh(|g| quiet(g, seed as u64));
+}
+/// Something breaks: {"lines":[..],"hours":h}, {"station":k,"hours":h}, {"heat":[lon,lat,km,share]} or {"storm":[[lon,lat],..]}. 1: done, 0: not readable.
+/// # Safety
+/// The place comes from `give` with the same length, and is given back here.
+#[no_mangle]
+pub unsafe extern "C" fn trouble(a: *mut u8, n: usize) -> u32 {
+    let Some(j) = String::from_utf8(Vec::from(unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(a, n)) }))
+        .ok()
+        .and_then(|s| Json::read(&s).ok())
+    else {
+        return 0;
+    };
+    let hours = j.get("hours").num();
+    let line: Vec<(f64, f64)> = j.get("storm").list().iter().map(|p| (p.at(0).num(), p.at(1).num())).collect();
+    live(|l, d| {
+        let Live { grid, sides, trouble, .. } = l;
+        let step = sides[0].step;
+        let heat = j.get("heat").list();
+        if !j.get("lines").list().is_empty() && hours > 0.0 {
+            let lines: Vec<usize> = j.get("lines").list().iter().map(|x| x.int()).collect();
+            if lines.iter().any(|&l| l >= d.trip.len()) {
+                return 0;
             }
-        });
-        for i in 0..l.grid.limit.len() {
-            l.grid.flow.set(i, true);
+            trouble.lines(d, step, &lines, hours);
+        } else if heat.len() == 4 {
+            trouble.heat(grid, (heat[0].num(), heat[1].num()), heat[2].num(), heat[3].num());
+        } else if line.len() > 1 && line.iter().all(|p| p.0.is_finite() && p.1.is_finite()) {
+            trouble.storm(d, step, &line);
+        } else if hours > 0.0 && j.get("station").int() < grid.stations.len() {
+            trouble.station(grid, sides, step, j.get("station").int(), hours);
+        } else {
+            return 0;
         }
-        l.sides = vec![Side::new(&l.grid), Side::new(&l.grid)];
-        l.order = None;
-        let d = Damage::new(&l.grid, way, seed as u64, 6);
-        let steps = d.steps;
-        l.damage = Some(d);
-        steps
+        1
     })
+}
+/// Before both sides move on by ten minutes: the heat grows, repaired stations may start again.
+#[no_mangle]
+pub extern "C" fn trouble_tick() {
+    live(|l, _| l.trouble.tick(&mut l.grid, l.sides[0].step))
 }
 /// The lines of today's grid as pairs of places. Works before any storm.
 #[no_mangle]
@@ -396,7 +439,20 @@ pub extern "C" fn storm_open(side: usize, ai: u32) -> u32 {
         let worst = (0..s.f.len())
             .max_by(|&a, &b| (s.f[a].abs() / grid.limit[a]).total_cmp(&(s.f[b].abs() / grid.limit[b])))
             .unwrap_or(0);
-        write!(text, "{{\"homes\":{},\"up\":{},\"total\":{},\"already\":{},\"cut\":{:.1},\"moved\":{:.1},\"line\":{worst},\"full\":{:.3},\"watch\":{}}}", o.homes.len(), o.up, o.total, o.already, o.cut.iter().sum::<f64>(), o.turn.iter().map(|t| t.1.abs()).sum::<f64>() / 2.0, s.f[worst].abs() / grid.limit[worst], o.watch.len()).unwrap();
+        write!(text, "{{\"homes\":{},\"up\":{},\"total\":{},\"already\":{},\"cut\":{:.1},\"moved\":{:.1},\"line\":{worst},\"full\":{:.3},\"watch\":{}", o.homes.len(), o.up, o.total, o.already, o.cut.iter().sum::<f64>(), o.turn.iter().map(|t| t.1.abs()).sum::<f64>() / 2.0, s.f[worst].abs() / grid.limit[worst], o.watch.len()).unwrap();
+        // what moves most, for the page to tell and to draw
+        let mut most: Vec<(usize, f64)> = o.turn.clone();
+        most.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()));
+        let mut homes: Vec<(usize, f64)> = o.homes.iter().copied().zip(o.cut.iter().copied()).collect();
+        homes.sort_by(|a, b| b.1.total_cmp(&a.1));
+        for (name, list) in [("turn", &most), ("gives", &homes)] {
+            write!(text, ",\"{name}\":[").unwrap();
+            for (i, (k, mw)) in list.iter().filter(|x| x.1.abs() >= 1.0).take(24).enumerate() {
+                write!(text, "{}[{k},{mw:.1}]", if i > 0 { "," } else { "" }).unwrap();
+            }
+            text.push(']');
+        }
+        text.push('}');
         1
     })
 }
