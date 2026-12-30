@@ -105,7 +105,7 @@ export async function about(box) {
     ['31 July', ...b.people],
   ]);
   p(
-    `What happened comes from the official reports, counted with the people who live there today. The rest is our simulation. For its first order the AI has only the readings of ${clock(a.first)} on 30 July and of ${clock(b.first)} on 31 July, about half an hour before each blackout. It looks once more at ${clock(a.last)} and at ${clock(b.last)}. What was read later it never sees.`,
+    `What happened comes from the official reports, counted with the people who live there now (WorldPop, 2020). The rest is our simulation. For its first order the AI has only the readings of ${clock(a.first)} on 30 July and of ${clock(b.first)} on 31 July, about half an hour before each blackout. It looks once more at ${clock(a.last)} and at ${clock(b.last)}. What was read later it never sees.`,
   );
   p(
     `On 30 July its advice is enough. The north takes ${a.share}% less. At the readings of ${clock(a.last)} the grid can then lose any one line, and no other goes over ${a.later}% of what we allow for a short time. One line is at ${a.normal}% of its normal limit, so the AI asks for ${count(a.more)} MW more. That cut comes after the critical minute, but the grid holds without it.`,
@@ -121,7 +121,7 @@ export async function about(box) {
     far = find(0, 0.05),
     both = find(0.2, 0.03);
   p(
-    `We played 31 July ${count(r.stress.reduce((s, x) => s + x.runs, 0))} more times with trouble added. The AI measures again after each cut, learns which of the places it asked did not obey, and cuts elsewhere, at most four times.`,
+    `We played 31 July ${count(r.stress.reduce((s, x) => s + x.runs, 0))} more times with trouble added. After each cut the AI learns which of the places it asked did not obey, and cuts elsewhere, at most four times. A wrong reading stays wrong the whole time.`,
   );
   table([
     [`In how many of ${count(deaf.runs)} runs the grid could still lose any one line`, 'Runs'],
@@ -183,7 +183,7 @@ export async function about(box) {
 
   h('How close is the grid to the real one?');
   p(
-    `It has ${count(r.grid[0])} substations, ${count(r.grid[1])} lines and ${count(r.grid[2])} power plants, put together from public data. We compared it with the readings from before each blackout, on ${a.pairs} connections, without telling it those readings.`,
+    `It has 1,293 substations, 3,170 lines, 106 transformers and ${count(r.grid[2])} power plants, put together from public data. We compared it with the readings from before each blackout, on ${a.pairs} connections, without telling it those readings.`,
   );
   table([
     ['', '30 July', '31 July'],
@@ -197,7 +197,7 @@ export async function about(box) {
 
   h('Did anybody check the sums?');
   p(
-    `A second program did, written in Python with other libraries, without a line of the engine in it. It built both days of 2012 again from the same public data, ${count(C.days[0].lines)} and ${count(C.days[1].lines)} lines. It looked for the smallest cut with a solver that other people wrote (HiGHS). And it took out every line between the regions, one at a time, to see what happens to the rest.`,
+    `A second program did, written in Python with other libraries, without a line of the engine in it. It built both days of 2012 again from the same public data, ${count(C.days[0].lines)} and ${count(C.days[1].lines)} lines. It looked for the smallest cut with a solver that other people wrote (HiGHS). And it took out every line that the AI watches, one at a time, to see what happens to the rest.`,
   );
   table([
     ['', 'Our engine', 'Second program'],
@@ -206,7 +206,7 @@ export async function about(box) {
     ),
   ]);
   p(
-    `Then it worked out ${count(C.today.states)} moments of ${F.cases} random accidents on the grid of 21 May 2026, ${count(C.today.orders)} of them right after an order of the AI. The largest difference on any of the ${count(C.today.lines)} lines was ${Math.max(C.today.flow, ...C.days.map((d) => d.flow)).toFixed(9)} MW, where the busiest one carried ${count(C.today.largest)} MW. No order left a line that the AI watches above what the guard allows.`,
+    `Then it worked out ${count(C.today.states)} moments of ${F.cases} random accidents on the grid of 21 May 2026, ${count(C.today.orders)} of them right after one of the first four orders of the AI. The largest difference on any of the ${count(C.today.lines)} lines was ${Math.max(C.today.flow, ...C.days.map((d) => d.flow)).toFixed(9)} MW, where the busiest one carried ${count(C.today.largest)} MW. None of these orders left a line that the AI watches above what the guard was told to allow.`,
   );
   p('That shows that we calculate right. How close our grid is to the real one is the question before this.');
 

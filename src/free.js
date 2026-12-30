@@ -63,7 +63,7 @@ export class Free {
       stopped: false,
       steps: 0,
       hist: [[], []],
-      full: [],
+      readings: [],
       eye: null,
       way: null,
       windy: false, // a cyclone since the last verdict
@@ -320,7 +320,7 @@ export class Free {
   }
   /** The lines that opened just now, to be seen one after the other. */
   trips(k, full) {
-    const old = this.full[k];
+    const old = this.readings[k]?.full;
     if (!old) return;
     const gone = [];
     for (let l = 0; l < full.length; l++) if (full[l] < -9 && old[l] >= -9) gone.push(l);
@@ -350,7 +350,7 @@ export class Free {
       this.map.show(k, s.served, s.full);
       this.map.sides[k].planned = false;
       this.trips(k, s.full);
-      this.full[k] = s.full;
+      this.readings[k] = s;
       this.hist[k].push([s.dark, s.own, s.cut]);
     });
     if (r.act?.sent) this.act(r.act);
@@ -498,7 +498,7 @@ export class Free {
     this.still = m;
     this.playing = false;
     this.pick(null); // a tap on this picture asks, it breaks nothing
-    this.full = m.sides.map((s) => s.full);
+    this.readings = m.sides.slice();
     for (const b of this.moments.children) b.setAttribute('aria-pressed', b.at_ === m);
     this.still.sides.forEach((s, k) => this.map.show(k, s.served, s.full));
     document.body.classList.add('told');
@@ -525,7 +525,7 @@ export class Free {
   /** From the moment on the end card back to now. */
   goOn() {
     this.still = null;
-    this.full = []; // until the next picture
+    this.readings = []; // until the next picture
     document.body.classList.remove('told');
     this.back();
     this.playing = true;

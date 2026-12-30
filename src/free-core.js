@@ -69,6 +69,7 @@ export class Core {
         cut: r.cut,
         served: Float32Array.from(r.served),
         full: Float32Array.from(r.full),
+        generation: Float32Array.from(r.generation),
       };
     });
     this.steps++;
@@ -115,7 +116,7 @@ export const SCENES = [
     place: 'the way of the cyclone',
     title: 'A cyclone from Chennai up to Delhi',
     text: 'As strong as Fani was at the coast, and it stays that strong. No real one has done that.',
-    long: 420,
+    long: 600, // about 70 hours on the way, then a day for repairs
     plan: () => [{ step: 1, what: { storm: UP }, kind: 'storm', way: UP }],
   },
   {

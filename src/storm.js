@@ -63,6 +63,7 @@ export class StormRun {
       this.people[side].push([r.dark, r.own, r.cut]);
       this.frames[side].push({
         served: Uint8Array.from(r.served, (x) => Math.round(x * 250)),
+        generation: Float32Array.from(r.generation),
         full: Int8Array.from(r.full, (x) => (x < -9 ? -128 : Math.max(-127, Math.min(127, Math.round(x * 50))))),
       });
     }
@@ -77,6 +78,7 @@ export class StormRun {
     const f = this.frames[side][step];
     return {
       served: Float32Array.from(f.served, (x) => x / 250),
+      generation: f.generation,
       full: Float32Array.from(f.full, (x) => (x === -128 ? -99 : x / 50)),
     };
   }

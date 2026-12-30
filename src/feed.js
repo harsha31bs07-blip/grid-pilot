@@ -15,26 +15,40 @@ export class Feed {
   /** past: a day of 2012. */
   set(town, past = false) {
     this.wide = false;
-    this.on = town && { town, past, main: town[5].reduce((a, b) => (b[1] > a[1] ? b : a))[0], way: [null, null], lit: [true, true], full: [] };
+    this.on = town && { town, past, way: [null, null], lit: [], readings: [] };
     $('#feed').hidden = true;
   }
   name() {
     $('#feed button').textContent = this.wide ? 'Back to the town' : 'Show the way';
   }
   /** New readings: the power may take another way by now. Without power the last way stays, as the one that is missing. */
-  read(k, full) {
+  read(readings) {
     const { on } = this,
-      lit = on.town[5].reduce((s, [i, q]) => s + q * this.map.sides[k].goal[i], 0) > 0.03;
-    on.full[k] = full;
-    on.lit[k] = lit;
-    if (lit || !on.way[k]) {
-      const way = this.ways.back(on.main, full, on.past);
-      if (way.station || way.lines.length) on.way[k] = way;
+      routes = readings.map((r, k) => this.ways.town(on.town, this.map.sides[k].goal, r));
+    routes.forEach(({ lit, way }, k) => {
+      on.readings[k] = readings[k];
+      on.lit[k] = lit;
+      if (lit) on.way[k] = way.station || way.lines.length ? way : null;
+    });
+    const [left, right] = on.way,
+      south = on.past && this.ways.south(routes[1].way.places[0]),
+      same = left && right && left.station === right.station;
+    let text = '';
+    if (south) text = this.ways.short(routes[1].way, true, on.lit[1]);
+    else if (on.lit.every(Boolean) && same) text = this.ways.short(right, on.past, true);
+    else if (!on.lit.some(Boolean) && (right || left)) text = this.ways.short(right || left, on.past, false);
+    else if (left || right)
+      text = [on.past ? 'In 2012' : 'Without the AI', 'With the AI']
+        .map((side, i) => (on.lit[i] && !on.way[i] ? '' : this.ways.short(on.way[i], on.past, on.lit[i], side)))
+        .filter(Boolean)
+        .join('\n');
+    $('#feed p').textContent = text;
+    $('#feed button').hidden = south || !on.way.some((w) => w?.lines.length);
+    $('#feed').hidden = !text;
+    if ($('#feed button').hidden && this.wide) {
+      this.wide = false;
+      this.go();
     }
-    if (!k || !on.way[1]) return;
-    $('#feed p').textContent = this.ways.short(on.way[1], on.past, lit);
-    $('#feed button').hidden = !on.way[1].lines.length || (on.past && this.ways.south(on.main));
-    $('#feed').hidden = false;
     this.name();
   }
   /** Where the camera has to be to see all of it. */
@@ -44,9 +58,9 @@ export class Feed {
       [w, e, s, n] = [Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)];
     return { x: (w + e) / 2, y: (s + n) / 2, far: Math.min(40, Math.max(3, Math.max(e - w, n - s) * 3.3 + 1)), tilt: 0 };
   }
-  paint(c, seconds, full) {
-    if (!this.on) return;
-    for (const k of [0, 1]) if (full?.[k] && full[k] !== this.on.full[k]) this.read(k, full[k]);
+  paint(c, seconds, readings) {
+    if (!this.on || !readings?.[0] || !readings[1]) return;
+    if (readings.some((r, k) => r !== this.on.readings[k])) this.read(readings);
     if ($('#feed button').hidden) return;
     for (const pane of this.map.panes) {
       const way = this.on.way[pane.side];

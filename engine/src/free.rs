@@ -57,7 +57,7 @@ impl Trouble {
     /// A storm that begins at the next full hour. The one before it is over then.
     pub fn storm(&self, d: &mut Damage, step: usize, line: &[(f64, f64)]) {
         let hour = step.div_ceil(6) + 1;
-        let way = Storm::drawn(line, WIND, SPEED, 48);
+        let way = Storm::drawn(line, WIND, SPEED, 120);
         let calm = Eye { wind: 0.01, go: (0.0, 0.0), ..way.hours[0] };
         d.storm = Storm { hours: std::iter::repeat_n(calm, hour).chain(way.hours).collect() };
     }
@@ -134,6 +134,24 @@ mod tests {
             assert!(s >= 6 || w[0].gives(k) == 0.0);
         }
         assert!(g.stations[k].top > 0.0);
+    }
+    #[test]
+    fn a_repaired_fixed_station_only_starts_on_a_live_bus() {
+        let mut g = grid();
+        let (mut d, mut sides, mut t) = (quiet(&g, 1), [World::new(&g), World::new(&g)], Trouble::new(&g));
+        let k = 371; // Kudankulam
+        let (bus, mw) = (g.stations[k].bus, g.stations[k].mw);
+        assert!(mw > 0.0 && g.stations[k].quick == 0.0);
+        t.station(&mut g, &mut sides, 0, k, 1.0);
+        for s in 0..18 {
+            t.tick(&mut g, s);
+            for (i, w) in sides.iter_mut().enumerate() {
+                w.dark[bus] = i == 1 && s < 8;
+                step(&mut g, &mut d, w);
+                let expected = ((s as f64 - 5.0 - 2.0 * i as f64) / 10.0).clamp(0.0, 1.0);
+                assert!((w.gives(k) / mw - expected).abs() < 1e-6, "side {i}, step {s}: {}", w.gives(k) / mw);
+            }
+        }
     }
     #[test]
     fn a_storm_can_begin_in_the_middle() {

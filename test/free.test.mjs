@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { engine } from '../src/engine.js';
 import { guard } from '../src/desk.js';
+import { Ways } from '../src/way.js';
 import { accident, breaks, Core, differs, km, LUCK, REPAIR, SCENES } from '../src/free-core.js';
 const file = (f) => readFileSync(new URL('../public/' + f, import.meta.url)),
   files = ['engine.wasm', 'india.json', 'july.json'].map(file),
@@ -11,6 +12,78 @@ const file = (f) => readFileSync(new URL('../public/' + f, import.meta.url)),
   G = await guard(Promise.resolve(new Response(file('guard.wasm'), { headers: { 'content-type': 'application/wasm' } }))),
   DELHI = [77.2, 28.6];
 const start = async (seed) => new Core(await engine(files), G, seed);
+
+test('the cyclone reaches Delhi before it fades, with time left for repairs', async () => {
+  const c = await start(100),
+    scene = SCENES[2],
+    { what, way } = scene.plan()[0];
+  c.step();
+  c.trouble(what);
+  const eye = c.E.eye(71 * 60);
+  assert.ok(km([eye.lon, eye.lat], way.at(-1)) < 25 && eye.wind > 50);
+  assert.ok(scene.long >= (71 + 24) * 6);
+  c.trouble({
+    storm: [
+      [80, 5],
+      [80, 36],
+    ],
+  });
+  assert.ok(c.E.eye(122 * 60).wind > 50 && c.E.eye(123 * 60).wind < 50);
+});
+
+test('cutting homes and turning plants down moves no power to other plants', async () => {
+  const c = await start(100),
+    plan = SCENES[3].plan(grid, 100);
+  let r;
+  for (let step = 0; step <= 7; step++) {
+    for (const p of plan) if (step === p.step) c.trouble(p.what);
+    r = c.step();
+  }
+  assert.ok(r.act.cut > 1500 && r.act.turn.every(([, mw]) => mw < 0));
+  assert.equal(r.act.moved, 0);
+});
+
+test('Hapur still has light after its main supplier goes dark, through lines that are on', async () => {
+  const c = await start(100),
+    ways = new Ways(grid),
+    town = JSON.parse(file('map/places.json')).find((t) => t[0] === 'Hapur'),
+    total = town[5].reduce((s, [, q]) => s + q, 0),
+    plan = SCENES[1].plan(grid, 100);
+  town[5] = town[5].map(([i, q]) => [i, q / total]);
+  ways.lines(
+    c.E.today(),
+    grid.lines.map((l) => l[6]),
+  );
+  let r;
+  for (let step = 0; step <= 7; step++) {
+    for (const p of plan) if (step === p.step) c.trouble(p.what);
+    r = c.step();
+  }
+  for (const s of r.sides) {
+    const { lit, way } = ways.town(town, s.served, s);
+    assert.equal(s.served[929], 0);
+    assert.ok(lit && s.served[way.places[0]] > 0);
+    assert.ok(way.lines.length && way.lines.every((l) => s.full[l] > -9));
+  }
+});
+
+test('a stopped Anpara no longer supplies Lucknow on either side', async () => {
+  const c = await start(100),
+    ways = new Ways(grid);
+  ways.lines(
+    c.E.today(),
+    grid.lines.map((l) => l[6]),
+  );
+  const before = c.step().sides[0];
+  assert.equal(ways.back(62, before).station, grid.gens[110]);
+  c.trouble({ station: 110, hours: 8 });
+  for (const s of c.step().sides) {
+    assert.ok(s.generation instanceof Float32Array);
+    assert.equal(s.generation[110], 0);
+    assert.notEqual(ways.back(62, s).station, grid.gens[110]);
+  }
+  assert.ok(before.generation[110] > 0);
+});
 
 test('an accident breaks about six of ten lines with an end in the circle, and the same ones each time', () => {
   const a = accident(grid, DELHI, 100, 7),

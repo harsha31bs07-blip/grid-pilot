@@ -113,7 +113,7 @@ export const say = {
                       : `${real} ${right}: our simulation. The first cut was planned with nothing but the readings of ${clock(day.first)}. Checked against those of ${clock(day.last)}, the grid could have lost any one line, and no other would have gone over ${Math.round(seen.after * 100)}% of what we allow for a short time.${seen.normal > 1 ? ` One line was still at ${Math.round(seen.normal * 100)}% of its normal limit.` : ''}`;
     return [
       text,
-      `It checks how much each line carries, not the voltage or the frequency. Our limits, and that ${phone}, are assumptions. We use today’s population. Small areas that kept power, such as ${DAYS[d].kept}, are shown dark.`,
+      `It checks how much each line carries, not the voltage or the frequency. Our limits, and that ${phone}, are assumptions. We use the population of 2020. Small areas that kept power, such as ${DAYS[d].kept}, are shown dark.`,
     ];
   },
 };

@@ -22,13 +22,12 @@ export class Spot {
     }
     return best;
   }
-  /** past: a day of 2012. full: how full every line is, with its sign. */
-  open(town, pane, full, past, only) {
+  /** past: a day of 2012. */
+  open(town, pane, reading, past, only) {
     const box = $('#spot'),
-      [main] = [...town[5]].sort((a, b) => b[1] - a[1])[0];
-    this.now = { town, side: pane.side, main, past, way: null, power: null };
-    const lit = this.power('goal') > 0.03;
-    this.now.way = lit ? this.ways.back(main, full, past) : { places: [main], lines: [], station: null };
+      { side } = pane,
+      { way } = this.ways.town(town, this.map.sides[side].goal, reading);
+    this.now = { town, side, past, reading, way };
     const b = el('button', 'Show only this town'),
       off = el('button', 'Close');
     b.type = off.type = 'button';
@@ -66,15 +65,16 @@ export class Spot {
     return town[5].reduce((s, [i, k]) => s + k * lit[i], 0);
   }
   /** Every picture: the box stays beside its town. */
-  paint(c, seconds, full) {
-    if (full && full !== this.now.full && this.power('goal') > 0.03) {
+  paint(c, seconds, reading) {
+    if (reading && reading !== this.now.reading) {
       // the power may take another way by now; without power the last way stays, as the one that is missing
-      const { main, past } = this.now,
-        way = this.ways.back(main, full, past);
-      this.now.full = full;
-      if ((way.lines.length || way.station) && way.places.join() !== this.now.way.places.join()) {
+      const { town, side, past } = this.now,
+        { lit, way } = this.ways.town(town, this.map.sides[side].goal, reading);
+      this.now.reading = reading;
+      if (lit) {
         this.now.way = way;
-        this.text.textContent = this.ways.tell(way, past);
+        const text = this.ways.tell(way, past);
+        if (text !== this.text.textContent) this.text.textContent = text;
       }
     }
     const { side, way } = this.now,
@@ -88,7 +88,7 @@ export class Spot {
     c.beginPath();
     c.rect(pane.x * W, pane.y * H, pane.w * W, pane.h * H);
     c.clip();
-    drawWay(c, at, this.map, way, seconds, power > 3);
+    if (way.lines.length || way.station) drawWay(c, at, this.map, way, seconds, power > 3 && this.power('goal') > 0.03);
     c.restore();
     this.lines.forEach((line, k) => {
       const v = Math.round(this.power('shown', k) * 100);

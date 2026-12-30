@@ -83,9 +83,14 @@ class Sound {
       gust = a.createOscillator(),
       deep = a.createGain();
     for (let i = 0, x = 0; i < data.length; i++) data[i] = x = x * 0.97 + (Math.random() - 0.5) * 0.3;
-    for (let i = 0; i < 4000; i++) data[data.length - 4000 + i] = (data[data.length - 4000 + i] * (4000 - i) + data[i] * i) / 4000; // no click where it begins again
+    const fade = 4000;
+    for (let i = 0; i < fade; i++) {
+      const j = data.length - fade + i;
+      data[j] = (data[j] * (fade - i) + data[i] * i) / fade;
+    }
     wind.buffer = noise;
     wind.loop = true;
+    wind.loopStart = fade / a.sampleRate;
     band.type = 'bandpass';
     band.frequency.value = 420;
     band.Q.value = 0.8;

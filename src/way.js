@@ -31,22 +31,15 @@ export const named = (name) =>
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase()
-    .replace(/(^|[\s.])\S/g, (c) => c.toUpperCase()) || '';
+    .replace(/(^|[\s.])\S/g, (c) => c.toUpperCase())
+    .replace(/\b[^\saeiouy’.]{2,5}\b/gi, (c) => c.toUpperCase()) || ''; // SGPL, NTPC
 
 export class Ways {
   /** buses and stations of the grid; pairs: the lines that are on the map, as pairs of places; limits: MW each can carry. */
   constructor(grid) {
-    const biggest = (list) => {
-      const m = new Map();
-      for (const g of list) {
-        const best = m.get(g[0]);
-        if (!best || g[3] > best[3]) m.set(g[0], g);
-      }
-      return m;
-    };
     this.grid = grid;
-    this.today = biggest(grid.gens);
-    this.then = biggest(grid.gens.filter((g) => !['solar', 'wind', 'diesel'].includes(g[1]) && !this.south(g[0]))); // what the engine uses for 2012
+    this.plants = grid.buses.map(() => []);
+    grid.gens.forEach(([bus], k) => this.plants[bus].push(k));
   }
   south(place) {
     return SOUTH.includes(this.grid.buses[place][4]);
@@ -64,15 +57,35 @@ export class Ways {
     const { buses } = this.grid;
     return Math.hypot((buses[a][2] - buses[b][2]) * KX, buses[a][3] - buses[b][3]) * 111.2;
   }
-  /** full: how full every line is, with its sign. Returns the places from the town back to the station. */
-  back(place, full, past = false) {
-    const at = past ? this.then : this.today,
-      { pairs, limits, near } = this,
+  /** Begin at the place that supplies most of the town's light on this side. */
+  town(town, served, reading) {
+    let total = 0,
+      most = -1,
+      main;
+    for (const [bus, share] of town[5]) {
+      const power = share * served[bus];
+      total += power;
+      if (power > most) {
+        most = power;
+        main = bus;
+      }
+    }
+    const lit = total > 0.03,
+      way = lit ? this.back(main, reading) : { places: [main], lines: [], station: null };
+    return { lit, way };
+  }
+  /** Compare each plant's output with the strongest incoming line, both in MW. */
+  back(place, { full, generation }) {
+    const { pairs, limits, near } = this,
       places = [place],
       lines = [],
       seen = new Set(places);
-    for (let step = 0; step < 14; step++) {
+    for (let step = 0; ; step++) {
       const here = places.at(-1);
+      let own = -1;
+      for (const k of this.plants[here]) {
+        if (generation[k] > 0 && (own < 0 || generation[k] > generation[own])) own = k;
+      }
       let most = 0,
         line = -1,
         next = -1;
@@ -88,22 +101,21 @@ export class Ways {
           next = other;
         }
       }
-      const own = at.get(here);
-      if (own && own[3] * 0.55 >= most) return { places, lines, station: own };
-      if (line < 0 || most < 5) break;
+      if (own >= 0 && generation[own] >= most) return { places, lines, station: this.grid.gens[own] };
+      if (step === 14 || most < 5) return { places, lines, station: null };
       lines.push(line);
       places.push(next);
       seen.add(next);
     }
-    const own = at.get(places.at(-1));
-    return { places, lines, station: own ?? null };
   }
   /** The same in one sentence, for a town that somebody looked for. */
-  short(way, past, lit) {
+  short(way, past, lit, side) {
+    if (side && !lit) return `${side}: no power now.`;
     if (past && this.south(way.places[0])) return 'In 2012 the south had a grid of its own. It is not part of this day.';
     const km = Math.round(way.places.slice(1).reduce((s, p, i) => s + this.km(way.places[i], p), 0) / 10) * 10,
       g = way.station,
       from = g ? plant(g) : 'the big lines';
+    if (side) return km ? `${side}: over ${km} km from ${from}.` : `${side}: from ${from}, right here.`;
     if (!lit) return `No power now. It came ${km ? `over ${km} km ` : ''}from ${from}.`;
     return km ? `Its strongest line leads back over ${km} km to ${from}.` : `Its power comes from ${from}, right here.`;
   }

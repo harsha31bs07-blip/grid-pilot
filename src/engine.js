@@ -13,7 +13,9 @@ export async function engine(files) {
   const text = () =>
       JSON.parse(new TextDecoder().decode(new Uint8Array(e.memory.buffer, e.text_at() >>> 0, e.text_len()))),
     numbers = (at, n) => new Float64Array(e.memory.buffer, at >>> 0, n);
-  const places = JSON.parse(new TextDecoder().decode(new Uint8Array(india))).buses.length,
+  const { buses, gens } = JSON.parse(new TextDecoder().decode(new Uint8Array(india))),
+    places = buses.length,
+    plants = gens.length,
     NAMES = ['flow', 'limit', 'after', 'effect', 'loss', 'order', 'most'];
   let lines = 0;
   const facts = (o, count, at) => {
@@ -65,7 +67,12 @@ export async function engine(files) {
     /** One side at one minute: people without power, and views of the engine's lists (valid until the next call). */
     moment(d, side, minute) {
       const dark = e.moment(d, side, minute);
-      return { dark, served: numbers(e.served_at(), places), full: numbers(e.full_at(), lines) };
+      return {
+        dark,
+        served: numbers(e.served_at(), places),
+        full: numbers(e.full_at(), lines),
+        generation: numbers(e.generation_at(d), plants),
+      };
     },
     /** The lines of today's grid, as pairs of places. */
     today() {
@@ -105,7 +112,14 @@ export async function engine(files) {
       }
       e.storm_close(side, yes);
       const [dark, own, cut] = [0, 1, 2].map((i) => e.storm_people(side, i));
-      return { dark, own, cut, served: numbers(e.storm_served(), places), full: numbers(e.storm_full(), lines) };
+      return {
+        dark,
+        own,
+        cut,
+        served: numbers(e.storm_served(), places),
+        full: numbers(e.storm_full(), lines),
+        generation: numbers(e.storm_generation(side), plants),
+      };
     },
     /** What the forecast wind can do to the grid. spots: [[lon, lat, [gust per hour]]] */
     wind(spots) {

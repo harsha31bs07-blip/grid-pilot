@@ -292,6 +292,10 @@ pub extern "C" fn served_at() -> *const f64 {
 pub extern "C" fn full_at() -> *const f64 {
     with(|w| w.full.as_ptr())
 }
+#[no_mangle]
+pub extern "C" fn generation_at(d: usize) -> *const f64 {
+    with(|w| w.days[d].generation.as_ptr())
+}
 
 // ---- a storm over today's grid
 use crate::{
@@ -439,7 +443,8 @@ pub extern "C" fn storm_open(side: usize, ai: u32) -> u32 {
         let worst = (0..s.f.len())
             .max_by(|&a, &b| (s.f[a].abs() / grid.limit[a]).total_cmp(&(s.f[b].abs() / grid.limit[b])))
             .unwrap_or(0);
-        write!(text, "{{\"homes\":{},\"up\":{},\"total\":{},\"already\":{},\"cut\":{:.1},\"moved\":{:.1},\"line\":{worst},\"full\":{:.3},\"watch\":{}", o.homes.len(), o.up, o.total, o.already, o.cut.iter().sum::<f64>(), o.turn.iter().map(|t| t.1.abs()).sum::<f64>() / 2.0, s.f[worst].abs() / grid.limit[worst], o.watch.len()).unwrap();
+        let moved: f64 = o.turn.iter().map(|t| t.1.max(0.0)).sum();
+        write!(text, "{{\"homes\":{},\"up\":{},\"total\":{},\"already\":{},\"cut\":{:.1},\"moved\":{:.1},\"line\":{worst},\"full\":{:.3},\"watch\":{}", o.homes.len(), o.up, o.total, o.already, o.cut.iter().sum::<f64>(), moved, s.f[worst].abs() / grid.limit[worst], o.watch.len()).unwrap();
         // what moves most, for the page to tell and to draw
         let mut most: Vec<(usize, f64)> = o.turn.clone();
         most.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()));
@@ -518,6 +523,10 @@ pub extern "C" fn storm_served() -> *const f64 {
 #[no_mangle]
 pub extern "C" fn storm_full() -> *const f64 {
     live(|l, _| l.full.as_ptr())
+}
+#[no_mangle]
+pub extern "C" fn storm_generation(side: usize) -> *const f64 {
+    live(|l, _| l.sides[side].now.as_ptr())
 }
 /// The eye at a minute: 0 longitude, 1 latitude, 2 wind in m/s, 3 km from the eye to the strongest wind. 4: how far gusts of 20 m/s reach, km.
 #[no_mangle]

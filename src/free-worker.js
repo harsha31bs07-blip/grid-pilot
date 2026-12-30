@@ -22,7 +22,7 @@ async function work(data) {
     const r = core.step();
     postMessage(
       { game, ...r },
-      r.sides.flatMap((s) => [s.served.buffer, s.full.buffer]),
+      r.sides.flatMap((s) => [s.served.buffer, s.full.buffer, s.generation.buffer]),
     );
   }
 }

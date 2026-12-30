@@ -251,7 +251,8 @@ pub struct World {
     auto: Vec<f64>,
     /** share cut on purpose, by turns */
     pub cut: Vec<f64>,
-    now: Vec<f64>,
+    pub(crate) now: Vec<f64>,
+    restarting: Vec<usize>,
     again: Vec<f64>,
     pub put: Vec<f64>,
     /** MW that each place takes now */
@@ -277,6 +278,7 @@ impl World {
             auto: vec![0.0; n],
             cut: vec![0.0; n],
             now: g.stations.iter().map(|s| s.mw).collect(),
+            restarting: vec![],
             again: vec![-1.0; g.stations.len()],
             put: vec![0.0; n],
             load: g.need.clone(),
@@ -291,6 +293,9 @@ impl World {
     pub fn stand(&mut self, k: usize) {
         self.now[k] = 0.0;
         self.may[k] = (0.0, 0.0);
+        if !self.restarting.contains(&k) {
+            self.restarting.push(k);
+        }
     }
     pub fn gives(&self, k: usize) -> f64 {
         self.now[k]
@@ -357,6 +362,19 @@ impl World {
                 (s.quick * s.top).min(s.top - x),
             );
         }
+        // Only stations stopped by hand need this restart. The others balance the extra power as it returns.
+        self.restarting.retain(|&k| {
+            let s = &g.stations[k];
+            if s.quick > 0.0 || s.mw == 0.0 {
+                return false;
+            }
+            if s.top == 0.0 || self.dark[s.bus] {
+                return true;
+            }
+            self.may[k] = (0.0, 0.0);
+            self.now[k] = (self.now[k] + s.mw / 10.0).min(s.mw);
+            self.now[k] < s.mw
+        });
         self.settle(g, d);
     }
     /// Heat counts only after the AI had its chance: it acts within a second, the wires need minutes.

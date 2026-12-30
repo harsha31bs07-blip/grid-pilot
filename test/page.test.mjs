@@ -121,13 +121,16 @@ test('the second program found the same flows and the same smallest cuts', () =>
 test('what the README says about accidents, the lost case, the grid and the second program is in the files', () => {
   const [F, C, S, grid] = ['free-results.json', 'check.json', 'scenes.json', 'india.json'].map((f) => JSON.parse(file(f))),
     readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8'),
-    n = (x) => x.toLocaleString('en-US');
+    n = (x) => x.toLocaleString('en-US'),
+    inside = grid.lines.filter((l) => l[2] <= 1).length, // between two voltages of one substation
+    network = `${n(new Set(grid.buses.map((b) => `${b[2]},${b[3]}`)).size)} substations, ${n(grid.lines.length - inside)} lines`;
+  assert.ok(readFileSync(new URL('../src/about.js', import.meta.url), 'utf8').includes(`${network}, ${n(inside)} transformers`));
   for (const x of [
     `${F.most[0].toFixed(1)} | ${F.most[1].toFixed(1)}`,
     `better in ${F.better} of ${F.cases}, worse in ${F.worse}, no real difference in ${F.same}`,
     `${F.worst} million more`,
     `worse in ${S.stations.worse} of ${S.stations.tries} tries`,
-    `${n(grid.buses.length)} substations, ${n(grid.lines.length)} lines and ${n(grid.gens.length)} power plants`,
+    `${network}, ${n(inside)} transformers and ${n(grid.gens.length)} power plants`,
     `${n(C.today.states)} moments`,
     `${Math.max(C.today.flow, ...C.days.map((d) => d.flow)).toFixed(9)} MW`,
   ])
@@ -190,6 +193,7 @@ test('a drawn storm: the same damage on both sides, the guard checks every order
         return room.send(f).sent;
       });
     assert.equal(a.own, b.own);
+    assert.ok(b.generation.length && b.generation.some((mw) => mw > 0));
     assert.equal(b.full.length, lines);
     assert.ok(a.dark >= a.own - 1 && b.dark >= b.own - 1);
     for (const v of left) assert.ok(v >= 0 && v <= 1);
@@ -286,10 +290,10 @@ test('from a town back to a power station: the way follows the power and never t
     day = E.day(1),
     ways = new Ways(grid);
   ways.lines(day.lines, day.limits);
-  const full = E.moment(1, 0, 0).full;
+  const reading = E.moment(1, 0, 0);
   let found = 0;
   for (let i = 0; i < grid.buses.length; i += 7) {
-    const w = ways.back(i, full);
+    const w = ways.back(i, reading);
     assert.equal(new Set(w.places).size, w.places.length);
     assert.equal(w.places.length, w.lines.length + 1);
     found += !!w.station;
@@ -352,14 +356,36 @@ test('a line that had tripped before the last reading is not drawn as if it were
   const { full } = E.moment(1, 0, day.last);
   for (const t of gone) assert.ok(full[t.line] < -9);
 });
+test('July generation follows each side through cuts and the blackout, and Mihan stays idle', () => {
+  const grid = JSON.parse(file('india.json')),
+    ways = new Ways(grid);
+  for (const d of [0, 1]) {
+    const day = E.day(d);
+    ways.lines(day.lines, day.limits);
+    E.clear(0);
+    E.clear(1);
+    const before = E.moment(d, 0, day.first);
+    assert.equal(before.generation[242], 0);
+    assert.notEqual(ways.back(401, before).station, grid.gens[242]);
+    const sum = (r) => r.generation.reduce((a, b) => a + b),
+      all = sum(before),
+      first = E.plan(d, 0);
+    E.send(1, 0, day.first, 0);
+    assert.ok(Math.abs(all - sum(E.moment(d, 1, day.first)) - first.mw) < 1e-6);
+    E.plan(d, 1);
+    E.send(1, 1, day.last, 0);
+    assert.equal(E.moment(d, 0, day.trip).generation[110], 0);
+    assert.ok(E.moment(d, 1, day.trip).generation[110] > 0);
+  }
+});
 test('in 2012 no light comes from a solar park, and the south is another grid', () => {
   const grid = JSON.parse(file('india.json')),
     day = E.day(1),
     ways = new Ways(grid);
   ways.lines(day.lines, day.limits);
-  const full = E.moment(1, 0, 0).full;
+  const reading = E.moment(1, 0, 0);
   for (let i = 0; i < grid.buses.length; i++) {
-    const w = ways.back(i, full, true);
+    const w = ways.back(i, reading);
     if (w.station)
       assert.ok(['coal', 'gas', 'hydro', 'nuclear', 'biomass', 'oil'].includes(w.station[1]), w.station[1]);
     if (['Telangana', 'Kerala'].includes(grid.buses[i][4])) assert.match(ways.tell(w, true), /a grid of its own/);

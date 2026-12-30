@@ -60,6 +60,10 @@ pub struct Day {
     /// places of the north that can be cut, and stations outside it that can slow down: (place, MW)
     pub homes: Vec<(usize, f64)>,
     pub stations: Vec<(usize, f64)>,
+    /// All plants in grid order, and the indices of the ones that can slow down.
+    gens: Vec<(usize, f64)>,
+    slow: Vec<usize>,
+    pub generation: Vec<f64>,
     back: Vec<(String, Vec<(f64, f64)>)>,
     put: Vec<f64>,
     /// MW on tie t for one MW put in at place i, at the first and at the last reading
@@ -265,8 +269,10 @@ impl Day {
             .map(|(r, l)| (r.clone(), l.list().iter().map(|p| (p.at(0).num(), p.at(1).num())).collect()))
             .collect();
         let homes = (0..n).filter(|&i| region[i] == "NR" && load[i] > 0.0).map(|i| (i, load[i])).collect();
-        let stations =
-            gens.iter().filter(|g| matches!(region[g.0].as_str(), "WR" | "ER" | "NER") && g.1 > 1.0).copied().collect();
+        let slow: Vec<usize> = (0..gens.len())
+            .filter(|&k| matches!(region[gens[k].0].as_str(), "WR" | "ER" | "NER") && gens[k].1 > 1.0)
+            .collect();
+        let stations = slow.iter().map(|&k| gens[k]).collect();
         let flow = Flow::new(
             n,
             lines.iter().map(|l| l.a).collect(),
@@ -289,6 +295,9 @@ impl Day {
             ties,
             homes,
             stations,
+            generation: gens.iter().map(|g| g.1).collect(),
+            gens,
+            slow,
             back,
             put,
             push: [vec![], vec![]],
@@ -536,14 +545,18 @@ impl Day {
             }
         }
         // what every line carries: our grid with the homes and stations that are on now; the lines between the regions as they were read
+        for (out, &(bus, mw)) in self.generation.iter_mut().zip(&self.gens) {
+            *out = if dark { mw * served[bus] } else { mw };
+        }
         let mut put: Vec<f64> = self.put.iter().zip(&*served).map(|(p, s)| p * s).collect();
         if now.mw() > 0.0 {
             put.copy_from_slice(&self.put);
             for (h, x) in self.homes.iter().zip(&now.homes) {
                 put[h.0] += x;
             }
-            for (s, x) in self.stations.iter().zip(&now.stations) {
-                put[s.0] -= x;
+            for (&k, x) in self.slow.iter().zip(&now.stations) {
+                put[self.gens[k].0] -= x;
+                self.generation[k] -= x;
             }
         }
         let when = if minute < self.last { FIRST } else { LAST };

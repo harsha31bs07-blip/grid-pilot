@@ -19,8 +19,22 @@ from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import splu
 
 HERE = Path(__file__).parent.parent
-FOLDER = Path(sys.argv[1])
-india = json.loads((HERE / "public/india.json").read_text(encoding="utf-8"))
+
+
+def finite(values):
+    if not np.isfinite(values).all():
+        raise ValueError("non-finite number")
+    return values
+
+
+def read(path):
+    def number(text):
+        return finite(float(text))
+
+    return json.loads(path.read_text(encoding="utf-8"), parse_float=number, parse_constant=number)
+
+
+india = read(HERE / "public/india.json")
 buses, region = india["buses"], np.array(india["region"])
 N = len(buses)
 
@@ -44,12 +58,13 @@ class Net:
         put = put - (np.bincount(self.island, put, self.k) / self.size)[self.island]
         angle = np.zeros(N)
         angle[self.rest] = self.lu.solve(put[self.rest])
-        return (angle[self.a] - angle[self.b]) * self.y
+        return finite((angle[self.a] - angle[self.b]) * self.y)
 
 
 # ---------------------------------------------------------------- July 2012
 AREAS = ["NR", "WR", "ER", "NER"]
 SPARE, PLACE, STATION, CAP = 0.05, 0.2, 0.3, 0.1
+SLACK = 1.0005  # the guard's tolerance
 
 
 def day_of(d):
@@ -134,15 +149,35 @@ def moment(day, last):
         a, b = ends(k)
         if net.island[a] == net.island[b]:
             p = push(net)
-            loss[:, j] = p[:, a] - p[:, b]
+            loss[:, j] = finite(p[:, a] - p[:, b])
             loss[j, j] = np.nan
     limit = np.array([(691, 900) if ties[t]["kv"] >= 400 else (210, 210) for t in alive], float)
     return alive, normal, loss, limit
 
 
+def remaining(day, done):
+    return finite(np.r_[day["homes"][1] * PLACE, day["stations"][1] * STATION] - done).clip(0)
+
+
+def check_order(day, done, homes, stations):
+    load = day["homes"][1]
+    if np.shape(homes) != load.shape or np.shape(stations) != day["stations"][1].shape:
+        raise ValueError("wrong number of homes or stations")
+    given = finite(np.r_[homes, stations])
+    bad = np.flatnonzero((given < 0) | (given >= 1e6) | (given > remaining(day, done) * SLACK + 1e-6))
+    if bad.size:
+        raise ValueError(f"order part {bad[0]} outside its bounds")
+    cut = np.sum(homes)
+    if abs(cut - np.sum(stations)) > 0.5:
+        raise ValueError("homes off and plants down do not balance")
+    if cut + done[: len(load)].sum() > load.sum() * CAP * SLACK:
+        raise ValueError("total cut above the cap")
+    return given
+
+
 def smallest(day, now, push, loss, limit, done):
     """The smallest cut that keeps every line inside its limit, also when any one other line is lost. HiGHS looks for it."""
-    (h, hmw), (s, smw) = day["homes"], day["stations"]
+    (h, _), (s, _) = day["homes"], day["stations"]
     effect = np.hstack([push[:, h], -push[:, s]])
     rows, low, high = [effect], [-limit[:, 0] * (1 - SPARE) - now], [limit[:, 0] * (1 - SPARE) - now]
     for t, k in np.argwhere(~np.isnan(loss)):
@@ -151,7 +186,7 @@ def smallest(day, now, push, loss, limit, done):
         low.append([-most - both])
         high.append([most - both])
     A, low, high = np.vstack(rows), np.concatenate(low), np.concatenate(high)
-    top = np.concatenate([hmw * PLACE - done[: len(h)], smw * STATION - done[len(h) :]]).clip(0)
+    top = remaining(day, done)
     r = linprog(
         np.r_[np.ones(len(h)), np.full(len(s), 0.001)],
         A_ub=np.vstack([A, -A]),
@@ -162,18 +197,22 @@ def smallest(day, now, push, loss, limit, done):
         method="highs",
     )
     assert r.success, r.message
-    return r.x[: len(h)].sum()
+    return finite(r.x[: len(h)].sum())
 
 
 def fullest(day, now, push, loss, limit, cut):
     (h, _), (s, _) = day["homes"], day["stations"]
     now = now + push[:, h] @ cut[: len(h)] - push[:, s] @ cut[len(h) :]
-    after = np.abs(now[:, None] + loss * now[None])
-    return (np.abs(now) / limit[:, 0]).max(), max((np.abs(now) / limit[:, 1]).max(), np.nanmax(after / limit[:, 1:]))
+    t, k = np.where(~np.isnan(loss))
+    after = np.abs(now[t] + loss[t, k] * now[k]) / limit[t, 1]
+    normal = finite(np.abs(now) / limit[:, 0]).max()
+    emergency = finite(np.r_[np.abs(now) / limit[:, 1], after]).max()
+    if normal > SLACK or emergency > SLACK:
+        raise ValueError("a watched line exceeds its limit")
+    return normal, emergency
 
 
-out = {"days": []}
-for d, e in zip(json.loads((HERE / "public/july.json").read_text(encoding="utf-8"))["days"], json.loads((FOLDER / "july.json").read_text())):
+def check_day(d, e):
     day = day_of(d)
     flow = Net(day["a"], day["b"], day["x"]).flow(day["put"])
     theirs = np.array(e["flow"])
@@ -182,47 +221,57 @@ for d, e in zip(json.loads((HERE / "public/july.json").read_text(encoding="utf-8
     name = [t["name"] for t in d["ties"]]
     bina, agra = name.index("Bina-Gwalior"), name.index("Gwalior-Agra")
     first[bina] = first[agra] + flow[day["start"] + bina] - flow[day["start"] + agra]
-    one, two = np.r_[e["homes"], e["stations"]], np.r_[e["homes2"], e["stations2"]]
+    done = np.zeros(len(day["homes"][0]) + len(day["stations"][0]))
     mine, full = [], []
-    for last, done, given in [(False, one * 0, one), (True, one, two)]:
+    for last, suffix in [(False, ""), (True, "2")]:
+        given = check_order(day, done, e["homes" + suffix], e["stations" + suffix])
         alive, push, loss, limit = moment(day, last)
         read = np.array([d["ties"][t]["last"] for t in alive], float) if last else first[alive]
         (h, _), (s, _) = day["homes"], day["stations"]
         now = read + push[:, h] @ done[: len(h)] - push[:, s] @ done[len(h) :]
         mine.append(smallest(day, now, push, loss, limit, done))
-        full += fullest(day, read, push, loss, limit, done + given)
-    out["days"].append(
-        {
-            "date": d["date"],
-            "lines": len(flow),
-            "flow": float(np.abs(flow - theirs).max()),
-            "cut": [round(x, 3) for x in e["mw"]],
-            "again": [round(float(x), 3) for x in mine],
-            "full": [round(float(x), 4) for x in full],
-            "off": float(np.abs(np.array(full) - e["worst"]).max()),
-        }
-    )
-    print(out["days"][-1])
+        done += given
+        full += fullest(day, read, push, loss, limit, done)
+    return {
+        "date": d["date"],
+        "lines": len(flow),
+        "flow": float(finite(np.abs(flow - theirs)).max()),
+        "cut": [round(x, 3) for x in e["mw"]],
+        "again": [round(float(x), 3) for x in mine],
+        "full": [round(float(x), 4) for x in full],
+        "off": float(finite(np.abs(np.array(full) - e["worst"])).max()),
+    }
 
 # ---------------------------------------------------------------- today's grid after an accident
-a, b, _, _, _, x, _ = zip(*india["lines"])
-M = len(a)
-raw = np.fromfile(FOLDER / "today.bin", "<f8")
-at = states = orders = 0
-worst = big = over = 0.0
-while at < len(raw):
-    order, n = raw[at], int(raw[at + 1])
-    watch = raw[at + 2 : at + 2 + 2 * n].reshape(-1, 2)
-    at += 2 + 2 * n
-    on, put, theirs = raw[at : at + M] > 0.5, raw[at + M : at + M + N], raw[at + M + N : at + 2 * M + N]
-    at += 2 * M + N
-    flow = Net(a, b, x, on).flow(put)
-    worst = max(worst, float(np.abs(flow - theirs).max()))
-    big = max(big, float(np.abs(flow).max()))
-    if order:
-        orders += 1
-        over = max(over, float((np.abs(flow[watch[:, 0].astype(int)]) / watch[:, 1]).max()))
-    states += 1
-out["today"] = {"states": states, "orders": orders, "lines": M, "flow": worst, "largest": round(big), "full": round(over, 4)}
-print(out["today"])
-(HERE / "public/check.json").write_text(json.dumps(out), encoding="utf-8")
+def check_today(raw):
+    a, b, _, _, _, x, _ = zip(*india["lines"])
+    M = len(a)
+    finite(raw)
+    at = states = orders = 0
+    worst = big = over = 0.0
+    while at < len(raw):
+        order, n = raw[at], int(raw[at + 1])
+        watch = raw[at + 2 : at + 2 + 2 * n].reshape(-1, 2)
+        at += 2 + 2 * n
+        on, put, theirs = raw[at : at + M] > 0.5, raw[at + M : at + M + N], raw[at + M + N : at + 2 * M + N]
+        at += 2 * M + N
+        flow = Net(a, b, x, on).flow(put)
+        worst = max(worst, float(finite(np.abs(flow - theirs)).max()))
+        big = max(big, float(np.abs(flow).max()))
+        if order:
+            orders += 1
+            over = max(over, float(finite(np.abs(flow[watch[:, 0].astype(int)]) / watch[:, 1]).max()))
+        states += 1
+    return {"states": states, "orders": orders, "lines": M, "flow": worst, "largest": round(big), "full": round(over, 4)}
+
+
+if __name__ == "__main__":
+    folder = Path(sys.argv[1])
+    days = read(HERE / "public/july.json")["days"]
+    orders = read(folder / "july.json")
+    out = {"days": [check_day(d, e) for d, e in zip(days, orders, strict=True)]}
+    for day in out["days"]:
+        print(day)
+    out["today"] = check_today(np.fromfile(folder / "today.bin", "<f8"))
+    print(out["today"])
+    (HERE / "public/check.json").write_text(json.dumps(out, allow_nan=False), encoding="utf-8")

@@ -139,7 +139,7 @@ function begin(d, mode, day) {
     stopped: false,
     dirty: true,
     first: true,
-    full: [],
+    readings: [],
   };
   turn = null;
   line = null;
@@ -672,14 +672,14 @@ function stormShow(at) {
   run.dirty = false;
   run.at = at;
   $('#clock b').textContent = run.time(at);
-  run.full = [];
+  run.readings = [];
   const [p, q] = [0, 1].map((s) => run.people[s][at][0]),
     fine = run.ended && !focus && Math.min(p, q) > 9.95e6 && Math.abs(p - q) > 5e4 && Math.abs(p - q) < 1e7; // close together: one more digit, so that the difference adds up
   [$('.left'), $('.right')].forEach((box, s) => {
     const f = run.frame(s, at);
     map.show(s, f.served, f.full);
     map.sides[s].planned = false;
-    run.full[s] = f.full;
+    run.readings[s] = f;
     const [n, unit, own] = focus ? people(inPlace(f.served)) : shares(run.people[s][at]);
     box.children[1].textContent = fine ? (run.people[s][at][0] / 1e6).toFixed(1) : n;
     box.children[2].textContent = own ? `${unit}\n${own}` : unit;
@@ -1022,7 +1022,7 @@ function step(dt) {
       const m = E.moment(run.d, s, run.t);
       map.show(s, m.served, m.full, run.first);
       map.sides[s].planned = s === 1 && (run.ok || run.t < day.trip);
-      run.full[s] = Float32Array.from(m.full);
+      run.readings[s] = { full: Float32Array.from(m.full), generation: Float32Array.from(m.generation) };
     }
     run.first = false;
     const x = ((run.t - day.start) / (day.hours * 60)) * 1000;
@@ -1111,8 +1111,8 @@ function loop(at) {
   if (turn) turn.paint(c, (p) => map.place(p[0], p[1], map.panes[0]), seconds);
   if (run?.kind === 'free') run.paint(c, seconds);
   if (run?.spark) spark(c, run.spark);
-  if (run && !turn) feed.paint(c, seconds, run.full);
-  if (spot.now) spot.paint(c, seconds, run?.full[spot.now.side]);
+  if (run && !turn) feed.paint(c, seconds, run.readings);
+  if (spot.now) spot.paint(c, seconds, run?.readings[spot.now.side]);
   if (sound.on) sound.grid(run || turn ? map.sides.map((s) => (turn ? map.sides[1] : s).shown) : null, run?.playing ? run.gust ?? 0 : 0);
   names();
 }
@@ -1366,8 +1366,8 @@ function tapped(x, y) {
   if (!run || turn || performance.now() - let_go < 80) return;
   const pane = map.panes.find((p) => x <= (p.x + p.w) * innerWidth) ?? map.panes[0];
   const t = spot.find(x, y, pane);
-  if (!t || !run.full[pane.side]) return spot.close();
-  spot.open(t, pane, run.full[pane.side], !run.kind, (town) => {
+  if (!t || !run.readings?.[pane.side]) return spot.close();
+  spot.open(t, pane, run.readings[pane.side], !run.kind, (town) => {
     $('#find').value = `${town[0]}, ${town[1]}`;
     look();
   });
