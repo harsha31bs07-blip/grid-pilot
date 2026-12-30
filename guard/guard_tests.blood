@@ -1,0 +1,55 @@
+/// The proof: Blood's model checker walks every state that the desk can reach and tries every action in it.
+namespace guard
+
+/// The desk, and the number of the promise that the last step broke (0 = none).
+@derive(Copy, Eq, Hash, Show)
+priv struct Seen { v: u32, broke: u32 }
+
+priv struct Guarded { rules: u32 }
+
+/// What must never happen, written without looking at `next`.
+priv fn promise(s: Desk, a: u32, t: Desk) -> u32 {
+    if t.used > s.used {
+        if a != 10 { return 1 }
+        if s.stop { return 2 }
+        if !(s.step == 2 || (s.step == 1 && s.yes)) { return 3 }
+        if !s.fresh { return 4 }
+        if s.order != 2 { return 5 }
+    }
+    if t.used > CAP { return 6 }
+    if t.step > s.step && a != 2 { return 7 }
+    if s.stop && !t.stop && a != 5 { return 8 }
+    if a == 4 && (!t.stop || t.order != 0) { return 9 }
+    0
+}
+
+impl verify.Model<Seen, u32> for Guarded {
+    fn init(_m: Guarded, mut out: Vec<Seen>) { out.push(Seen { v: 0, broke: 0 }) }
+    fn actions(_m: Guarded, _s: Seen, mut out: Vec<u32>) {
+        for a in 0..ACTIONS { if a != 12 { out.push(a) } }
+    }
+    fn step(m: Guarded, s: Seen, a: u32) -> Option<Seen> {
+        let was = unpack(s.v)
+        let now = next(was, a, m.rules)
+        .Some(Seen { v: pack(now), broke: promise(was, a, now) })
+    }
+    fn check(_m: Guarded, s: Seen, mut broken: Vec<verify.FailureId>) {
+        if s.broke != 0 { broken.push(verify.FailureId.invariant("promise ${s.broke}", .Custom("broken"))) }
+    }
+}
+
+test "every state and every action keeps every promise" {
+    let model = verify.spec<Guarded, Seen, u32>(Guarded { rules: ALL })
+    let report = model.try_explore(.{ name: "guard" })
+    // 5,412 states and 119,064 moves: the search in engine/guard.js counts the same
+    assert report.verdict is verify.Proof.Proved { .. }
+    if report.verdict is .Proved(.Graph { states, edges, .. }) { assert states == 5412; assert edges == 119064 } else { assert false }
+}
+
+test "without any one of the five rules the search finds a way to harm" {
+    for r in 0..5u32 {
+        let model = verify.spec<Guarded, Seen, u32>(Guarded { rules: ALL - (1u32 << r) })
+        let report = model.try_explore(.{ name: "guard without a rule" })
+        assert report.verdict is verify.Proof.Violated { .. }
+    }
+}

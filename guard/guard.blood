@@ -1,0 +1,95 @@
+/// The guard between the AI and the switches. Small on purpose: it knows nothing about the AI and works everything out again itself.
+/// engine/guard.js is the same guard in JavaScript. A test compares the two on every state and action.
+namespace guard
+
+/// Percent of the region's demand that may be off at the same time, over all orders together.
+pub const CAP: u32 = 10
+/// Every rule in force. Each one can be taken away to see what it is there for.
+pub const ALL: u32 = 31
+/// Actions are numbers: 0 reading, 1 silence, 2 raise, 3 lower, 4 stop, 5 release, 6 yes, 7 no, 8 pass, 9 fail, 10 send, 11 over, 12 + n an order of n percent.
+pub const ACTIONS: u32 = 23
+
+/// step: 0 watch, 1 advise, 2 act. order: 0 none, 1 waiting, 2 passed.
+@derive(Copy, Eq, Show)
+pub struct Desk { pub step: u32, pub fresh: bool, pub stop: bool, pub order: u32, pub yes: bool, pub size: u32, pub used: u32 }
+
+priv fn bit(b: bool) -> u32 { if b { 1 } else { 0 } }
+
+pub fn pack(s: Desk) -> u32 {
+    s.step | (bit(s.fresh) << 2) | (bit(s.stop) << 3) | (s.order << 4) | (bit(s.yes) << 6) | (s.size << 7) | (s.used << 11)
+}
+
+pub fn unpack(v: u32) -> Desk {
+    Desk { step: v & 3, fresh: (v >> 2) & 1 == 1, stop: (v >> 3) & 1 == 1, order: (v >> 4) & 3, yes: (v >> 6) & 1 == 1, size: (v >> 7) & 15, used: (v >> 11) & 15 }
+}
+
+/// The same desk without an order on it.
+priv fn cleared(s: Desk) -> Desk { Desk { order: 0, yes: false, size: 0, ..s } }
+
+/// May the order go out? Each line is one rule.
+priv fn may(s: Desk, rules: u32) -> bool {
+    s.order != 0
+        && (rules & 4 == 0 || s.order == 2)
+        && (rules & 1 == 0 || s.fresh)
+        && (rules & 2 == 0 || !s.stop)
+        && (rules & 8 == 0 || s.step == 2 || (s.step == 1 && s.yes))
+        && (rules & 16 == 0 || s.used + s.size <= CAP)
+}
+
+/// What happens next. An action that is not allowed changes nothing.
+pub fn next(s: Desk, a: u32, rules: u32) -> Desk {
+    if a > 12 && a < ACTIONS { return if s.order == 0 { Desk { order: 1, size: a - 12, ..s } } else { s } }
+    match a {
+        0 => Desk { fresh: true, order: if s.order == 2 { 1 } else { s.order }, ..s },
+        1 => Desk { fresh: false, ..s },
+        2 => if s.step < 2 && !s.stop { Desk { step: s.step + 1, ..s } } else { s },
+        3 => if s.step > 0 { Desk { step: s.step - 1, ..s } } else { s },
+        4 => cleared(Desk { stop: true, ..s }),
+        5 => if s.stop { Desk { stop: false, step: 0, ..s } } else { s },
+        6 => if s.order != 0 { Desk { yes: true, ..s } } else { s },
+        7 => cleared(s),
+        8 => if s.order == 1 { Desk { order: 2, ..s } } else { s },
+        9 => cleared(s),
+        10 => if may(s, rules) { cleared(Desk { used: std.num.min(15, s.used + s.size), ..s }) } else { s },
+        11 => if s.used > 0 { Desk { used: s.used - 1, ..s } } else { s },
+        _ => s,
+    }
+}
+
+@export("guard_next")
+pub fn guard_next(v: u32, a: u32, rules: u32) -> u32 { pack(next(unpack(v), a, rules)) }
+
+priv fn verdict(code: u32, a: u64, b: u64) -> u32 { code | (a.to_u32() << 4) | (b.to_u32() << 20) }
+
+/// Does this order keep every line inside its limits, also after any one of them is lost? Works it out from the readings up.
+/// 0 yes, 1 not a number, 2 too much from one place, 3 too much in all, 4 cuts and stations do not match, 5 a line, 6 a line after a loss.
+@export("guard_check")
+pub fn guard_check(flow: [f64], limit: [f64], after: [f64], effect: [f64], loss: [f64], order: [f64], most: [f64], homes: u32, total: f64, already: f64) -> u32 {
+    let lines: u64 = flow.len()
+    let parts: u64 = order.len()
+    let slack: f64 = 1.0005
+    if limit.len() != lines || after.len() != lines || loss.len() != lines * lines || effect.len() != lines * parts || most.len() != parts { return verdict(1, 0, 0) }
+    let cut: f64 = 0.0
+    let down: f64 = 0.0
+    for k in 0..parts {
+        let x: f64 = order[k]
+        if !(x >= 0.0) || !(x < 1000000.0) { return verdict(1, k, 0) }
+        if x > most[k] * slack + 0.000001 { return verdict(2, k, 0) }
+        if k < homes.to_u64() { cut += x } else { down += x }
+    }
+    if !(cut + already <= total * slack) { return verdict(3, 0, 0) }
+    if !(std.f64.abs(cut - down) <= 0.5) { return verdict(4, 0, 0) }
+    let then: Vec<f64> = Vec.filled(lines, 0.0)
+    for l in 0..lines {
+        let v: f64 = flow[l]
+        for k in 0..parts { v += effect[l * parts + k] * order[k] }
+        then[l] = v
+        if !(std.f64.abs(v) <= limit[l] * slack) { return verdict(5, l, 0) }
+    }
+    for l in 0..lines {
+        for o in 0..lines {
+            if o != l && !(std.f64.abs(then[l] + loss[l * lines + o] * then[o]) <= after[l] * slack) { return verdict(6, l, o) }
+        }
+    }
+    0
+}

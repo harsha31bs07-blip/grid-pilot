@@ -1,0 +1,1670 @@
+{
+  "date": "2012-07-30",
+  "source": [
+    {
+      "id": "1144",
+      "title": "Report of the Enquiry Committee on Grid Disturbance in Northern Region on 30th July 2012 and in Northern, Eastern & North-Eastern Region on 31st July 2012",
+      "date": "2012-08-16",
+      "url": null,
+      "cite": {"doc": "1144", "pdf_page": 1, "text": "16th AUGUST 2012"}
+    },
+    {
+      "id": "1143",
+      "title": "Report on the Grid Disturbance on 30th July 2012 and Grid Disturbance on 31st July 2012",
+      "date": "2012-08-08",
+      "url": null,
+      "cite": {"doc": "1143", "pdf_page": 1, "text": "8th August 2012"}
+    }
+  ],
+  "before": {
+    "time": "02:00:00",
+    "frequency_hz": 49.68,
+    "cite": {"doc": "1144", "pdf_page": 19, "text": "just prior to the disturbance, was 49.68 Hz"},
+    "regions": {
+      "NR": {
+        "generation_mw": 32636,
+        "demand_met_mw": 38322,
+        "net_import_mw": 5686,
+        "schedule_mw": null,
+        "cite": {"doc": "1144", "pdf_page": 19, "text": "NR 32636 MW 38322MW 5686MW"}
+      },
+      "WR": {
+        "generation_mw": 33024,
+        "demand_met_mw": 28053,
+        "net_import_mw": -6229,
+        "schedule_mw": null,
+        "cite": {"doc": "1144", "pdf_page": 19, "text": "33024 MW 28053MW (-)6229MW"}
+      },
+      "ER": {
+        "generation_mw": 12452,
+        "demand_met_mw": 12213,
+        "net_import_mw": -239,
+        "schedule_mw": null,
+        "cite": {"doc": "1144", "pdf_page": 19, "text": "ER 12452 MW 12213MW (-)239MW"}
+      },
+      "NER": {
+        "generation_mw": 1367,
+        "demand_met_mw": 1314,
+        "net_import_mw": -53,
+        "schedule_mw": null,
+        "cite": {"doc": "1144", "pdf_page": 19, "text": "1367 MW 1314MW (-) 53MW"}
+      },
+      "SR": {
+        "generation_mw": null,
+        "demand_met_mw": null,
+        "net_import_mw": 1900,
+        "schedule_mw": null,
+        "cite": {"doc": "1143", "pdf_page": 6, "text": "1900 MW power was being transmitted to SR"}
+      }
+    },
+    "state_demand_mw": [
+      {
+        "state": "Punjab",
+        "mw": 8201,
+        "cite": {"doc": "1143", "pdf_page": 17, "text": "8201"}
+      },
+      {
+        "state": "Haryana",
+        "mw": 5347,
+        "cite": {"doc": "1143", "pdf_page": 17, "text": "5347"}
+      },
+      {
+        "state": "Rajasthan",
+        "mw": 6042,
+        "cite": {"doc": "1143", "pdf_page": 17, "text": "6042"}
+      },
+      {
+        "state": "Delhi",
+        "mw": 3781,
+        "cite": {"doc": "1143", "pdf_page": 17, "text": "3781"}
+      },
+      {
+        "state": "Uttar Pradesh",
+        "mw": 10488,
+        "cite": {"doc": "1143", "pdf_page": 17, "text": "10488"}
+      },
+      {
+        "state": "Uttarakhand",
+        "mw": 993,
+        "cite": {"doc": "1143", "pdf_page": 18, "text": "Uttarakhand 512 593 81 400 993"}
+      },
+      {
+        "state": "Chandigarh",
+        "mw": 230,
+        "cite": {"doc": "1143", "pdf_page": 18, "text": "Chandigarh 295 230 -65 0 230"}
+      },
+      {
+        "state": "Himachal Pradesh",
+        "mw": 464,
+        "cite": {"doc": "1143", "pdf_page": 18, "text": "Himachal Pradesh 43 -88 -131 552 464"}
+      },
+      {
+        "state": "Jammu & Kashmir",
+        "mw": 443,
+        "cite": {"doc": "1143", "pdf_page": 18, "text": "-709 457 443"}
+      },
+      {
+        "state": "West Bengal",
+        "mw": 4993,
+        "cite": {"doc": "1143", "pdf_page": 18, "text": "4993"}
+      },
+      {
+        "state": "Bihar",
+        "mw": 1620,
+        "cite": {"doc": "1143", "pdf_page": 18, "text": "1620"}
+      },
+      {
+        "state": "Orissa",
+        "mw": 2263,
+        "cite": {"doc": "1143", "pdf_page": 18, "text": "2263"}
+      },
+      {
+        "state": "Jharkhand",
+        "mw": 474,
+        "cite": {"doc": "1143", "pdf_page": 18, "text": "474"}
+      },
+      {
+        "state": "DVC",
+        "mw": 1967,
+        "cite": {"doc": "1143", "pdf_page": 18, "text": "1967"}
+      },
+      {
+        "state": "Sikkim",
+        "mw": 25,
+        "cite": {"doc": "1143", "pdf_page": 18, "text": "25"}
+      },
+      {
+        "state": "Maharashtra",
+        "mw": 9462,
+        "cite": {"doc": "1143", "pdf_page": 18, "text": "Maharashtra 3765 3293 -472 6168 9462"}
+      },
+      {
+        "state": "Gujarat",
+        "mw": 9753,
+        "cite": {"doc": "1143", "pdf_page": 18, "text": "Gujarat 1465 751 -714 9003 9753"}
+      },
+      {
+        "state": "Madhya Pradesh",
+        "mw": 3124,
+        "cite": {"doc": "1143", "pdf_page": 18, "text": "Madhya Pradesh 1629 821 -808 2311 3124"}
+      },
+      {
+        "state": "Chhattisgarh",
+        "mw": 2467,
+        "cite": {"doc": "1143", "pdf_page": 18, "text": "Chhattisgarh 496 265 -232 2202 2467"}
+      },
+      {
+        "state": "Dadra & Nagar Haveli",
+        "mw": 578,
+        "cite": {"doc": "1143", "pdf_page": 18, "text": "579 -10 578"}
+      },
+      {
+        "state": "Daman & Diu",
+        "mw": 237,
+        "cite": {"doc": "1143", "pdf_page": 18, "text": "Daman & Diu 236 237"}
+      },
+      {
+        "state": "Goa",
+        "mw": 211,
+        "cite": {"doc": "1143", "pdf_page": 18, "text": "Goa 228 211"}
+      },
+      {
+        "state": "Assam",
+        "mw": 853,
+        "cite": {"doc": "1143", "pdf_page": 18, "text": "853"}
+      },
+      {
+        "state": "Meghalaya",
+        "mw": 190,
+        "cite": {"doc": "1143", "pdf_page": 18, "text": "190"}
+      },
+      {
+        "state": "Tripura",
+        "mw": 124,
+        "cite": {"doc": "1143", "pdf_page": 18, "text": "124"}
+      },
+      {
+        "state": "Manipur",
+        "mw": 52,
+        "cite": {"doc": "1143", "pdf_page": 18, "text": "52"}
+      },
+      {
+        "state": "Mizoram",
+        "mw": 17,
+        "cite": {"doc": "1143", "pdf_page": 19, "text": "Mizoram 39 17"}
+      },
+      {
+        "state": "Nagaland",
+        "mw": 37,
+        "cite": {"doc": "1143", "pdf_page": 19, "text": "Nagaland 42 37"}
+      },
+      {
+        "state": "Arunachal Pradesh",
+        "mw": 76,
+        "cite": {"doc": "1143", "pdf_page": 19, "text": "Arunachal Pradesh 103 76"}
+      }
+    ],
+    "line_flows_mw": [
+      {
+        "line": "Bina-Gwalior",
+        "kv": 400,
+        "mw": 1450,
+        "direction": "Bina to Gwalior",
+        "circuit": null,
+        "time": null,
+        "cite": {"doc": "1144", "pdf_page": 21, "text": "Gwalior-Bina was carrying about 1450 MW"}
+      },
+      {
+        "line": "Gwalior-Agra",
+        "kv": 400,
+        "mw": 1055,
+        "direction": "Gwalior to Agra",
+        "circuit": null,
+        "time": null,
+        "cite": {"doc": "1144", "pdf_page": 21, "text": "400 kV Gwalior-Agra line was carrying about 1055 MW"}
+      },
+      {
+        "line": "Zerda-Bhinmal",
+        "kv": 400,
+        "mw": 369,
+        "direction": "Zerda to Bhinmal",
+        "circuit": null,
+        "time": null,
+        "cite": {"doc": "1144", "pdf_page": 21, "text": "400 kV Zerda-Bhinmal was carrying about 369MW"}
+      },
+      {
+        "line": "Malanpur-Auraiya",
+        "kv": 220,
+        "mw": 49,
+        "direction": "Malanpur to Auraiya",
+        "circuit": null,
+        "time": "02:30:00",
+        "cite": {"doc": "1143", "pdf_page": 9, "text": "Malanpur-Auraiya 220 kV 69 49"}
+      },
+      {
+        "line": "Mehgaon-Auraiya",
+        "kv": 220,
+        "mw": 60,
+        "direction": "Mehgaon to Auraiya",
+        "circuit": null,
+        "time": "02:30:00",
+        "cite": {"doc": "1143", "pdf_page": 9, "text": "Mehgaon-Auraiya 220 kV 43 60"}
+      },
+      {
+        "line": "Vindhyachal",
+        "kv": null,
+        "mw": 511,
+        "direction": "WR to NR",
+        "circuit": null,
+        "time": "02:30:00",
+        "cite": {"doc": "1143", "pdf_page": 9, "text": "Vindhyachal back - 500 511"}
+      },
+      {
+        "line": "Mundra-Mahendergarh",
+        "kv": 500,
+        "mw": 592,
+        "direction": "Mundra to Mahendergarh",
+        "circuit": null,
+        "time": "02:30:00",
+        "cite": {"doc": "1143", "pdf_page": 9, "text": "Import through 500 kV 624 592"}
+      },
+      {
+        "line": "Muzaffarpur-Gorakhpur",
+        "kv": 400,
+        "mw": 555,
+        "direction": "Muzaffarpur to Gorakhpur",
+        "circuit": "I",
+        "time": "02:30:00",
+        "cite": {"doc": "1143", "pdf_page": 9, "text": "Muzaffarpur- 400 kV 550 555"}
+      },
+      {
+        "line": "Muzaffarpur-Gorakhpur",
+        "kv": 400,
+        "mw": 562,
+        "direction": "Muzaffarpur to Gorakhpur",
+        "circuit": "II",
+        "time": "02:30:00",
+        "cite": {"doc": "1143", "pdf_page": 9, "text": "Muzaffarpur- 400 kV 561 562"}
+      },
+      {
+        "line": "Patna-Balia",
+        "kv": 400,
+        "mw": 398,
+        "direction": "Patna to Balia",
+        "circuit": "I",
+        "time": "02:30:00",
+        "cite": {"doc": "1143", "pdf_page": 10, "text": "Patna-Balia-I 400 kV 390 398"}
+      },
+      {
+        "line": "Patna-Balia",
+        "kv": 400,
+        "mw": 398,
+        "direction": "Patna to Balia",
+        "circuit": "II",
+        "time": "02:30:00",
+        "cite": {"doc": "1143", "pdf_page": 10, "text": "Patna-Balia-II 400 kV 390 398"}
+      },
+      {
+        "line": "Biharshariff-Balia",
+        "kv": 400,
+        "mw": 324,
+        "direction": "Biharshariff to Balia",
+        "circuit": "I",
+        "time": "02:30:00",
+        "cite": {"doc": "1143", "pdf_page": 10, "text": "Biharshariff-Balia-I 400 kV 320 324"}
+      },
+      {
+        "line": "Biharshariff-Balia",
+        "kv": 400,
+        "mw": 337,
+        "direction": "Biharshariff to Balia",
+        "circuit": "II",
+        "time": "02:30:00",
+        "cite": {"doc": "1143", "pdf_page": 10, "text": "Biharshariff-Balia-II 400 kV 342 337"}
+      },
+      {
+        "line": "Pusauli-Allahabad",
+        "kv": 400,
+        "mw": 116,
+        "direction": "Pusauli to Allahabad",
+        "circuit": null,
+        "time": "02:30:00",
+        "cite": {"doc": "1143", "pdf_page": 10, "text": "Pusauli-Allahabad 400 kV 115 116"}
+      },
+      {
+        "line": "Pusauli-Sarnath",
+        "kv": 400,
+        "mw": 179,
+        "direction": "Pusauli to Sarnath",
+        "circuit": null,
+        "time": "02:30:00",
+        "cite": {"doc": "1143", "pdf_page": 10, "text": "Pusauli-Sarnath 400 kV 175 179"}
+      },
+      {
+        "line": "Pusauli-Sahupuri",
+        "kv": 220,
+        "mw": 172,
+        "direction": "Pusauli to Sahupuri",
+        "circuit": null,
+        "time": "02:30:00",
+        "cite": {"doc": "1143", "pdf_page": 10, "text": "Pusauli-Sahupuri 220 kV 172 172"}
+      },
+      {
+        "line": "Pusauli-Balia",
+        "kv": 400,
+        "mw": 82,
+        "direction": "Pusauli to Balia",
+        "circuit": null,
+        "time": "02:30:00",
+        "cite": {"doc": "1143", "pdf_page": 10, "text": "Pusauli-Balia 400 kV 80 82"}
+      },
+      {
+        "line": "Raigarh-Sterlite",
+        "kv": 400,
+        "mw": 286,
+        "direction": "Raigarh to Sterlite",
+        "circuit": "I",
+        "time": "02:30:00",
+        "cite": {"doc": "1143", "pdf_page": 10, "text": "Raigarh-Sterlite-I 400 kV 277 286"}
+      },
+      {
+        "line": "Raigarh-Sterlite",
+        "kv": 400,
+        "mw": 269,
+        "direction": "Raigarh to Sterlite",
+        "circuit": "II",
+        "time": "02:30:00",
+        "cite": {"doc": "1143", "pdf_page": 10, "text": "Raigarh-Sterlite-II 400 kV 294 269"}
+      },
+      {
+        "line": "Raigarh-Rourkela",
+        "kv": 400,
+        "mw": 572,
+        "direction": "Raigarh to Rourkela",
+        "circuit": "I",
+        "time": "02:30:00",
+        "cite": {"doc": "1143", "pdf_page": 10, "text": "Raigarh-Rourkela-I 400 kV 581 572"}
+      },
+      {
+        "line": "Raigarh-Rourkela",
+        "kv": 400,
+        "mw": 560,
+        "direction": "Raigarh to Rourkela",
+        "circuit": "II",
+        "time": "02:30:00",
+        "cite": {"doc": "1143", "pdf_page": 10, "text": "Raigarh-Rourkela-II 400 kV 561 560"}
+      },
+      {
+        "line": "Sipat-Ranchi",
+        "kv": 400,
+        "mw": 641,
+        "direction": "Sipat to Ranchi",
+        "circuit": "II",
+        "time": "02:30:00",
+        "cite": {"doc": "1143", "pdf_page": 10, "text": "Sipat-Ranchi-II 400 kV 654 641"}
+      },
+      {
+        "line": "Raigarh-Budhipadar",
+        "kv": 220,
+        "mw": -80,
+        "direction": "Raigarh to Budhipadar",
+        "circuit": null,
+        "time": "02:30:00",
+        "cite": {"doc": "1143", "pdf_page": 10, "text": "Raigarh-Budhipadar 220 kV -77 -80"}
+      },
+      {
+        "line": "Korba-Budhipadar",
+        "kv": 220,
+        "mw": 209,
+        "direction": "Korba to Budhipadar",
+        "circuit": "I",
+        "time": "02:30:00",
+        "cite": {"doc": "1143", "pdf_page": 10, "text": "Korba-Budhipadar-I 220 kV 171 209"}
+      },
+      {
+        "line": "Korba-Budhipadar",
+        "kv": 220,
+        "mw": 197,
+        "direction": "Korba to Budhipadar",
+        "circuit": "II",
+        "time": "02:30:00",
+        "cite": {"doc": "1143", "pdf_page": 10, "text": "Korba-Budhipadar- 220 kV 161 197"}
+      }
+    ],
+    "lines_out": [
+      {
+        "line": "Fatehpur-Gaya",
+        "kv": 765,
+        "circuits": null,
+        "reason": "Planned",
+        "since": "2012-07-27",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Fatehpur-Gaya 765"}
+      },
+      {
+        "line": "Agra-Bassi",
+        "kv": 400,
+        "circuits": [3],
+        "reason": "Planned",
+        "since": "2012-07-28",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Agra-Bassi-3 400"}
+      },
+      {
+        "line": "Agra-Bassi",
+        "kv": 400,
+        "circuits": [2],
+        "reason": "Planned",
+        "since": "2012-07-28",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Agra-Bassi-2 400"}
+      },
+      {
+        "line": "Agra-Gwalior",
+        "kv": 400,
+        "circuits": [2],
+        "reason": "Planned",
+        "since": "2012-07-28",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Agra-Gwalior 2 400"}
+      },
+      {
+        "line": "Zerda-Kankroli",
+        "kv": 400,
+        "circuits": null,
+        "reason": "Planned",
+        "since": "2012-07-28",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Zerda-Kankroli 400"}
+      },
+      {
+        "line": "Agra-Fatehpur",
+        "kv": 765,
+        "circuits": null,
+        "reason": "Construction work",
+        "since": "2012-07-26",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Agra-Fatehpur 765"}
+      },
+      {
+        "line": "Bhiwadi-Neemrana",
+        "kv": 400,
+        "circuits": null,
+        "reason": "HV trip",
+        "since": "2012-07-23",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Bhiwadi-Neemrana 400"}
+      },
+      {
+        "line": "Barh-Balia",
+        "kv": 400,
+        "circuits": null,
+        "reason": "HV trip",
+        "since": "2012-07-29",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Barh-Balia 400"}
+      },
+      {
+        "line": "Bhinmal-Kankroli",
+        "kv": 400,
+        "circuits": null,
+        "reason": "Forced",
+        "since": "2012-07-29",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Bhinmal-Kankroli 400"}
+      },
+      {
+        "line": "Badod-Kota",
+        "kv": 220,
+        "circuits": null,
+        "reason": "Forced",
+        "since": "2012-07-29",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Badod-Kota 220"}
+      },
+      {
+        "line": "Manesar-Neemrana",
+        "kv": 400,
+        "circuits": null,
+        "reason": "Control HV",
+        "since": "2012-07-15",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Manesar- 400"}
+      },
+      {
+        "line": "Bhilwara-Chhabra",
+        "kv": 400,
+        "circuits": null,
+        "reason": "Control HV",
+        "since": "2012-07-20",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Bhilwara-Chhabra 400"}
+      },
+      {
+        "line": "Neemrana-Sikar",
+        "kv": 400,
+        "circuits": null,
+        "reason": "Control HV",
+        "since": "2012-07-20",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Neemrana-Sikar 400"}
+      },
+      {
+        "line": "Barh-Balia",
+        "kv": 400,
+        "circuits": [2],
+        "reason": "Control HV",
+        "since": "2012-07-28",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Barh-Balia 2 400"}
+      },
+      {
+        "line": "Akal-Barmer",
+        "kv": 400,
+        "circuits": [1],
+        "reason": "Control HV",
+        "since": "2012-07-28",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Akal-Barmer 1 400"}
+      },
+      {
+        "line": "Chhabbra-Hindaun",
+        "kv": 400,
+        "circuits": [2],
+        "reason": "Control HV",
+        "since": "2012-07-30",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Chhabbra-Hindaun 400 2"}
+      },
+      {
+        "line": "Jodhpur II-RajWest",
+        "kv": 400,
+        "circuits": [2],
+        "reason": "Control HV",
+        "since": "2012-07-30",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Jodhpur II \u00ad 400 RajWest 2"}
+      },
+      {
+        "line": "Bina-Gwalior",
+        "kv": 400,
+        "circuits": [2],
+        "reason": "Planned",
+        "since": "2012-07-27",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Bina-Gwalior 2 400"}
+      },
+      {
+        "line": "Nagda-Shujalpur",
+        "kv": 400,
+        "circuits": [1],
+        "reason": "Forced",
+        "since": "2012-07-07",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Nagda-Shujalpur 1 400"}
+      },
+      {
+        "line": "Parli-Parli",
+        "kv": 400,
+        "circuits": [2],
+        "reason": "Forced",
+        "since": "2012-07-19",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Parli-Parli 2 400"}
+      },
+      {
+        "line": "Satna-Bina",
+        "kv": 400,
+        "circuits": [2],
+        "reason": "Control HV",
+        "since": "2012-07-26",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Satna-Bina 2 400"}
+      },
+      {
+        "line": "Damoh-Birsingpur",
+        "kv": 400,
+        "circuits": [2],
+        "reason": "Control HV",
+        "since": "2012-07-13",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Damoh-Birsingpur 400 2"}
+      },
+      {
+        "line": "Nagda-Rajgarh",
+        "kv": 400,
+        "circuits": [1],
+        "reason": "Control HV",
+        "since": "2012-07-20",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "NAgda-RAjgarh 1 400"}
+      },
+      {
+        "line": "Seoni-Bina",
+        "kv": 765,
+        "circuits": [1],
+        "reason": "Control HV",
+        "since": "2012-07-03",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Seoni-Bina 1 765"}
+      },
+      {
+        "line": "Seoni-Wardha",
+        "kv": 765,
+        "circuits": [2],
+        "reason": "Control HV",
+        "since": "2012-07-23",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Seoni-Wardha 2 765"}
+      },
+      {
+        "line": "Bina-Indore",
+        "kv": 400,
+        "circuits": null,
+        "reason": "Control HV",
+        "reason_cite": {"doc": "1143", "pdf_page": 12, "text": "7:47 High Voltage"},
+        "since": "2012-07-21",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Bina \u00ad Indore 400"}
+      },
+      {
+        "line": "Korba-Birsingpur",
+        "kv": 400,
+        "circuits": null,
+        "reason": "Control HV",
+        "since": "2012-07-05",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Korba-Birsingpur 400 WR 05.07.12"}
+      },
+      {
+        "line": "Birsingpur-Balco",
+        "kv": 400,
+        "circuits": null,
+        "reason": "Control HV",
+        "since": "2012-06-22",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Birsingpur-Balco 400 WR 22/06/12"}
+      },
+      {
+        "line": "Raigarh-Raipur",
+        "kv": 400,
+        "circuits": [1],
+        "reason": "Control HV",
+        "since": "2012-07-20",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Raigarh-Raipur 1 400 WR 20/07/12"}
+      },
+      {
+        "line": "Raigarh-Raipur",
+        "kv": 400,
+        "circuits": [2],
+        "reason": "Control HV",
+        "since": "2012-07-21",
+        "cite": {"doc": "1144", "pdf_page": 24, "text": "Raigarh-Raipur 2 400 WR 21/07/12"}
+      },
+      {
+        "line": "Jabalpur-Itarsi",
+        "kv": 400,
+        "circuits": [2],
+        "reason": "Control HV",
+        "since": "2012-07-20",
+        "cite": {"doc": "1144", "pdf_page": 25, "text": "Jabalpur-Itarsi 2 400 WR 20/07/12"}
+      },
+      {
+        "line": "Itarsi-Khandwa",
+        "kv": 400,
+        "circuits": [2],
+        "reason": "Control HV",
+        "since": "2012-07-20",
+        "cite": {"doc": "1144", "pdf_page": 25, "text": "Itarsi-Khandwa 2 400 WR 20/07/12"}
+      },
+      {
+        "line": "Nagda-Dehgam",
+        "kv": 400,
+        "circuits": [1],
+        "reason": "Control HV",
+        "since": "2012-07-28",
+        "cite": {"doc": "1144", "pdf_page": 25, "text": "Nagda-Dehgam 1 400 WR 28/07/12"}
+      },
+      {
+        "line": "Wardha-Akola",
+        "kv": 400,
+        "circuits": [1],
+        "reason": "Control HV",
+        "since": "2012-07-20",
+        "cite": {"doc": "1144", "pdf_page": 25, "text": "Wardha-Akola-1 400 WR 20/07/12 Control HV"}
+      },
+      {
+        "line": "Parl (PG)-Sholapur",
+        "kv": 400,
+        "circuits": [1],
+        "reason": "Control HV",
+        "since": "2012-07-23",
+        "cite": {"doc": "1144", "pdf_page": 25, "text": "Parl(PG)-Sholapur 400 WR 23/07/12 Control HV 1"}
+      },
+      {
+        "line": "Bhadrawati-Parli",
+        "kv": 400,
+        "circuits": [1],
+        "reason": "Control HV",
+        "since": "2012-07-21",
+        "cite": {"doc": "1144", "pdf_page": 25, "text": "Bhadrawati-Parli 1 400 WR 21/07/12"}
+      },
+      {
+        "line": "Aurangabad-Bhusawal",
+        "kv": 400,
+        "circuits": null,
+        "reason": "Control HV",
+        "since": "2012-06-27",
+        "cite": {"doc": "1144", "pdf_page": 25, "text": "Aurangabad- 400 WR 27/06/12 Control HV Bhusawal"}
+      },
+      {
+        "line": "Aurangabad-Deepnagar",
+        "kv": 400,
+        "circuits": null,
+        "reason": "Control HV",
+        "since": "2012-07-03",
+        "cite": {"doc": "1144", "pdf_page": 25, "text": "Aurangabad- 400 WR 03/07/12 Control HV Deepnagar"}
+      },
+      {
+        "line": "Karad-Kolhapur",
+        "kv": 400,
+        "circuits": null,
+        "reason": "Control HV",
+        "since": "2012-07-28",
+        "cite": {"doc": "1144", "pdf_page": 25, "text": "Karad-Kolhapur 400 WR 28/07/12"}
+      },
+      {
+        "line": "Birsingpur-Katni",
+        "kv": 400,
+        "circuits": null,
+        "reason": "Control HV",
+        "since": "2012-06-14",
+        "cite": {"doc": "1144", "pdf_page": 25, "text": "Birsingpur-Katni 400 WR 14/06/12"}
+      },
+      {
+        "line": "SSP-Rajgarh",
+        "kv": 400,
+        "circuits": [2],
+        "reason": "Control HV",
+        "since": "2012-07-25",
+        "cite": {"doc": "1144", "pdf_page": 25, "text": "SSP-Rajgarh 2 400 WR 25/07/12"}
+      },
+      {
+        "line": "ISP-Nagda",
+        "kv": 400,
+        "circuits": null,
+        "reason": "Control HV",
+        "since": "2012-07-24",
+        "cite": {"doc": "1144", "pdf_page": 25, "text": "ISP-Nagda 400 WR 24/07/12"}
+      },
+      {
+        "line": "Itarsi-Bhopal",
+        "kv": 400,
+        "circuits": null,
+        "reason": "Control HV",
+        "since": "2012-07-29",
+        "cite": {"doc": "1144", "pdf_page": 25, "text": "Itarsi-Bhopal 400 WR 29/07/12"}
+      },
+      {
+        "line": "Ranchi-MPL",
+        "kv": 400,
+        "circuits": ["D/c"],
+        "reason": "Planned",
+        "since": "2012-07-27",
+        "cite": {"doc": "1144", "pdf_page": 25, "text": "Ranchi-MPL D/c 400 ER 27/07/12 Planned"}
+      },
+      {
+        "line": "Binaguri-Purnea",
+        "kv": 400,
+        "circuits": [1],
+        "reason": "Planned",
+        "since": "2012-07-18",
+        "cite": {"doc": "1144", "pdf_page": 25, "text": "Binaguri-Purnea 1 400 ER 18/07/12"}
+      },
+      {
+        "line": "Sagardighi-Durgapur",
+        "kv": 400,
+        "circuits": null,
+        "reason": "Forced",
+        "since": "2012-07-25",
+        "cite": {"doc": "1144", "pdf_page": 25, "text": "Sagardighi- 400 ER 25/07/12 Forced Durgapur"}
+      },
+      {
+        "line": "Maithon-Durgapur",
+        "kv": 400,
+        "circuits": [1],
+        "reason": "Forced",
+        "since": "2012-07-28",
+        "cite": {"doc": "1144", "pdf_page": 25, "text": "Maithon-Durgapur 400 ER 28/07/12 Forced 1"}
+      },
+      {
+        "line": "Baripada-Mendhasal",
+        "kv": 400,
+        "circuits": null,
+        "reason": "Forced",
+        "since": "2012-07-14",
+        "cite": {"doc": "1144", "pdf_page": 25, "text": "Baripada- 400 ER 14/07/12 Forced Mendhasal"}
+      }
+    ],
+    "time_cite": {"doc": "1144", "pdf_page": 19, "text": "on 30.07.2012 at 02:00 hrs"}
+  },
+  "warnings": [
+    {
+      "time": null,
+      "who": "MP-SLDC",
+      "to": null,
+      "asked": "Keep Badod-Modak within safe limits.",
+      "done": "Loading rose to about 300 MW and the line tripped on overload.",
+      "cite": {"doc": "1144", "pdf_page": 87, "text": "increased to about 300 MW at 00.10 hrs resulting in tripping"}
+    },
+    {
+      "time": "21:10:00",
+      "who": "NRLDC",
+      "to": "Punjab, Haryana, Rajasthan, Delhi, Uttar Pradesh, Uttarakhand",
+      "asked": "Return to schedule. Overdrawal was 994 MW in Punjab, 493 MW in Haryana and 366 MW in UP.",
+      "done": "The next schedule warning still listed overdrawal in Punjab, Haryana and UP.",
+      "cite": {"doc": "1143", "pdf_page": 34, "text": "Punjab: 994 MW, Haryana: 493 UP, Uttarakhand MW, UP: 366 MW;"},
+      "date": "2012-07-29",
+      "done_cite": {"doc": "1143", "pdf_page": 35, "text": "Punjab: 544 MW, Haryana: 315 MW, UP: 1000 MW"}
+    },
+    {
+      "time": "21:37:00",
+      "who": "WRLDC",
+      "to": "NLDC",
+      "asked": "Keep WR-NR and WR-ER transfers within TTC.",
+      "done": null,
+      "cite": {"doc": "1143", "pdf_page": 34, "text": "2137 WRLDC To keep the Flow gates within the"},
+      "date": "2012-07-29"
+    },
+    {
+      "time": "21:47:00",
+      "who": "WRLDC",
+      "to": "GETCO, MPPTCL",
+      "asked": "Keep WR-NR and WR-ER transfers within TTC.",
+      "done": null,
+      "cite": {"doc": "1143", "pdf_page": 34, "text": "2147 WRLDC To keep the Flow gates within the"},
+      "date": "2012-07-29"
+    },
+    {
+      "time": "22:27:00",
+      "who": "WRLDC",
+      "to": "GETCO, MPPTCL, MSETCL",
+      "asked": "Keep WR-NR and WR-ER transfers within TTC.",
+      "done": null,
+      "cite": {"doc": "1143", "pdf_page": 35, "text": "2227 WRLDC To keep the Flow gates within the"},
+      "date": "2012-07-29"
+    },
+    {
+      "time": "22:46:00",
+      "who": "NLDC",
+      "to": "NRLDC",
+      "asked": "Reduce NR overdrawal.",
+      "done": null,
+      "cite": {"doc": "1143", "pdf_page": 35, "text": "2246 NLDC Reducing O/D by NR constituents. NRLDC"},
+      "date": "2012-07-29"
+    },
+    {
+      "time": "22:48:00",
+      "who": "WRLDC",
+      "to": "NLDC",
+      "asked": "Keep WR-NR and WR-ER transfers within TTC. Gwalior voltage was low.",
+      "done": null,
+      "cite": {"doc": "1143", "pdf_page": 35, "text": "2248 WRLDC To keep the Flow gates within the"},
+      "date": "2012-07-29"
+    },
+    {
+      "time": "22:50:00",
+      "who": "WRLDC",
+      "to": "GETCO, MPPTCL, MSETCL",
+      "asked": "Keep WR-NR and WR-ER transfers within TTC.",
+      "done": null,
+      "cite": {"doc": "1143", "pdf_page": 35, "text": "2250 WRLDC To keep the Flow gates within the"},
+      "date": "2012-07-29"
+    },
+    {
+      "time": "22:58:00",
+      "who": "NRLDC",
+      "to": "Punjab, Haryana, Uttar Pradesh",
+      "asked": "Use unrequested NR gas station power to ease imports.",
+      "done": "NRLDC subsequently scheduled Anta and Dadri surplus for Haryana.",
+      "cite": {"doc": "1143", "pdf_page": 35, "text": "2258 NRLDC Request for Unrequisitioned power"},
+      "date": "2012-07-29",
+      "done_cite": {"doc": "1143", "pdf_page": 36, "text": "0053 NRLDC URS in Anta and Dadri GPS scheduled to Hanyana"}
+    },
+    {
+      "time": "23:30:00",
+      "who": "NRLDC",
+      "to": "Punjab, Haryana, Uttar Pradesh",
+      "asked": "Return to schedule. Overdrawal was 544 MW in Punjab, 315 MW in Haryana and 1000 MW in UP.",
+      "done": "All three still overdrew in the final SCADA snapshot.",
+      "cite": {"doc": "1143", "pdf_page": 35, "text": "2330 NRLDC Reduce drawal within schedule: Punjab: 544 MW, Haryana: 315 MW, UP: 1000"},
+      "date": "2012-07-29",
+      "done_cite": {"doc": "1143", "pdf_page": 19, "text": "Punjab 4769 5092 325 Haryana 2586 3103 518"}
+    },
+    {
+      "time": "23:31:00",
+      "who": "WRLDC",
+      "to": "GETCO, MPPTCL, CSPTCL, GOA",
+      "asked": "Keep WR-NR and WR-ER transfers within TTC.",
+      "done": null,
+      "cite": {"doc": "1143", "pdf_page": 36, "text": "2331 WRLDC To keep the Flow gates within the"},
+      "date": "2012-07-29"
+    },
+    {
+      "time": "23:42:00",
+      "who": "WRLDC",
+      "to": "NLDC",
+      "asked": "Keep WR-NR and WR-ER transfers within TTC.",
+      "done": null,
+      "cite": {"doc": "1143", "pdf_page": 36, "text": "2342 WRLDC To keep the Flow gates within the"},
+      "date": "2012-07-29"
+    },
+    {
+      "time": "23:43:00",
+      "who": "WRLDC",
+      "to": "GETCO, MPPTCL",
+      "asked": "Keep WR-NR and WR-ER transfers within TTC.",
+      "done": null,
+      "cite": {"doc": "1143", "pdf_page": 36, "text": "2343 WRLDC To keep the Flow gates within the"},
+      "date": "2012-07-29"
+    },
+    {
+      "time": "23:45:00",
+      "who": "WRLDC",
+      "to": "NTPC",
+      "asked": "Reduce generation at Sipat-III.",
+      "done": "Sipat refused ahead of commercial operation and continued generating unscheduled power.",
+      "cite": {"doc": "1143", "pdf_page": 36, "text": "2345 WRLDC Reduce generation at Sipat-III NTPC"},
+      "date": "2012-07-29",
+      "done_cite": {"doc": "1143", "pdf_page": 21, "text": "generating plant refused to do the same on account of imminent commercial"},
+      "output_cite": {"doc": "1143", "pdf_page": 34, "text": "continued to generate about 400 MW under UI"}
+    },
+    {
+      "time": "23:48:00",
+      "who": "NLDC",
+      "to": "NRLDC",
+      "asked": "Reduce NR overdrawal.",
+      "done": null,
+      "cite": {"doc": "1143", "pdf_page": 36, "text": "2348 NLDC Reducing the O/D by NR"},
+      "date": "2012-07-29"
+    },
+    {
+      "time": "00:10:00",
+      "who": "WRLDC",
+      "to": "GETCO, MSETCL, MPPTCL",
+      "asked": "Keep WR-NR and WR-ER transfers within TTC.",
+      "done": null,
+      "cite": {"doc": "1143", "pdf_page": 36, "text": "0010 WRLDC To keep the Flow gates within the"}
+    },
+    {
+      "time": "00:21:00",
+      "who": "NLDC",
+      "to": "WRLDC",
+      "asked": "Reduce underdrawal.",
+      "done": "WR utilities continued to underdraw.",
+      "cite": {"doc": "1143", "pdf_page": 36, "text": "0021 NLDC Reduce the U/D by constituents WRLDC"},
+      "done_cite": {"doc": "1143", "pdf_page": 21, "text": "heavy under-drawal/ over-injection by the constituents of WR"}
+    },
+    {
+      "time": "00:57:00",
+      "who": "NLDC",
+      "to": "NRLDC",
+      "asked": "Reduce NR overdrawal.",
+      "done": "Several NR utilities continued to overdraw.",
+      "cite": {"doc": "1143", "pdf_page": 36, "text": "0057 NLDC Reduce the O/D of NR NRLDC"},
+      "done_cite": {"doc": "1143", "pdf_page": 19, "text": "UP 5475 6331 861 Uttarakhand 475 636 161"}
+    },
+    {
+      "time": "00:58:00",
+      "who": "WRLDC",
+      "to": "GETCO, MPPTCL, MSETCL",
+      "asked": "Keep WR-NR and WR-ER transfers within TTC.",
+      "done": null,
+      "cite": {"doc": "1143", "pdf_page": 37, "text": "0058 WRLDC To keep the Flow gates within the"}
+    },
+    {
+      "time": "01:21:00",
+      "who": "NRLDC",
+      "to": "Punjab",
+      "asked": "Cut drawal. Punjab overdrew by 641 MW and exceeded its 5100 MW ATC.",
+      "done": "Punjab was still over schedule in the final reading.",
+      "cite": {"doc": "1143", "pdf_page": 37, "text": "0121 NRLDC 400 kV Agra-Gwalior > 1050 PUNJAB MW; Punjab OD 641 MW;"},
+      "done_cite": {"doc": "1143", "pdf_page": 19, "text": "Punjab 4769 5092 325"}
+    },
+    {
+      "time": "01:25:00",
+      "who": "WRLDC",
+      "to": "GETCO, MPPTCL, MSETCL",
+      "asked": "Keep WR-NR and WR-ER transfers within TTC.",
+      "done": null,
+      "cite": {"doc": "1143", "pdf_page": 37, "text": "0125 WRLDC To keep the Flow gates within the"}
+    },
+    {
+      "time": null,
+      "who": "NRLDC",
+      "to": "NR constituents",
+      "asked": "Shed load to relieve Gwalior-Agra.",
+      "done": "The committee found little shedding despite log entries.",
+      "cite": {"doc": "1144", "pdf_page": 21, "text": "NR constituents were instructed by NRLDC to carry out load shedding"},
+      "done_cite": {"doc": "1144", "pdf_page": 45, "text": "In spite of records of load shedding in log book of SLDCs"}
+    },
+    {
+      "time": null,
+      "who": "WRLDC",
+      "to": "WR constituents",
+      "asked": "Reduce generation.",
+      "done": "MP reported taking hydro units offline at Bargi, Indirasagar and Omkareshwar and lifting load shedding. The committee found the overall response inadequate.",
+      "action_cite": {"doc": "1144", "pdf_page": 90, "text": "were taken out before tripping from 00.00 to 1.15 Hrs"},
+      "shedding_cite": {"doc": "1144", "pdf_page": 90, "text": "load shedding was completely lifted from 00.00 Hrs"},
+      "cite": {"doc": "1144", "pdf_page": 21, "text": "WRLDC also issued similar instructions to its constituents for reduction in generation."},
+      "done_cite": {"doc": "1144", "pdf_page": 7, "text": "underdrawal/excess generation by the WR utilities"}
+    }
+  ],
+  "sequence": [
+    {
+      "time": "00:10:00",
+      "what": "Line tripped.",
+      "lines": [
+        {
+          "line": "Badod-Modak",
+          "kv": 220,
+          "circuits": null
+        }
+      ],
+      "why": "Overload",
+      "cite": {"doc": "1144", "pdf_page": 87, "text": "about 300 MW at 00.10 hrs resulting in tripping of 220 KV"}
+    },
+    {
+      "time": "01:35:00",
+      "what": "Line tripped.",
+      "lines": [
+        {
+          "line": "Gwalior (PG)-Mahalgaon",
+          "kv": 220,
+          "circuits": ["II"]
+        }
+      ],
+      "why": "Overload",
+      "cite": {"doc": "1144", "pdf_page": 88, "text": "At 01.35 hrs 220 KV Gwalio(PGCIL) - Mahalgaon Circuit -ll tripped on over load"}
+    },
+    {
+      "time": "02:33:11",
+      "what": "Line tripped.",
+      "lines": [
+        {
+          "line": "Bina-Gwalior",
+          "kv": 400,
+          "circuits": [1]
+        }
+      ],
+      "why": "Main-II distance protection, zone 3 on load encroachment",
+      "cite": {"doc": "1144", "pdf_page": 20, "text": "400kV Bina \u00ad Gwalior-1 Line Tripped, Zone 3 tripping, 02:33:11.907 Main-II"},
+      "cause_cite": {"doc": "1144", "pdf_page": 22, "text": "which is due to load encroachment"}
+    },
+    {
+      "time": "02:33:13",
+      "what": "Line tripped.",
+      "lines": [
+        {
+          "line": "Bhinmal-Sanchor",
+          "kv": 220,
+          "circuits": null
+        }
+      ],
+      "why": "Zone 1 on power swing",
+      "cite": {"doc": "1144", "pdf_page": 20, "text": "220 kV Bhinmal-Sanchor line, Zone-1 Tripped on 02:33:13.438 Power Swing"}
+    },
+    {
+      "time": "02:33:13",
+      "what": "Line tripped.",
+      "lines": [
+        {
+          "line": "Bhinmal-Dhaurimanna",
+          "kv": 220,
+          "circuits": null
+        }
+      ],
+      "why": "Zone 1 distance protection",
+      "cite": {"doc": "1143", "pdf_page": 24, "text": "02:33:13:474 220 kV Bhinmal Main 2 REL 670 operated in Zone-1"}
+    },
+    {
+      "time": "02:33:13",
+      "what": "Line tripped.",
+      "lines": [
+        {
+          "line": "Jamshedpur-Rourkela",
+          "kv": 400,
+          "circuits": [2]
+        }
+      ],
+      "why": "Zone 3",
+      "cite": {"doc": "1144", "pdf_page": 20, "text": "400 kV Jamshedpur \u00ad Rourkela line-2 tripped on Zone- 02:33:13:927 3"}
+    },
+    {
+      "time": "02:33:13",
+      "what": "Line tripped.",
+      "lines": [
+        {
+          "line": "Jamshedpur-Rourkela",
+          "kv": 400,
+          "circuits": [1]
+        }
+      ],
+      "why": "Zone 3",
+      "cite": {"doc": "1144", "pdf_page": 20, "text": "400 kV Jamshedpur \u00ad Rourkela line-1 tripped on Zone- 02:33:13:996 3"}
+    },
+    {
+      "time": "02:33:15",
+      "what": "Line tripped.",
+      "lines": [
+        {
+          "line": "Gorakhpur-Muzaffarpur",
+          "kv": 400,
+          "circuits": [2]
+        }
+      ],
+      "why": "Power swing",
+      "cite": {"doc": "1144", "pdf_page": 20, "text": "400 kV Gorakhpur-Muzaffarpur-2 tripped on Power 02:33:15:400 Swing"}
+    },
+    {
+      "time": "02:33:15",
+      "what": "Gorakhpur end tripped. Muzaffarpur remained energized.",
+      "lines": [
+        {
+          "line": "Gorakhpur-Muzaffarpur",
+          "kv": 400,
+          "circuits": [1]
+        }
+      ],
+      "why": "Power swing",
+      "cite": {"doc": "1144", "pdf_page": 20, "text": "Gorakhpur-Muzaffarpur-1 tripped on Power 02:33:15:425 Swing at Gorakhpur end"}
+    },
+    {
+      "time": "02:33:15",
+      "what": "Line tripped.",
+      "lines": [
+        {
+          "line": "Balia-Biharsharif",
+          "kv": 400,
+          "circuits": [2]
+        }
+      ],
+      "why": "Power swing",
+      "cite": {"doc": "1144", "pdf_page": 20, "text": "400 kV Balia \u00ad Biharsharif-2 line tripped on power 02:33:15:491 swing"}
+    },
+    {
+      "time": "02:33:15",
+      "what": "Line tripped.",
+      "lines": [
+        {
+          "line": "Balia-Biharsharif",
+          "kv": 400,
+          "circuits": [1]
+        }
+      ],
+      "why": "Power swing",
+      "cite": {"doc": "1144", "pdf_page": 20, "text": "400 kV Balia \u00ad Biharsharif-1 line tripped on Power 02:33:15:491 swing"}
+    },
+    {
+      "time": "02:33:15",
+      "what": "Both circuits tripped. NR lost its AC ties to ER.",
+      "lines": [
+        {
+          "line": "Patna-Balia",
+          "kv": 400,
+          "circuits": [
+            1,
+            2
+          ]
+        }
+      ],
+      "why": "Power swing",
+      "cite": {"doc": "1144", "pdf_page": 21, "text": "400 kV Patna \u00ad Balia (1 & 2) tripped on power 02:33:15:542 swing"}
+    },
+    {
+      "time": "02:33:16",
+      "what": "Tie and Kota feeder tripped.",
+      "lines": [
+        {
+          "line": "RAPP B-RAPP C",
+          "kv": null,
+          "circuits": null
+        },
+        {
+          "line": "RAPP B-Kota",
+          "kv": null,
+          "circuits": null
+        }
+      ],
+      "why": null,
+      "cite": {"doc": "1144", "pdf_page": 26, "text": "Line1(RAPP-B to C tie line) and Line2 (to Kota) tripped 02:33:16:251"}
+    },
+    {
+      "time": "02:33:16",
+      "what": "Line tripped.",
+      "lines": [
+        {
+          "line": "RAPS B-Udaipur",
+          "kv": null,
+          "circuits": null
+        }
+      ],
+      "why": null,
+      "cite": {"doc": "1144", "pdf_page": 26, "text": "Line6 (RAPS-B to Udaipur)tripped 02:33:16:261"}
+    },
+    {
+      "time": "02:33:17",
+      "what": "Line tripped.",
+      "lines": [
+        {
+          "line": "RAPS B-Chittor",
+          "kv": null,
+          "circuits": [1]
+        }
+      ],
+      "why": null,
+      "cite": {"doc": "1144", "pdf_page": 26, "text": "(RAPS-B to Chittor-1) tripped 02:33:17:221"}
+    },
+    {
+      "time": "02:33:17",
+      "what": "Line tripped.",
+      "lines": [
+        {
+          "line": "RAPS B-Chittor",
+          "kv": null,
+          "circuits": [2]
+        }
+      ],
+      "why": null,
+      "cite": {"doc": "1144", "pdf_page": 26, "text": "(RAPS-B to Chittor-2) tripped 02:33:17:231"}
+    },
+    {
+      "time": "02:33:18",
+      "what": "Line tripped.",
+      "lines": [
+        {
+          "line": "Biharshariff-Sasaram",
+          "kv": null,
+          "circuits": [4]
+        }
+      ],
+      "why": null,
+      "cite": {"doc": "1144", "pdf_page": 26, "text": "Biharshariff \u00ad Sasaram-4 tripped 02:33:18:508"}
+    },
+    {
+      "time": "02:33:19",
+      "what": "Line tripped.",
+      "lines": [
+        {
+          "line": "Ballabgarh-Kanpur",
+          "kv": null,
+          "circuits": ["II"]
+        }
+      ],
+      "why": "Overvoltage protection and direct trip from Kanpur",
+      "cite": {"doc": "1144", "pdf_page": 26, "text": "Ballabgarh \u00ad Kanpur-II line tripped due to over voltage 02:33:19:830"}
+    },
+    {
+      "time": "02:33:20",
+      "what": "Line tripped.",
+      "lines": [
+        {
+          "line": "Kahalgaon-Biharshariff",
+          "kv": null,
+          "circuits": [
+            3,
+            4
+          ]
+        }
+      ],
+      "why": null,
+      "cite": {"doc": "1144", "pdf_page": 26, "text": "Kahalgaon \u00ad Biharshariff (3 & 4) tripped 02:33:20:667"}
+    },
+    {
+      "time": "02:33:20",
+      "what": "Line tripped.",
+      "lines": [
+        {
+          "line": "Biharshariff-Sasaram",
+          "kv": null,
+          "circuits": [3]
+        }
+      ],
+      "why": null,
+      "cite": {"doc": "1144", "pdf_page": 26, "text": "Biharshariff \u00ad Sasaram-3 tripped 02:33:20:714"}
+    },
+    {
+      "time": "02:33:20",
+      "what": "Line tripped.",
+      "lines": [
+        {
+          "line": "Ballabgarh-Kanpur",
+          "kv": null,
+          "circuits": ["III"]
+        }
+      ],
+      "why": "Overvoltage protection and direct trip from Kanpur",
+      "cite": {"doc": "1144", "pdf_page": 26, "text": "Ballabgarh \u00ad Kanpur-III line tripped due to over voltage 02:33:20:830"}
+    },
+    {
+      "time": "02:33:22",
+      "what": "NAPS units separated and operated as an island.",
+      "lines": [],
+      "why": "Underfrequency",
+      "cite": {"doc": "1144", "pdf_page": 26, "text": "NAPS two units (150MW each) tripped by under 02:33:22 AM frequency operation"}
+    },
+    {
+      "time": "02:33:24",
+      "what": "Line tripped.",
+      "lines": [
+        {
+          "line": "Tehri pooling-Meerut",
+          "kv": null,
+          "circuits": [1]
+        }
+      ],
+      "why": null,
+      "cite": {"doc": "1144", "pdf_page": 26, "text": "Tehri pooling \u00ad Meerut Line-1 tripped. 02:33:24:965"}
+    },
+    {
+      "time": "02:33:26",
+      "what": "Circuit breaker operated.",
+      "lines": [
+        {
+          "line": "Mandola-Bareilly",
+          "kv": null,
+          "circuits": [2]
+        }
+      ],
+      "why": null,
+      "cite": {"doc": "1144", "pdf_page": 26, "text": "Mandola \u00ad Bareilly Line-2 CB Operated 02:33:26:192"}
+    },
+    {
+      "time": "02:33:28",
+      "what": "Line tripped.",
+      "lines": [
+        {
+          "line": "Mandola-Bawana",
+          "kv": null,
+          "circuits": ["I"]
+        }
+      ],
+      "why": "Overvoltage at Mandola",
+      "cite": {"doc": "1144", "pdf_page": 26, "text": "Mandola-Bawana-I tripped at Mandola end due to over 02:33:28:172 AM voltage protection"}
+    },
+    {
+      "time": "02:33:28",
+      "what": "Line tripped.",
+      "lines": [
+        {
+          "line": "Mandola-Bawana",
+          "kv": null,
+          "circuits": ["II"]
+        }
+      ],
+      "why": null,
+      "cite": {"doc": "1144", "pdf_page": 26, "text": "Mandola-Bawana-II tripped 02:33:28:175"}
+    },
+    {
+      "time": "02:33:29",
+      "what": "Fault began. Breaker apparently stayed closed.",
+      "lines": [
+        {
+          "line": "Dadri-Maharanibagh",
+          "kv": null,
+          "circuits": null
+        }
+      ],
+      "why": null,
+      "cite": {"doc": "1144", "pdf_page": 26, "text": "Dadri \u00ad Maharanibagh Fault initiated, Appears Breaker 02:33:29.116"}
+    },
+    {
+      "time": "02:33:30",
+      "what": "Both lines tripped.",
+      "lines": [
+        {
+          "line": "Roorkee-Rishikesh",
+          "kv": null,
+          "circuits": null
+        },
+        {
+          "line": "Roorkee-Muzaffarnagar",
+          "kv": null,
+          "circuits": null
+        }
+      ],
+      "why": "SOTF",
+      "cite": {"doc": "1144", "pdf_page": 27, "text": "Roorkee \u00ad Rishikesh and Roorkee-Muzaffarnagar lines 02:33:30.123 AM tripped on SOTF"}
+    },
+    {
+      "time": "02:33:30",
+      "what": "HVDC pole blocked at Rihand.",
+      "lines": [
+        {
+          "line": "Dadri-Rihand",
+          "kv": null,
+          "circuits": [1]
+        }
+      ],
+      "why": null,
+      "cite": {"doc": "1144", "pdf_page": 27, "text": "Dadri \u00ad Rihand HVDC Pole-1 blocked 02:33:30.129"}
+    },
+    {
+      "time": "02:33:30",
+      "what": "HVDC pole blocked at Rihand.",
+      "lines": [
+        {
+          "line": "Dadri-Rihand",
+          "kv": null,
+          "circuits": [2]
+        }
+      ],
+      "why": null,
+      "cite": {"doc": "1144", "pdf_page": 27, "text": "Dadri \u00ad Rihand HVDC Pole-2 blocked 02:33:30.134"}
+    },
+    {
+      "time": "02:33:31",
+      "what": "CB652 opened.",
+      "lines": [
+        {
+          "line": "Bassi-Agra",
+          "kv": null,
+          "circuits": ["I"]
+        }
+      ],
+      "why": null,
+      "cite": {"doc": "1144", "pdf_page": 27, "text": "Bassi \u00ad Agra-I CB652 Opened 02:33:31.083"}
+    },
+    {
+      "time": "02:33:36",
+      "what": "Line tripped.",
+      "lines": [
+        {
+          "line": "Tehri pooling-Koteshwar",
+          "kv": null,
+          "circuits": null
+        }
+      ],
+      "why": "TOV1",
+      "cite": {"doc": "1144", "pdf_page": 27, "text": "Tehri pooling \u00ad Koteshwar TOV1 Trip 02:33:36.617"}
+    },
+    {
+      "time": "02:34:00",
+      "what": "Trip logged manually. The committee suspects it preceded the Bina-Gwalior trip.",
+      "lines": [
+        {
+          "line": "Gwalior-Malanpur",
+          "kv": 220,
+          "circuits": [1]
+        }
+      ],
+      "why": "Overload according to MP",
+      "cite": {"doc": "1144", "pdf_page": 20, "text": "220 kV Gwalior-Malanpur 1. As per MP SLDC time is 02:34"},
+      "cause_cite": {"doc": "1144", "pdf_page": 88, "text": "Malanpur- I tripped on over load"}
+    },
+    {
+      "time": "02:43:33",
+      "what": "CB1252 opened at the printed time.",
+      "lines": [
+        {
+          "line": "Bassi-Heerapura",
+          "kv": null,
+          "circuits": ["II"]
+        }
+      ],
+      "why": null,
+      "cite": {"doc": "1144", "pdf_page": 27, "text": "Bassi \u00ad Heerapura=II CB1252 Opened 02:43:33.589"}
+    }
+  ],
+  "result": {
+    "regions_lost": ["NR"],
+    "load_lost_mw": null,
+    "load_at_disturbance_mw": 36000,
+    "people_affected": null,
+    "survived": [
+      "ER-WR-NER",
+      "Badarpur island in Delhi",
+      "NAPS",
+      "Bhinmal area on WR",
+      "Sahupuri on ER"
+    ],
+    "cite": {"doc": "1144", "pdf_page": 12, "text": "Northern Regional Grid's load was about 36,000 MW at the time of disturbance"},
+    "survival_cites": [
+      {"doc": "1144", "pdf_page": 21, "text": "ER-WR-NER survived as one system"},
+      {"doc": "1144", "pdf_page": 21, "text": "Badarpur and NAPS (only household loads)"},
+      {"doc": "1144", "pdf_page": 12, "text": "Area around Bhinmal (Rajasthan) with approximate load of 100 MW"},
+      {"doc": "1144", "pdf_page": 23, "text": "Sahupuri loads remained fed from the ER system and survived"}
+    ]
+  },
+  "restoration": [
+    {
+      "time": "02:45:00",
+      "what": "Motizheel-Banmore recharged to supply Malanpur and Mehgaon.",
+      "cite": {"doc": "1144", "pdf_page": 88, "text": "At 02.45 hrs 132 KV Motizheel -Banmore"}
+    },
+    {
+      "time": "02:50:00",
+      "what": "Rourkela-Jamshedpur I restored.",
+      "cite": {"doc": "1143", "pdf_page": 48, "text": "2:50 Rourkela-Jamshedpur - I"}
+    },
+    {
+      "time": "03:26:00",
+      "what": "Badod-Modak recharged.",
+      "cite": {"doc": "1144", "pdf_page": 88, "text": "At 03.26 hrs 220 KV Badod-Modak Ckt charged"}
+    },
+    {
+      "time": "03:39:00",
+      "what": "Vindhyachal trips delayed startup.",
+      "cite": {"doc": "1144", "pdf_page": 23, "text": "at 03:39 hours, several units and transmission lines at NTPC Vindhyachal STPS tripped"}
+    },
+    {
+      "time": "04:53:00",
+      "what": "NR obtained startup power via the Vindhyachal AC bypass.",
+      "cite": {"doc": "1143", "pdf_page": 39, "text": "AC bypass which was extended at 04:53 hrs"}
+    },
+    {
+      "time": "05:12:00",
+      "what": "Bina-Gwalior I recharged.",
+      "cite": {"doc": "1144", "pdf_page": 88, "text": "At 05.12 hrs 400 KV Bina- Gwalior -l charged"}
+    },
+    {
+      "time": "05:27:00",
+      "what": "Muzaffarpur-Gorakhpur circuits and Patna-Balia I restored.",
+      "cite": {"doc": "1143", "pdf_page": 48, "text": "30-07-2012 5:27 30-07-2012 5:27"}
+    },
+    {
+      "time": "05:52:00",
+      "what": "Faridabad GPS synchronized.",
+      "cite": {"doc": "1144", "pdf_page": 58, "text": "was synchronized with grid at 0552 hours"}
+    },
+    {
+      "time": "06:45:00",
+      "what": "Gwalior-Agra I recharged.",
+      "cite": {"doc": "1144", "pdf_page": 88, "text": "At 06.45 hrs 400 KV Gwalior - Agra-l charged"}
+    },
+    {
+      "time": "06:58:00",
+      "what": "Badarpur island collapsed and Faridabad tripped again.",
+      "cite": {"doc": "1144", "pdf_page": 58, "text": "tripped at 0658 hours with the collapse of Badarpur island"}
+    },
+    {
+      "time": "07:10:00",
+      "what": "DTL supplied Badarpur from Sarita Vihar.",
+      "cite": {"doc": "1144", "pdf_page": 58, "text": "extended to the station at 0710 hours from 220 kV DTL"}
+    },
+    {
+      "time": "08:00:00",
+      "what": "Most emergency loads restored by about this time.",
+      "cite": {"doc": "1143", "pdf_page": 3, "text": "Railways, Metros and airport mostly by about 0800 hours"}
+    },
+    {
+      "time": "08:44:00",
+      "what": "Faridabad resynchronized.",
+      "cite": {"doc": "1144", "pdf_page": 58, "text": "Faridabad GPS was later synchronized at 0844 hours"}
+    },
+    {
+      "time": "09:02:00",
+      "what": "BBMB fully reconnected.",
+      "cite": {"doc": "1144", "pdf_page": 58, "text": "the system was fully connected to grid by 0902 hours"}
+    },
+    {
+      "time": "10:00:00",
+      "what": "Over 15000 MW restored, nearly 40% of previous demand.",
+      "cite": {"doc": "1143", "pdf_page": 3, "text": "nearly 40% of the antecedent load (more than 15000MW) had been restored"}
+    },
+    {
+      "time": "10:25:00",
+      "what": "Badarpur unit 3 synchronized.",
+      "cite": {"doc": "1144", "pdf_page": 58, "text": "unit no.3 was first synchronized at 1025 hours"}
+    },
+    {
+      "time": "12:18:00",
+      "what": "Ropar unit synchronized via Bhakra.",
+      "cite": {"doc": "1144", "pdf_page": 58, "text": "The unit was synchronized at 1218 hours via Bhakra"}
+    },
+    {
+      "time": "16:00:00",
+      "what": "NR restoration complete by this time.",
+      "cite": {"doc": "1144", "pdf_page": 12, "text": "Restoration was completed by 16.00 hrs"}
+    }
+  ],
+  "limits_mw": [
+    {
+      "line": "Gwalior-Agra",
+      "kind": "SIL",
+      "mw": 691,
+      "cite": {"doc": "1144", "pdf_page": 21, "text": "is about 691 MW (uncompensated)"}
+    },
+    {
+      "line": "Bina-Gwalior",
+      "kind": "SIL",
+      "mw": 691,
+      "cite": {"doc": "1144", "pdf_page": 21, "text": "is about 691 MW (uncompensated)"}
+    }
+  ],
+  "committee_view": [
+    {
+      "text": "Planned work and insulator problems left the northern and western grids weakly connected.",
+      "cite": {"doc": "1144", "pdf_page": 44, "text": "weakened the NR-WR Interface"}
+    },
+    {
+      "text": "Northern utilities drew more than scheduled, increasing the load on the remaining corridor.",
+      "cite": {"doc": "1144", "pdf_page": 7, "text": "contributed to high loading on this tie line"}
+    },
+    {
+      "text": "State dispatchers logged load shedding, but flow on Bina-Gwalior-Agra barely fell.",
+      "cite": {"doc": "1144", "pdf_page": 45, "text": "there was hardly any reduction in flow"}
+    },
+    {
+      "text": "Low voltage and high current made the Bina-Gwalior distance relay interpret heavy load as a fault.",
+      "cite": {"doc": "1144", "pdf_page": 47, "text": "the protection system perceived it as fault"}
+    },
+    {
+      "text": "Bina-Gwalior remained within its thermal rating even though the system could not withstand its loss.",
+      "cite": {"doc": "1144", "pdf_page": 47, "text": "the 400 kV Bina-Gwalior line was not thermally overloaded"}
+    },
+    {
+      "text": "Flows diverted through ER and swings severed the eastern ties to NR.",
+      "cite": {"doc": "1144", "pdf_page": 8, "text": "the center of swing was in the NR-ER interface"}
+    },
+    {
+      "text": "NR lost about 5800 MW of imports and its frequency fell.",
+      "cite": {"doc": "1144", "pdf_page": 23, "text": "loss of about 5800 MW import"}
+    },
+    {
+      "text": "Automatic shedding provided too little relief to save the northern grid.",
+      "cite": {"doc": "1144", "pdf_page": 23, "text": "not adequate load relief from the AUFLS and df/dt relays"}
+    },
+    {
+      "text": "The committee found no evidence that generators provided the expected governor response.",
+      "cite": {"doc": "1144", "pdf_page": 47, "text": "there is still no evidence of governor action"}
+    }
+  ],
+  "missing": [
+    "Neither report gives a source URL or a count of people affected.",
+    "Regional schedules at the stated snapshot and matching SR generation and demand are absent from the cited tables. SR import is the reported transfer from NEW. Negative imports denote exports.",
+    "Regional and state readings are snapshots. Frequency is just before the disturbance. State tables include DVC and do not necessarily sum to regional demand.",
+    "Flows are signed relative to direction. Null time means no precise measurement time is given. Vindhyachal is a back-to-back link without a stated voltage in the flow table.",
+    "Outages follow the committee annex in printed order. Dates are as listed and give no clock time. The annex questions whether Bina-Indore was Bina-Nagda. POSOCO gives high voltage for Bina-Indore.",
+    "Null voltage, circuit and trip cause mean the entry does not identify them. Circuit labels retain Roman numerals where printed. D/c denotes a double circuit.",
+    "Local times omit fractional seconds. Minute readings are zero-padded. The sequence follows recorded times even when clocks or row order disagree. Repeated opposite-end records may describe the same trip.",
+    "Untimed warnings summarize narrative evidence and may overlap timed messages. Null done means no specific response was reported. Later measurements cannot establish which instruction prompted a change.",
+    "The SIL values are approximate and uncompensated. Numerical thermal limits and TTC values for the event are unavailable. A full bus model, impedances, relay settings and generator dynamics are missing.",
+    "The committee gives approximate NR load at disturbance, not a separate total lost after surviving islands. Its WR generation, demand and import do not balance as printed.",
+    "MP-SLDC's addressee is unspecified. Its Gwalior-Malanpur time is manual. Bassi-Heerapura has a later printed time than the next row.",
+    "Some layout text separates table values from their labels. The PDF in raw reading order resolves those rows. Restoration entries are milestones.",
+    "The committee reports Bina-Gwalior loading in MW. POSOCO describes apparent power in MVA and a frozen MW display."
+  ]
+}

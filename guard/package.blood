@@ -1,0 +1,7 @@
+/// The guard: decides whether an order of the AI may reach the switches. No files, no network, no clock.
+Package {
+    name: "guard"
+    test_deps: [Dep { name: "verify", source: .Blood }]
+    caps: []
+    ffi: Ffi { symbols: ["guard_*"] }
+}
