@@ -4,7 +4,7 @@
 
 **On 31 July 2012 the lights went out across half of India, for the second day in a row. We rebuilt India's grid in the browser, so that you can break it yourself and see who keeps their lights on when an AI has its hand on the switch.**
 
-Tap the map, and power lines break there. On the left nobody helps. On the right the AI moves power to other plants and, if it must, cuts some homes by turns. Drag the line between the two sides: green is lit thanks to the AI, orange is dark because of it. All of it is a simulation. It never touches a real grid.
+Tap the map, and power lines break there. On the left nobody helps. On the right the AI moves power to other plants and, if it must, cuts some homes by turns. Drag the line between the two sides: green is lit thanks to the AI, orange is dark because of it. All of it is a simulation and never touches a real grid.
 
 ![One accident near Lucknow on a hot evening, both sides at once. Green: lit thanks to the AI](docs/accident.jpg)
 
@@ -33,7 +33,7 @@ Tap the map, and power lines break there. On the left nobody helps. On the right
 It does not always help, and the page says so each time:
 
 - **Random accidents:** better in 173 of 300, worse in 23, no real difference in 104. In its worst case 7.2 million more people were dark at the worst moment.
-- **When the four largest power plants stop on a hot day:** worse in 30 of 30 tries. You can play that one too. It is called "One where our AI loses".
+- **When the four largest power plants stop on a hot day:** worse in 30 of 30 tries. You can play that one too, as "One where our AI loses".
 - **Real cyclones:** the switch hardly matters. We sent 50 cyclones from 1999 to 2026 over the grid of May 2026, 200 runs. Poles and wires in towns fail, and no switch helps against that. In the worst of these runs the AI left 3.9 million more in the dark.
 - **Drawn cyclones:** in 300 storms drawn at random, which stay as strong as Fani was at the coast, it was 39.7 million without against 22.9 million with the AI. Counted over all hours the AI did better in 249 of them and worse in 18; in the worst one 35.0 million more people were dark.
 
@@ -41,13 +41,13 @@ The side without the AI has only its automatic protection. People in a control r
 
 ## Who checks the AI?
 
-An AI should not get that switch without a check. So there are three parts, and they share no code:
+Three programs that share no code:
 
-- **The AI, in Rust** (`engine/`). Not a chatbot but a planner. It looks for the smallest cut that keeps every line it watches inside its limit, also if any one of the others fails, and the same readings always give the same answer. The engine has no outside packages: the power flow, the optimiser, the wind of a cyclone and the reader for the data are our own.
+- **The AI, in Rust** (`engine/`). It is a planner, not a chatbot. It looks for the smallest cut that keeps every line it watches inside its limit, also if any one of the others fails, and the same readings always give the same answer. The engine has no outside packages: the power flow, the optimiser, the wind of a cyclone and the reader for the data are our own.
 - **The guard, in Blood** (`guard/`). Blood is a new language for code that has to be right. The guard works out each order again and lets it out only if it holds. Blood's model checker went through all 5,412 states and 119,064 moves and found no way around its five rules. Take one rule away and it finds one.
 - **A second program, in Python** (`tools/check.py`). It built both days of 2012 again from the raw data, with other libraries, and found the same smallest cuts with a solver that other people wrote. Over both days and 1,167 moments of random accidents, the largest difference on any line was 0.000000006 MW.
 
-The page (`src/`) is plain JavaScript with MapLibre and our own WebGL layer for the lights. Nothing is recorded: the engine works out every picture in your browser while you watch.
+The page (`src/`) is plain JavaScript with MapLibre and our own WebGL layer for the lights. The runs you see are not recordings: the engine works them out in your browser while you watch.
 
 ## How close is it to the real grid?
 
