@@ -2,7 +2,7 @@
 use crate::{json::Json, july::*};
 use std::{cell::RefCell, fmt::Write};
 
-struct World { india: Json, days: Vec<Day>, orders: Vec<[Option<Order>; 2]>, sides: [Vec<(f64, f64, usize)>; 2], state: Vec<String>, served: Vec<f64>, full: Vec<f64>, facts: Vec<f64>, text: String }
+struct World { india: Json, days: Vec<Day>, orders: Vec<[Option<Order>; 4]>, sides: [Vec<(f64, f64, usize)>; 2], state: Vec<String>, served: Vec<f64>, full: Vec<f64>, facts: Vec<f64>, text: String }
 thread_local!(static WORLD: RefCell<Option<World>> = const { RefCell::new(None) });
 fn with<T>(f: impl FnOnce(&mut World) -> T) -> T { WORLD.with(|w| f(w.borrow_mut().as_mut().expect("load first"))) }
 
@@ -21,7 +21,7 @@ pub unsafe extern "C" fn load(a: *mut u8, an: usize, b: *mut u8, bn: usize) -> u
     let Ok(days) = days else { return 1 };
     let widest = days.iter().map(|d| d.flow.m).max().unwrap_or(0);
     WORLD.with(|w| *w.borrow_mut() = Some(World {
-        orders: days.iter().map(|_| [None, None]).collect(), sides: [vec![], vec![]], state: india.get("buses").list().iter().map(|b| b.at(4).text().into()).collect(),
+        orders: days.iter().map(|_| [None, None, None, None]).collect(), sides: [vec![], vec![]], state: india.get("buses").list().iter().map(|b| b.at(4).text().into()).collect(),
         served: vec![0.0; india.get("buses").list().len()], full: vec![0.0; widest], facts: vec![], text: String::new(), days, india,
     }));
     0
@@ -41,32 +41,79 @@ pub extern "C" fn day(d: usize) { with(|w| {
     for i in 0..x.flow.m { write!(t, "{}{},{}", if i > 0 { "," } else { "" }, x.flow.a[i], x.flow.b[i]).unwrap(); }
     write!(t, "],\"ties\":[").unwrap();
     for (i, k) in x.ties.iter().enumerate() { write!(t, "{}{{\"name\":\"{} {}\",\"line\":{},\"first\":{:.0},\"last\":{}}}", if i > 0 { "," } else { "" }, k.name, k.circuit, k.line, k.first, k.last.map_or("null".into(), |v| format!("{v:.0}"))).unwrap(); }
+    write!(t, "],\"limits\":[").unwrap();
+    for (i, x) in x.limit.iter().enumerate() { write!(t, "{}{x:.0}", if i > 0 { "," } else { "" }).unwrap(); }
     write!(t, "]}}").unwrap();
 }) }
 
-/// The AI looks at the readings and plans. k = 0: at the first reading; k = 1: at the last one, on top of the first order. The text says what it wants.
+/// The orders of a day that the page can look at and send.
+const BEGIN: usize = 0; // the AI at the first reading
+const MORE: usize = 1; // the AI at the last reading, on top of the first order
+// 2, ALONE: the AI at the last reading, with nothing done before
+const HAND: usize = 3; // put together by a human at the last reading
+
+/// The AI looks at the readings and plans: 0 at the first reading, 1 at the last one on top of the first order, 2 at the last one from nothing. The text says what it wants.
 #[no_mangle]
 pub extern "C" fn plan(d: usize, k: usize) { with(|w| {
     let day = &w.days[d];
-    let done = if k == 1 { w.orders[d][0].as_ref().expect("the first order comes first").cut.clone() } else { day.none() };
-    let read = day.read(k);
-    let before = day.worst(k, &read, &done);
-    let o = day.order(k, &read, &done, SPARE, &[]).expect("the plan has an answer");
-    let all = done.add(&o.cut);
-    let now = day.worst(k, &read, &all);
-    let mut states: Vec<(&str, f64)> = vec![];
-    for (h, x) in day.homes.iter().zip(&o.cut.homes) { let s = w.state[h.0].as_str(); match states.iter_mut().find(|q| q.0 == s) { Some(q) => q.1 += x, None => states.push((s, *x)) } }
-    states.sort_by(|a, b| b.1.total_cmp(&a.1));
-    let line = |name: &str| day.ties.iter().position(|t| t.name == name).unwrap_or(0);
-    let agra = line("Gwalior-Agra");
-    w.text.clear();
-    write!(w.text, "{{\"mw\":{},\"all\":{},\"share\":{},\"over\":{},\"before\":[{},{}],\"now\":[{},{}],\"agra\":{:.0},\"states\":[", o.cut.mw(), all.mw(), all.mw() / day.north, o.over, before.0, before.1, now.0, now.1, read[agra].unwrap_or(0.0)).unwrap();
-    for (i, (s, x)) in states.iter().filter(|s| s.1 > 1.0).enumerate() { write!(w.text, "{}[\"{s}\",{x:.0}]", if i > 0 { "," } else { "" }).unwrap(); }
-    write!(w.text, "],\"lines\":[").unwrap();
-    for (i, &t) in o.ties.iter().enumerate() { write!(w.text, "{}\"{} {}\"", if i > 0 { "," } else { "" }, day.ties[t].name, day.ties[t].circuit).unwrap(); }
-    write!(w.text, "],\"homes\":{},\"total\":{},\"already\":{}}}", day.homes.len(), o.total, o.already).unwrap();
-    w.orders[d][k] = Some(o);
+    let (when, done) = match k {
+        BEGIN => (FIRST, day.none()),
+        MORE => (LAST, w.orders[d][BEGIN].as_ref().expect("the first order comes first").cut.clone()),
+        _ => (LAST, day.none()), // ALONE
+    };
+    let o = day.order(when, &day.read(when), &done, SPARE, &[]).expect("the plan has an answer");
+    w.tell(d, k, when, &done, o);
 }) }
+
+/// The states of the north and what they use, for the one who wants to try it by hand: [["Punjab", MW], ...]
+#[no_mangle]
+pub extern "C" fn states(d: usize) { with(|w| {
+    let all = w.days[d].states(&w.state).iter().map(|(s, mw)| format!("[\"{s}\",{mw:.1}]")).collect::<Vec<_>>().join(",");
+    w.text = format!("[{all}]");
+}) }
+/// An order put together by a human at the last reading: [["Punjab", share from 0 to 0.2], ...]. 0: it cannot be read. The text is the same as for a plan of the AI.
+/// # Safety
+/// The place comes from `give` with the same length, and is given back here.
+#[no_mangle]
+pub unsafe extern "C" fn hand(d: usize, a: *mut u8, n: usize) -> u32 {
+    let Some(j) = String::from_utf8(Vec::from(unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(a, n)) })).ok().and_then(|s| Json::read(&s).ok()) else { return 0 };
+    let give: Vec<(&str, f64)> = j.list().iter().map(|s| (s.at(0).text(), s.at(1).num())).collect();
+    if give.iter().any(|g| !g.1.is_finite()) { return 0; }
+    with(|w| {
+        let day = &w.days[d];
+        let Some(o) = day.by_hand(LAST, &day.read(LAST), &w.state, &give) else { return 0 };
+        let none = day.none();
+        w.tell(d, HAND, LAST, &none, o);
+        1
+    })
+}
+
+impl World {
+    /// Keeps an order and says what is in it.
+    fn tell(&mut self, d: usize, k: usize, when: usize, done: &Cut, o: Order) {
+        let day = &self.days[d];
+        let read = day.read(when);
+        let all = done.add(&o.cut);
+        let (before, now) = (day.worst(when, &read, done), day.worst(when, &read, &all));
+        let mut states: Vec<(&str, f64)> = vec![];
+        for (h, x) in day.homes.iter().zip(&o.cut.homes) {
+            let s = self.state[h.0].as_str();
+            match states.iter_mut().find(|q| q.0 == s) { Some(q) => q.1 += x, None => states.push((s, *x)) }
+        }
+        states.sort_by(|a, b| b.1.total_cmp(&a.1));
+        let agra = day.ties.iter().position(|t| t.name == "Gwalior-Agra").unwrap_or(0);
+        let t = &mut self.text;
+        t.clear();
+        write!(t, "{{\"mw\":{},\"all\":{},\"share\":{},\"over\":{},\"before\":[{},{}],\"now\":[{},{}],\"agra\":{:.0},\"states\":[", o.cut.mw(), all.mw(), all.mw() / day.north, o.over, before.0, before.1, now.0, now.1, read[agra].unwrap_or(0.0)).unwrap();
+        for (i, (s, x)) in states.iter().filter(|s| s.1 > 1.0).enumerate() { write!(t, "{}[\"{s}\",{x:.0}]", if i > 0 { "," } else { "" }).unwrap(); }
+        write!(t, "],\"lines\":[").unwrap();
+        for (i, &x) in o.ties.iter().enumerate() { write!(t, "{}\"{} {}\"", if i > 0 { "," } else { "" }, day.ties[x].name, day.ties[x].circuit).unwrap(); }
+        write!(t, "],\"ties\":{:?},\"places\":[", o.ties).unwrap();
+        for (i, (h, x)) in day.homes.iter().zip(&o.cut.homes).filter(|p| *p.1 > 1.0).enumerate() { write!(t, "{}[{},{x:.0}]", if i > 0 { "," } else { "" }, h.0).unwrap(); }
+        write!(t, "],\"homes\":{},\"total\":{},\"already\":{}}}", day.homes.len(), o.total, o.already).unwrap();
+        self.orders[d][k] = Some(o);
+    }
+}
 
 /// The numbers that the guard gets to check an order: 0 flow, 1 limit, 2 after, 3 effect, 4 loss, 5 order, 6 most. Look with facts_at.
 #[no_mangle]
@@ -85,7 +132,7 @@ pub extern "C" fn clear(side: usize) { with(|w| w.sides[side].clear()) }
 #[no_mangle]
 pub extern "C" fn send(side: usize, k: usize, minute: f64, takes: f64) { with(|w| w.sides[side].push((minute, takes, k))) }
 
-fn cuts<'a>(orders: &'a [Option<Order>; 2], side: &[(f64, f64, usize)]) -> Vec<(f64, f64, &'a Cut)> { side.iter().filter_map(|s| orders[s.2].as_ref().map(|o| (s.0, s.1, &o.cut))).collect() }
+fn cuts<'a>(orders: &'a [Option<Order>; 4], side: &[(f64, f64, usize)]) -> Vec<(f64, f64, &'a Cut)> { side.iter().filter_map(|s| orders[s.2].as_ref().map(|o| (s.0, s.1, &o.cut))).collect() }
 /// Could the grid of this side lose a line at the moment of the trip?
 #[no_mangle]
 pub extern "C" fn holds(d: usize, side: usize) -> u32 { with(|w| w.days[d].holds(&cuts(&w.orders[d], &w.sides[side])) as u32) }
@@ -174,7 +221,7 @@ pub extern "C" fn storm_facts_at() -> *const f64 { live(|l, _| l.facts.as_ptr())
 pub extern "C" fn storm_people(side: usize, which: usize) -> f64 { live(|l, d| {
     let s = &l.sides[side];
     for i in 0..l.grid.n { l.served[i] = s.served[i] * (1.0 - d.lost(s.step, i)); }
-    for i in 0..l.full.len() { l.full[i] = if s.on[i] { s.f[i].abs() / l.grid.limit[i] } else { -1.0 }; }
+    for i in 0..l.full.len() { l.full[i] = if s.on[i] { s.f[i] / l.grid.limit[i] } else { LOST }; }
     let p = s.people(&l.grid, d); [p.0, p.1, p.2][which]
 }) }
 #[no_mangle]

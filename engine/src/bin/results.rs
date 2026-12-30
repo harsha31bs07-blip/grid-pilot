@@ -62,7 +62,7 @@ fn main() {
         let (a, b) = (d.get("first").num(), d.get("last").num());
         let people = [most(&[]), most(&[(a, PHONE, &one), (b, PHONE, &two)]), most(&[(a, 0.0, &one), (b, 0.0, &two)])];
         // lines inside a region that are above our limit just before the blackout, without and with the cuts. Nobody read them that day, so neither the AI nor the guard watches them
-        let mut count = |cuts: &[(f64, f64, &Cut)]| { day.moment(cuts, day.last, &mut s, &mut f); (0..f.len()).filter(|&i| f[i] > 1.0 && !day.ties.iter().any(|t| t.line == i)).count() };
+        let mut count = |cuts: &[(f64, f64, &Cut)]| { day.moment(cuts, day.last, &mut s, &mut f); (0..f.len()).filter(|&i| f[i].abs() > 1.0 && !day.ties.iter().any(|t| t.line == i)).count() };
         let inside = [count(&[]), count(&[(a, 0.0, &one), (b, 0.0, &two)])];
         write!(out, "{}{{\"date\":\"{}\",\"first\":{a},\"last\":{b},\"people\":[{:.0},{:.0},{:.0}],\"mw\":{:.0},\"share\":{:.1},\"later\":{:.0},\"normal\":{:.0},\"more\":{:.0},\"all\":{:.1},\"worst\":{:.0},\"full\":{:.0},\"ties\":{},\"inside\":[{},{}],\"r\":{r:.2},\"before\":{r0:.2},\"gap\":{gap:.0},\"size\":{size:.0},\"pairs\":{n}}}",
             if i > 0 { "," } else { "" }, day.date, people[0], people[1], people[2], one.mw(), 100.0 * one.mw() / day.north, 100.0 * later, 100.0 * normal, two.mw(), 100.0 * both.mw() / day.north, 100.0 * day.worst(LAST, &last, &both).1, 100.0 * day.worst(LAST, &last, &both).0, last.iter().flatten().count(), inside[0], inside[1]).unwrap();

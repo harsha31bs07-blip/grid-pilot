@@ -9,8 +9,12 @@ export async function engine(files) {
   const facts = (o, count, at) => { NAMES.forEach((name, i) => { const n = count(i); o[name] = numbers(at(), n).slice(); }); return o; };
   return {
     day(d) { e.day(d); const o = text(); lines = o.lines.length / 2; return o; },
-    /** The AI looks at the readings of the first (0) or the last (1) reading and says what it wants. */
+    /** The AI looks at the readings and says what it wants: 0 at the first reading, 1 at the last one on top of that, 2 at the last one with nothing done before. */
     plan(d, k) { const start = performance.now(); e.plan(d, k); const o = text(); return { ...o, ms: performance.now() - start }; },
+    /** The states of the north and what they use: [[name, MW], ...] */
+    states(d) { e.states(d); return text(); },
+    /** The same as a plan, but put together by a human: give = [[state, share from 0 to 0.2], ...] */
+    hand(d, give_) { if (!e.hand(d, ...give(new TextEncoder().encode(JSON.stringify(give_))))) throw new Error('This order cannot be read.'); return text(); },
     /** Everything the guard needs to work an order out again by itself. */
     facts(d, k, { homes, total, already }) { return facts({ homes, total, already }, (i) => e.facts(d, k, i), e.facts_at); },
     clear: (side) => e.clear(side),

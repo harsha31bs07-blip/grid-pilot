@@ -12,6 +12,8 @@ pub const SPARE: f64 = 0.05;
 /// Up to here a line counts as inside its limit; the same for the replay and for the stress test.
 pub const HOLDS: f64 = 1.0005;
 /// The two moments when the AI reads the meters. In between a line may trip, and then every MW takes other ways.
+/// Stands for a line that is gone, where the page expects how full it is.
+pub const LOST: f64 = -99.0;
 pub const FIRST: usize = 0;
 pub const LAST: usize = 1;
 /// No place gives more than a fifth of its power, no station slows down by more than 30%, and never more than a tenth of the north is off.
@@ -173,6 +175,45 @@ impl Day {
         })
     }
 
+    /// The states of the north that can be cut: (name, MW it uses). `state` names the state of every place.
+    pub fn states<'a>(&self, state: &'a [String]) -> Vec<(&'a str, f64)> {
+        let mut all: Vec<(&str, f64)> = vec![];
+        for &(place, mw) in &self.homes {
+            let name = state[place].as_str();
+            match all.iter_mut().find(|s| s.0 == name) { Some(s) => s.1 += mw, None => all.push((name, mw)) }
+        }
+        all.sort_by(|a, b| b.1.total_cmp(&a.1));
+        all
+    }
+
+    /// An order that a human puts together: `give` says for every state which share of its power it gives up (0 to PLACE), the same in every place of it.
+    /// The power stations outside the north slow down by as much, and are chosen as the AI would choose them. Whether it is enough is for the guard to say.
+    pub fn by_hand(&self, when: usize, read: &[Option<f64>], state: &[String], give: &[(&str, f64)]) -> Option<Order> {
+        let homes: Vec<f64> = self.homes.iter().map(|&(place, mw)| give.iter().find(|g| g.0 == state[place]).map_or(0.0, |g| mw * g.1.clamp(0.0, PLACE))).collect();
+        let off: f64 = homes.iter().sum();
+        let mut o = self.order(when, read, &self.none(), SPARE, &vec![true; self.homes.len()])?; // everything the guard needs; the places are free again below
+        let s = self.stations.len();
+        let n = o.ties.len();
+        for (m, h) in o.most.iter_mut().zip(&self.homes) { *m = h.1 * PLACE; }
+        // what every tie carries once the homes are off, before the stations follow
+        let k = homes.len() + s;
+        let now: Vec<f64> = (0..n).map(|i| o.flow[i] + o.effect[i * k..].iter().zip(&homes).map(|(e, x)| e * x).sum::<f64>()).collect();
+        let on: Vec<&[f64]> = (0..n).map(|i| &o.effect[i * k + homes.len()..(i + 1) * k]).collect();
+        let row = |a: Vec<f64>, now: f64, max: f64| Row { a, lo: -max * (1.0 - SPARE) - now, hi: max * (1.0 - SPARE) - now };
+        let mut rows = vec![Row { a: vec![100.0; s], lo: 100.0 * off, hi: 100.0 * off }]; // as much less as the homes take, whatever it costs
+        for i in 0..n {
+            rows.push(row(on[i].to_vec(), now[i], o.limit[i]));
+            for j in (0..n).filter(|&j| j != i && o.loss[i * n + j] != 0.0) {
+                let f = o.loss[i * n + j];
+                rows.push(row(on[i].iter().zip(on[j]).map(|(x, y)| x + f * y).collect(), now[i] + f * now[j], o.after[i]));
+            }
+        }
+        let a = least(&vec![0.001; s], &o.most[homes.len()..], &vec![0.0; s], &rows)?;
+        o.over = a.over;
+        o.cut = Cut { homes, stations: a.x.iter().map(|&x| if x < 1e-9 { 0.0 } else { x }).collect() };
+        Some(o)
+    }
+
     /// How full the fullest tie is: (as it runs, of its normal limit; after the worst loss of another one, of what it stands for a short time).
     pub fn worst(&self, when: usize, read: &[Option<f64>], c: &Cut) -> (f64, f64) {
         let now: Vec<Option<f64>> = read.iter().enumerate().map(|(t, r)| r.map(|r| r + self.change(when, t, c))).collect();
@@ -201,7 +242,8 @@ impl Day {
         let mut now = self.none();
         for (start, takes, c) in cuts { now = now.add(&c.part(begun(*start, *takes, minute) * (1.0 - ((minute - cuts[0].0 - HOLD) / BACK).clamp(0.0, 1.0)))); }
         served.fill(1.0);
-        if minute >= self.trip && !self.holds(cuts) { for i in 0..served.len() { served[i] = self.restored(&self.region[i], minute); } now = self.none(); }
+        let dark = minute >= self.trip && !self.holds(cuts);
+        if dark { for i in 0..served.len() { served[i] = self.restored(&self.region[i], minute); } now = self.none(); }
         else { for (h, x) in self.homes.iter().zip(&now.homes) { served[h.0] = 1.0 - x / h.1; } }
         // what every line carries: our grid with the homes and stations that are on now; the lines between the regions as they were read
         let mut put: Vec<f64> = self.put.iter().zip(&*served).map(|(p, s)| p * s).collect();
@@ -215,7 +257,8 @@ impl Day {
             let x = &self.ties[t];
             if self.flow.on[x.line] && (minute < self.trip || served[self.flow.a[x.line]].min(served[self.flow.b[x.line]]) > 0.5) { full[x.line] = x.first + (x.last.unwrap_or(x.first) - x.first) * k + self.change(when, t, &now); }
         }
-        for (f, l) in full.iter_mut().zip(&self.limit) { *f = f.abs() / l; }
+        for (f, l) in full.iter_mut().zip(&self.limit) { *f /= l; } // with its sign: from a to b, or back
+        if dark { for t in self.ties.iter().filter(|t| t.name == "Bina-Gwalior") { full[t.line] = LOST; } } // the line that tripped
         for i in 0..self.flow.m { self.flow.set(i, true); }
         self.people.iter().zip(served).map(|(p, s)| p * (1.0 - *s)).sum()
     }
