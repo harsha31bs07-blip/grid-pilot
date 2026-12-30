@@ -58,3 +58,27 @@ test('the live wind: a calm day harms nothing, a storm over Gujarat does', () =>
   const at = []; for (let x = 69; x <= 90; x += 3) for (let y = 9; y <= 33; y += 3) at.push([x, y]);
   const calm = E.wind(at.map(([x, y]) => [x, y, [8, 9, 14.9]])), wild = E.wind(at.map(([x, y]) => [x, y, x < 74 && y > 20 && y < 26 ? [30, 35, 30] : [5, 5, 5]])); assert.equal(calm.windy, 0); assert.equal(calm.trips, 0); assert.ok(wild.windy > 10 && wild.trips > 0.5 && wild.tight <= wild.windy); assert.throws(() => E.wind([]));
 });
+
+globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} }); // the page's own files ask for the size of the screen
+const { tight } = await import('../src/turn.js'), { lines } = await import('../src/sheet.js'), { Ways, named } = await import('../src/way.js');
+const byHand = (give) => { const p = E.hand(1, give), f = E.facts(1, 3, p); const say = G.check(f)[0]; return { p, f, say, ok: say === 0 }; };
+test('by hand: one state is not enough, three are, and nobody can pull more than a fifth', () => {
+  E.day(1); E.clear(1);
+  const none = byHand([]), one = byHand([['Punjab', 0.125]]), three = byHand([['Punjab', 0.125], ['Haryana', 0.1875], ['Uttar Pradesh', 0.0834]]); assert.deepEqual([none.ok, one.ok, three.ok], [false, false, true]);
+  assert.ok(Math.abs(three.p.mw - 2518) < 5, `${three.p.mw}`); assert.equal(Math.round(byHand([['Delhi', 5]]).p.mw), Math.round(byHand([['Delhi', 0.2]]).p.mw)); assert.equal(byHand([['Delhi', -1]]).p.mw, 0);
+  assert.throws(() => E.hand(1, [['Delhi', 'x']]));
+});
+test('the bar under the guard and the guard itself agree, whatever is pulled', () => {
+  E.day(1); E.clear(1); const states = E.states(1).map((s) => s[0]); let yes = 0, seed = 7; const luck = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 120; k++) { const { f, ok, say } = byHand(states.map((s) => [s, luck() * 0.2 * (k % 4) / 3])), t = tight(f); assert.ok([0, 3, 5, 6].includes(say), `${say}`); if (say !== 3 && Math.abs(t.full - 1) > 1e-6) assert.equal(ok, t.full < 1, `${t.full}`); yes += ok; }
+  assert.ok(yes > 10 && yes < 110, `${yes} of 120`);
+});
+test('the sheet shows the same numbers as the guard gets', () => {
+  E.day(1); E.clear(1); const { p, f } = byHand([['Punjab', 0.2], ['Haryana', 0.2], ['Uttar Pradesh', 0.1]]), rows = lines({ ...f, names: p.lines }), t = tight(f);
+  assert.equal(rows.length, f.flow.length); for (const r of rows) assert.ok(r.worst >= r.now - 1e-9 && r.now <= r.limit + 1e-6); assert.ok(rows.every((r) => r.worst <= Math.max(r.after, r.limit) * Math.max(1, t.full) + 1e-6)); assert.ok(p.mw > 0);
+});
+test('from a town back to a power station: the way follows the power and never turns in a circle', () => {
+  const grid = JSON.parse(file('india.json')), day = E.day(1), ways = new Ways(grid); ways.lines(day.lines, day.limits); const full = E.moment(1, 0, 0).full; let found = 0;
+  for (let i = 0; i < grid.buses.length; i += 7) { const w = ways.back(i, full); assert.equal(new Set(w.places).size, w.places.length); assert.equal(w.places.length, w.lines.length + 1); found += !!w.station; assert.doesNotMatch(ways.tell(w, true), /undefined|NaN/); }
+  assert.ok(found / (grid.buses.length / 7) > 0.5, `${found}`); assert.equal(named('PANIPAT TPS'), 'Panipat');
+});
