@@ -1,0 +1,29 @@
+// Small helpers that every part of the page uses.
+export const $ = (q) => document.querySelector(q);
+export const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+export const cap = (v, a, b) => Math.min(b, Math.max(a, v));
+export const phone = matchMedia('(max-width: 760px)');
+export const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+/** The one card: a title, a text and whatever else belongs to it. Without a title it goes away. */
+export function card(title, text, ...rest) {
+  const c = $('#card');
+  c.replaceChildren();
+  if (!title) return;
+  c.append(el('h2', title));
+  if (text) c.append(el('p', text));
+  c.append(...rest);
+  c.classList.remove('new'); c.getBoundingClientRect(); c.classList.add('new');
+}
+export function row(...buttons) {
+  const r = el('div', undefined, 'row');
+  for (const [text, go, cls] of buttons) { const b = el('button', text, cls); b.type = 'button'; b.onclick = go; r.append(b); }
+  return r;
+}
+/** The drawing surface on top of the map, cleared and ready. */
+export function overlay() {
+  const canvas = $('#over'), ratio = Math.min(devicePixelRatio, 2), W = canvas.clientWidth, H = canvas.clientHeight, c = canvas.getContext('2d');
+  if (canvas.width !== Math.round(W * ratio) || canvas.height !== Math.round(H * ratio)) { canvas.width = Math.round(W * ratio); canvas.height = Math.round(H * ratio); }
+  c.setTransform(ratio, 0, 0, ratio, 0, 0); c.clearRect(0, 0, W, H);
+  return { c, W, H };
+}

@@ -1,5 +1,6 @@
 // The night map: one light for every few kilometres where people live, the power lines, the borders. Plain WebGL 2, no library.
 // Lights and lines ask two small textures what the engine says right now: how much power a place gets, how full a line is.
+const FLARE = 0.55; // seconds from the arrival of a blackout until a place is dark
 const WIDE = 64, KX = 0.92; // places per texture row; degrees of longitude are shorter than those of latitude
 
 const LAND_V = `#version 300 es
@@ -27,23 +28,23 @@ void main() { float r = length(gl_PointCoord - .5) * 2.; float a = max(0., 1. - 
 const LINE_V = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 in vec2 corner; in vec4 ends; in uvec2 fed; in float tie; in float number; uniform mat4 eye; uniform vec2 screen; uniform float px; uniform sampler2D served, full;
-out vec4 c; out float along; out float side; flat out float off; flat out float hot;
+out vec4 c; out float along; out float side; flat out float off; flat out float hot; flat out float way_;
 float look(sampler2D t, uint i) { return texelFetch(t, ivec2(int(i) % ${WIDE}, int(i) / ${WIDE}), 0).r; }
 void main() {
   vec4 a = eye * vec4(ends.xy, 0., 1.), b = eye * vec4(ends.zw, 0., 1.);
   vec2 way = (b.xy / b.w - a.xy / a.w) * screen; float len = max(length(way), .001); way /= len;
   float f = look(full, uint(number)), on = min(look(served, fed.x), look(served, fed.y));
-  off = on < .03 ? 1. : 0.; hot = tie * smoothstep(.97, 1.03, f) * (1. - off);
+  way_ = f < 0. ? -1. : 1.; off = on < .03 || f < -9. ? 1. : 0.; f = abs(f); hot = tie * smoothstep(.97, 1.03, f) * (1. - off);
   float w = px * mix(1.6, 5., hot);
   vec4 p = mix(a, b, corner.x); p.xy += vec2(-way.y, way.x) * corner.y * w / screen * p.w; gl_Position = p;
   c = off > .5 ? vec4(.75, .16, .07, .55) : mix(vec4(1., .62, .27, .16 + .34 * min(f, 1.)), vec4(1., .36, .12, 1.), hot);
-  along = corner.x * len / px; side = corner.y;
+  along = corner.x * len / px; side = corner.y; c.a *= mix(1., .45 + .55 * smoothstep(0., .5, f), 1. - off);
 }`;
 const LINE_F = `#version 300 es
-precision mediump float; in vec4 c; in float along; in float side; flat in float off; flat in float hot; uniform float time; out vec4 o;
+precision mediump float; in vec4 c; in float along; in float side; flat in float off; flat in float hot; flat in float way_; uniform float time; out vec4 o;
 void main() {
   float a = c.a * (1. - side * side);
-  if (off > .5) a *= step(.5, fract(along / 9.)); else a *= .75 + .5 * smoothstep(.75, 1., fract(along / 60. - time * .35)) * (1. - hot) + hot * .3 * sin(time * 5.);
+  if (off > .5) a *= step(.5, fract(along / 9.)); else { float bead = fract(way_ * along / 46. - time * .55); a *= .7 + 1.5 * smoothstep(.72, .98, bead) * (1. - smoothstep(.985, 1., bead)); a *= 1. + hot * .3 * sin(time * 5.); } // light that runs the way the power goes
   o = vec4(c.rgb * a, 1.);
 }`;
 
@@ -82,7 +83,7 @@ export class NightMap {
       this.point(p.at('at'), 2, gl.UNSIGNED_SHORT, true, 10, 0); this.point(p.at('how'), 2, gl.UNSIGNED_BYTE, true, 10, 4);
       gl.enableVertexAttribArray(p.at('fed')); gl.vertexAttribIPointer(p.at('fed'), 2, gl.UNSIGNED_SHORT, 10, 6);
     });
-    this.sides = [0, 1].map(() => ({ served: this.table(this.n, 1), full: null }));
+    this.sides = [0, 1].map(() => ({ served: this.table(this.n, 1), full: null, goal: new Float32Array(this.n).fill(1), shown: new Float32Array(this.n).fill(1), late: new Float32Array(this.n), from: new Float32Array(this.n) }));
   }
 
   shape(make) { const { gl } = this, v = gl.createVertexArray(); gl.bindVertexArray(v); make(); gl.bindVertexArray(null); return v; }
@@ -111,15 +112,42 @@ export class NightMap {
     for (const s of this.sides) s.full = this.table(m, 0);
   }
 
-  /** What the engine says about one side. */
-  show(side, served, full) { this.sides[side].served.put(served); if (full && this.sides[side].full) this.sides[side].full.put(full); }
+  /** What the engine says about one side. The lights follow within a moment, or at once. */
+  show(side, served, full, atOnce = false) {
+    const s = this.sides[side];
+    s.goal.set(served);
+    if (atOnce) { s.shown.set(served); s.late.fill(0); s.served.put(s.shown); }
+    if (full && s.full) s.full.put(full);
+  }
+  /** The next change on a side runs over the land from one point, like the blackout did: a place waits until the wave is there, flares up once and is dark. */
+  wave(side, lon, lat, wait, seconds) {
+    const s = this.sides[side], far = this.buses.map((b) => Math.hypot((b[2] - lon) * KX, b[3] - lat)), most = 16;
+    for (let i = 0; i < this.n; i++) { s.late[i] = wait + 1e-3 + (seconds * Math.min(far[i], most)) / most + 0.12 * ((i * 0.618) % 1); s.from[i] = s.shown[i]; }
+  }
+  follow(dt) {
+    const quick = 1 - Math.exp(-dt / 0.14);
+    for (const s of this.sides) {
+      let moved = false;
+      for (let i = 0; i < this.n; i++) {
+        const goal = s.goal[i];
+        let v = s.shown[i];
+        if (s.late[i] > 0) { s.late[i] -= dt; if (s.late[i] <= 0) s.late[i] = -FLARE; }
+        else if (s.late[i] < 0) { // the wave is here
+          const t = (s.late[i] = Math.min(0, s.late[i] + dt)) / FLARE + 1, k = t < 0.2 ? 1 - 3.6 * t : t < 0.45 ? 0.28 + 1.6 * (t - 0.2) : 0.68 * (1 - (t - 0.45) / 0.55);
+          v = goal + (s.from[i] - goal) * Math.max(0, k);
+        } else if (v !== goal) { v += (goal - v) * quick; if (Math.abs(goal - v) < 0.002) v = goal; }
+        if (v !== s.shown[i]) { s.shown[i] = v; moved = true; }
+      }
+      if (moved) s.served.put(s.shown);
+    }
+  }
 
   /** Fly to a view: longitude, latitude, distance, tilt. */
   look(to, seconds = 0) { if (seconds) { this.from = { ...this.view, to, t: 0, seconds }; } else { this.from = null; this.view = { ...to }; } }
 
   /** Where the camera stands for one pane. */
   eye(pane) {
-    const { x, y, far, tilt } = this.view, w = pane.w * this.canvas.width, h = pane.h * this.canvas.height, f = 1 / Math.tan(0.35), wide = w / h, back = far * (wide < 1 ? Math.min(1.9, 0.62 + 0.38 / wide) : 1) * 0.62;
+    const { x, y, far, tilt } = this.view, box = pane.whole ?? pane, w = box.w * this.canvas.width, h = box.h * this.canvas.height, f = 1 / Math.tan(0.35), wide = w / h, back = far * (wide < 1 ? Math.min(1.9, 0.62 + 0.38 / wide) : 1) * 0.62;
     const s = Math.sin(tilt), c = Math.cos(tilt), cx = (x - 82) * KX, cy = y - 22, near = 0.1, away = 400;
     const see = new Float32Array([f / wide, 0, 0, 0, 0, f, 0, 0, 0, 0, (away + near) / (near - away), -1, 0, 0, (2 * away * near) / (near - away), 0]);
     const turn = new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, -cx, -cy * c, -cy * s - back, 1]);
@@ -128,18 +156,19 @@ export class NightMap {
   }
   /** Longitude and latitude to a point on the page, for the labels. */
   place(lon, lat, pane) {
-    const { m } = this.eye(pane), x = (lon - 82) * KX, y = lat - 22, w = m[3] * x + m[7] * y + m[15], r = this.canvas.getBoundingClientRect();
-    return [(pane.x + pane.w * (0.5 + (0.5 * (m[0] * x + m[4] * y + m[12])) / w)) * r.width, (pane.y + pane.h * (0.5 - (0.5 * (m[1] * x + m[5] * y + m[13])) / w)) * r.height, w > 0];
+    const { m } = this.eye(pane), box = pane.whole ?? pane, x = (lon - 82) * KX, y = lat - 22, w = m[3] * x + m[7] * y + m[15], r = this.canvas.getBoundingClientRect();
+    return [(box.x + box.w * (0.5 + (0.5 * (m[0] * x + m[4] * y + m[12])) / w)) * r.width, (box.y + box.h * (0.5 - (0.5 * (m[1] * x + m[5] * y + m[13])) / w)) * r.height, w > 0];
   }
 
   /** The point of the page back to longitude and latitude. */
   under(px, py, pane) {
-    const { m } = this.eye(pane), r = this.canvas.getBoundingClientRect(), X = (((px - r.left) / r.width - pane.x) / pane.w - 0.5) * 2, Y = (0.5 - ((py - r.top) / r.height - pane.y) / pane.h) * 2;
+    const { m } = this.eye(pane), box = pane.whole ?? pane, r = this.canvas.getBoundingClientRect(), X = (((px - r.left) / r.width - box.x) / box.w - 0.5) * 2, Y = (0.5 - ((py - r.top) / r.height - box.y) / box.h) * 2;
     const a = m[0] - X * m[3], b = m[4] - X * m[7], e = X * m[15] - m[12], c = m[1] - Y * m[3], d = m[5] - Y * m[7], f = Y * m[15] - m[13], D = a * d - b * c;
     return [(e * d - b * f) / D / KX + 82, (a * f - e * c) / D + 22];
   }
 
   draw(seconds, dt) {
+    this.follow(dt);
     const { gl, canvas } = this, ratio = Math.min(devicePixelRatio, 2), W = Math.round(canvas.clientWidth * ratio), H = Math.round(canvas.clientHeight * ratio);
     if (canvas.width !== W || canvas.height !== H || !this.ready) {
       canvas.width = W; canvas.height = H; this.ready = true; gl.bindTexture(gl.TEXTURE_2D, this.seen);
@@ -152,9 +181,10 @@ export class NightMap {
       for (const q of ['x', 'y', 'tilt']) this.view[q] = f[q] + (f.to[q] - f[q]) * k; this.view.far = f.far * (f.to.far / f.far) ** k; if (f.t === 1) this.from = null;
     }
     gl.disable(gl.SCISSOR_TEST); gl.clearColor(0.03, 0.045, 0.04, 1); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT); gl.enable(gl.SCISSOR_TEST);
-    const boxes = this.panes.map((pane) => ({ pane, side: this.sides[pane.side], ...this.eye(pane), box: [Math.round(pane.x * W), Math.round((1 - pane.y - pane.h) * H), Math.round(pane.w * W), Math.round(pane.h * H)] })).filter((p) => p.box[2] > 1 && p.box[3] > 1);
-    for (const { box, m } of boxes) {
-      gl.viewport(...box); gl.scissor(...box);
+    const inPixels = (p) => [Math.round(p.x * W), Math.round((1 - p.y - p.h) * H), Math.round(p.w * W), Math.round(p.h * H)];
+    const boxes = this.panes.map((pane) => ({ pane, side: this.sides[pane.side], ...this.eye(pane), cut: inPixels(pane), box: inPixels(pane.whole ?? pane) })).filter((p) => p.cut[2] > 1 && p.cut[3] > 1);
+    for (const { box, cut, m } of boxes) {
+      gl.viewport(...box); gl.scissor(...cut);
       gl.useProgram(this.land.p); gl.uniformMatrix4fv(this.land.u.eye, false, m); gl.bindVertexArray(this.landShape); gl.disable(gl.BLEND);
       const ground = (rings, ...paint) => { // even-odd filling: a fan flips the stencil, then the marked ground is painted
         gl.enable(gl.STENCIL_TEST); gl.colorMask(false, false, false, false); gl.stencilFunc(gl.ALWAYS, 0, 1); gl.stencilOp(gl.INVERT, gl.INVERT, gl.INVERT); for (const [at, n] of rings) gl.drawArrays(gl.TRIANGLE_FAN, at, n);
@@ -165,8 +195,8 @@ export class NightMap {
       edge(this.rings.coast, 0.07, 0.11, 0.09, 1); edge(this.rings.states, 0.16, 0.13, 0.075, 1); edge(this.rings.india, 0.32, 0.25, 0.14, 1);
     }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindFramebuffer(gl.FRAMEBUFFER, this.pass); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.SCISSOR_TEST);
-    for (const { box, m, scale, side } of boxes) {
-      gl.viewport(...box); gl.scissor(...box); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, side.served.t);
+    for (const { box, cut, m, scale, side } of boxes) {
+      gl.viewport(...box); gl.scissor(...cut); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, side.served.t);
       if (this.lineShape && side.full) {
         const { p, u } = this.line; gl.useProgram(p); gl.uniformMatrix4fv(u.eye, false, m); gl.uniform2f(u.screen, box[2] / 2, box[3] / 2); gl.uniform1f(u.px, ratio); gl.uniform1f(u.time, seconds); gl.uniform1i(u.served, 0); gl.uniform1i(u.full, 1);
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, side.full.t); gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(this.lineShape); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.m);

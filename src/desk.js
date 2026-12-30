@@ -13,6 +13,8 @@ export class Desk {
   constructor(g, level = 2) { this.g = g; this.state = START; for (let i = 0; i < level; i++) this.act(DO.raise); }
   act(a) { this.state = this.g.desk(this.state, a); }
   stop() { this.act(DO.stop); }
+  /** A human hands the switch to the AI, also again after a stop. */
+  give() { if (open(this.state).stop) this.act(DO.release); this.act(DO.raise); this.act(DO.raise); }
   /** One order, on fresh readings: proposed, checked line by line, and only then sent. yes: a human approved it. off: percent of the north that is off after it. */
   send(facts, yes = false) {
     const off = Math.ceil((facts.already * CAP) / facts.total - 1e-6); while (open(this.state).used > off) this.act(DO.over); // what is on again counts no more
