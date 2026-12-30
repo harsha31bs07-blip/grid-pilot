@@ -74,9 +74,10 @@ void main() {
   vec2 way = (b.xy / b.w - a.xy / a.w) * screen; float len = length(way); way = len < .01 ? vec2(1., 0.) : way / len;
   float f = look(full, how.z), on = min(look(served, how.x), look(served, how.y)), tie = (how.w & 1u) == 1u ? 1. : 0., low = (how.w & 2u) == 2u ? 1. : 0.;
   way_ = f < 0. ? -1. : 1.; gone = f < -9. ? 1. : 0.; off = max(gone, on < .03 ? 1. : 0.); f = abs(f); hot = mix(smoothstep(1.0, 1.06, f) * small, smoothstep(.97, 1.03, f), tie) * (1. - off);
-  float w = px * mix(mix(1.7, 1.2, low) * wide, 4.5, hot) + px; fat = w / px;
+  float scale = mix(min(wide, 1.65), wide, max(off, smoothstep(.97, 1., f)));
+  float w = px * mix(mix(1.7, 1.2, low) * scale, 4.5, hot) + px; fat = w / px;
   vec4 p = mix(a, b, corner.x); p.xy += (vec2(-way.y, way.x) * corner.y * w + way * (corner.x * 2. - 1.) * w * .5 * hot) / screen * p.w; gl_Position = p;
-  vec4 calm = vec4(.74, .84, .80, mix(.19, .09, low) + .28 * smoothstep(.5, 1., f)); calm.rgb = mix(calm.rgb, vec3(1., .74, .42), smoothstep(.7, 1., f));
+  vec4 calm = vec4(.74, .84, .80, mix(mix(.15, .065, low), mix(.47, .37, low), smoothstep(.5, 1., f))); calm.rgb = mix(calm.rgb, vec3(1., .74, .42), smoothstep(.7, 1., f));
   c = off > .5 ? vec4(.92, .27, .13, mix(mix(.42, .2, low), .9, gone)) : mix(calm, vec4(1., .38, .16, 1.), hot);
   along = before + corner.x * length(ends.zw - ends.xy); side = corner.y;
 }`;
@@ -181,7 +182,7 @@ function style(land) {
         id: 'states',
         type: 'line',
         source: 'states',
-        paint: { 'line-color': '#9fb8ae', 'line-width': grow(3, 0.5, 9, 1.4), 'line-opacity': 0.2 },
+        paint: { 'line-color': '#9fb8ae', 'line-width': grow(3, 0.5, 9, 1.4), 'line-opacity': 0.15 },
       },
       {
         id: 'india',

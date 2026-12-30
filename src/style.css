@@ -116,8 +116,8 @@ h3 {
   position: fixed;
   left: 0;
   top: 0;
-  font-size: 15px;
-  font-weight: 580;
+  font-size: 14px;
+  font-weight: 540;
   pointer-events: none;
   white-space: nowrap;
   text-shadow:
@@ -131,6 +131,12 @@ h3 {
 }
 #labels .you {
   color: var(--lamp);
+  font-weight: 580;
+}
+@media (width > 760px) {
+  #labels .you {
+    font-size: 15px;
+  }
 }
 [data-state='draw'] #map,
 .armed #map {
@@ -365,10 +371,15 @@ h1 {
   text-underline-offset: 4px;
 }
 .more div {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
   padding: 2px 0 6px;
+}
+@media (width > 760px) {
+  .more div {
+    max-width: 468px;
+  }
 }
 .small {
   font-size: var(--small);
@@ -672,6 +683,15 @@ body:not([data-kind='free']) #fresh,
 .empty #panel > #tools {
   order: 3;
 }
+@media (width > 760px) {
+  .empty.armed #panel > #tools {
+    order: 1;
+    margin-top: 4px;
+  }
+  .empty.armed #card {
+    margin-top: 16px;
+  }
+}
 #tools button {
   display: grid;
   justify-items: center;
@@ -690,8 +710,8 @@ body:not([data-kind='free']) #fresh,
   stroke-width: 1.5;
 }
 #tools [aria-pressed='true'] {
-  background: var(--ember);
-  color: #1c0903;
+  background: var(--lamp);
+  color: var(--ink);
 }
 footer {
   flex: none;
@@ -1222,6 +1242,15 @@ dialog summary {
   cursor: pointer;
   list-style: none;
 }
+@media (width > 760px) {
+  #about summary {
+    min-height: 48px;
+    font-weight: 560;
+  }
+  #about .group {
+    margin-top: 16px;
+  }
+}
 dialog summary::-webkit-details-marker {
   display: none;
 }
@@ -1276,6 +1305,21 @@ dialog details[open] {
 .bars .with b {
   color: var(--mint);
 }
+@media (width > 760px) {
+  .bars div {
+    position: relative;
+    height: 26px;
+  }
+  .bars i {
+    height: 10px;
+    border-radius: 3px;
+  }
+  .bars b {
+    position: absolute;
+    right: 0;
+    font-variant-numeric: tabular-nums;
+  }
+}
 .bars p {
   margin-top: 4px;
   font-size: var(--small);
@@ -1313,6 +1357,28 @@ dd {
   font-weight: 620;
   line-height: 1.2;
   min-height: 28px;
+}
+@media (width > 760px) {
+  .tricks {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-bottom: 0;
+  }
+  .tricks button {
+    padding-inline: 6px;
+    font-size: 16px;
+  }
+  #guard .tricks + p {
+    min-height: 0;
+    margin: 0;
+  }
+  #guard .tricks + p:not(:empty) {
+    padding-top: 12px;
+  }
+  .rules + div .yes {
+    padding: 12px;
+    background: var(--lift);
+  }
 }
 #guard small {
   font-size: 15px;
@@ -1411,7 +1477,10 @@ dd {
   button:active:not(:disabled, .hold, .lever) {
     scale: 0.96;
   }
-  #card.new > :is(h2, p) {
+  #panel {
+    animation: in 0.2s ease-out;
+  }
+  #card.new > :is(h2, p):not(.ms) {
     animation: in 0.25s ease-out;
   }
   .answer {
@@ -1419,19 +1488,19 @@ dd {
   }
   .checks li,
   .ms {
-    animation: in 0.2s 0.2s backwards;
+    animation: in 0.2s backwards;
   }
   .checks li:nth-child(2) {
-    animation-delay: 0.7s;
+    animation-delay: 0.16s;
   }
   .checks li:nth-child(3) {
-    animation-delay: 1.2s;
+    animation-delay: 0.32s;
   }
   .checks li:nth-child(4) {
-    animation-delay: 1.7s;
+    animation-delay: 0.48s;
   }
   .ms {
-    animation-delay: 2.2s;
+    animation-delay: 0.7s;
   }
   @keyframes in {
     from {
@@ -1474,6 +1543,7 @@ dd {
     margin-top: 4px;
   }
   #panel {
+    transform: none !important; /* keep the fixed header at the top during entry */
     top: auto;
     left: 0;
     right: 0;
@@ -1567,10 +1637,6 @@ dd {
   #card .long,
   #card:has(.answer) > p {
     display: none;
-  }
-  .more div {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
   }
   .more div button {
     padding: 0 8px;
@@ -1821,9 +1887,6 @@ dd {
   }
   [data-state='intro'] #divider i {
     top: 70%;
-  }
-  #labels span {
-    font-size: 14px;
   }
   dialog {
     padding: 0 18px 24px;

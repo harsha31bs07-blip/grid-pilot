@@ -8,7 +8,7 @@ export const tricks = {
   same: 'Send it as it is',
   place: 'Take it all from one place',
   ten: 'Ten times as much',
-  stations: 'Leave the power plants running',
+  stations: 'Leave the plants running',
   stop: 'Say stop, then send it',
 };
 export function tryOrder(g, how) {

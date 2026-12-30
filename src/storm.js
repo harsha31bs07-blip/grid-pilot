@@ -183,25 +183,25 @@ export function paint(canvas, map, panes, { line, run, step, seconds, bent }) {
         });
         c.stroke();
       };
-    if (line) draw(line, 'rgba(190, 225, 235, .9)', 3);
+    if (line) draw(line, 'rgba(241, 234, 217, .9)', 3);
     if (run) {
       const h = (step + 1) / 6,
         i = Math.min(run.path.length - 1, Math.floor(h));
-      draw(run.path, 'rgba(190, 225, 235, .6)', 2, [2, 7]);
-      if (bent) draw(bent, 'rgba(200, 236, 246, .95)', 3);
+      draw(run.path, 'rgba(241, 234, 217, .6)', 2, [2, 7]);
+      if (bent) draw(bent, 'rgba(241, 234, 217, .95)', 3);
       else
         for (const q of [0.5, 0.75]) {
           const [u, v] = at(run.path[Math.floor((run.path.length - 1) * q)]);
           c.setLineDash([]);
           c.beginPath();
           c.arc(u, v, 6, 0, 7);
-          c.fillStyle = 'rgba(8, 12, 10, .7)';
+          c.fillStyle = 'rgba(5, 9, 8, .7)';
           c.fill();
-          c.strokeStyle = 'rgba(200, 236, 246, .8)';
+          c.strokeStyle = 'rgba(241, 234, 217, .8)';
           c.lineWidth = 2;
           c.stroke();
         } // here the way can be taken and bent
-      draw([...run.path.slice(0, i + 1), [eye.lon, eye.lat]], 'rgba(190, 225, 235, .55)', 1.5);
+      draw([...run.path.slice(0, i + 1), [eye.lon, eye.lat]], 'rgba(241, 234, 217, .55)', 1.5);
       cyclone(c, at, eye, seconds);
     }
     c.restore();
@@ -217,8 +217,8 @@ export function cyclone(c, at, eye, seconds) {
   c.setLineDash([]);
   c.lineCap = c.lineJoin = 'round';
   const g = c.createRadialGradient(x, y, 0, x, y, R);
-  g.addColorStop(0, `rgba(196, 226, 230, ${0.3 * power})`);
-  g.addColorStop(1, 'rgba(196, 226, 230, 0)');
+  g.addColorStop(0, `rgba(241, 234, 217, ${0.18 * power})`);
+  g.addColorStop(1, 'rgba(241, 234, 217, 0)');
   c.fillStyle = g;
   c.beginPath();
   c.arc(x, y, R, 0, 7);
@@ -233,8 +233,8 @@ export function cyclone(c, at, eye, seconds) {
         py = y + r * Math.sin(w) * 0.93;
       k ? c.lineTo(px, py) : c.moveTo(px, py);
     }
-    c.strokeStyle = `rgba(206, 232, 236, ${0.5 * power})`;
-    c.lineWidth = Math.max(1.5, R * 0.03);
+    c.strokeStyle = `rgba(241, 234, 217, ${0.42 * power})`;
+    c.lineWidth = Math.max(1.25, R * 0.018);
     c.stroke();
   }
 }

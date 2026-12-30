@@ -67,6 +67,7 @@ export class Free {
       eye: null,
       way: null,
       windy: false, // a cyclone since the last verdict
+      drawn: false, // a cyclone drawn by itself, without other damage added
       log: [],
       scene: null,
       counted: null, // the situation, as long as nobody added something to it
@@ -280,6 +281,7 @@ export class Free {
     }
     this.last = this.steps;
     this.quiet = 0;
+    this.drawn = this.told && kind === 'storm' && this.tool === 'storm';
     this.told = false;
     this.playing = true;
     this.tell();
@@ -305,10 +307,18 @@ export class Free {
   tick(dt) {
     for (const name of ['marks', 'shocks', 'flashes']) this[name] = this[name].filter((m) => (m.t += dt) < 2.4);
     if ((this.shownAt += dt) > 1.5 && this.fresh) this.answer();
-    if (!this.playing || this.busy) return;
-    this.wait += dt;
-    if (this.wait < this.pace) return;
-    this.wait = 0;
+    if (!this.playing) return;
+    if (this.counted?.key === 'cyclone' && this.windy) {
+      const pace = 0.045;
+      this.wait = Math.min(this.wait + dt, pace * 2);
+      if (this.busy || this.wait < pace) return;
+      this.wait -= pace;
+    } else {
+      if (this.busy) return;
+      this.wait += dt;
+      if (this.wait < this.pace) return;
+      this.wait = 0;
+    }
     this.busy = true;
     this.send({ step: true });
   }
@@ -488,13 +498,13 @@ export class Free {
     if (moments.children.length) $('#card').prepend(moments);
     const most = (this.best?.gap ?? 0) >= -(this.worst?.gap ?? 0) ? this.best : this.worst,
       m = quiet ? null : better ? this.best : worse ? this.worst : most; // no real difference: the largest one there was
-    if (m) return this.see(m);
+    if (m) return this.see(m, better || worse);
     this.pick(null); // nothing to show on the map; the answer needs the room of the tools all the same
     document.body.classList.add('told');
     this.changed();
   }
   /** One moment of the past: the clock, the numbers, the curve and the map go there. */
-  see(m) {
+  see(m, compare = true) {
     this.still = m;
     this.playing = false;
     this.pick(null); // a tap on this picture asks, it breaks nothing
@@ -502,7 +512,7 @@ export class Free {
     for (const b of this.moments.children) b.setAttribute('aria-pressed', b.at_ === m);
     this.still.sides.forEach((s, k) => this.map.show(k, s.served, s.full));
     document.body.classList.add('told');
-    this.reveal(m.sides, m === this.worst);
+    this.reveal(m.sides, m === this.worst, compare);
     this.changed();
   }
   /** Four real cyclones. They have their own screen, where the way can be bent. */
@@ -638,7 +648,7 @@ export class Free {
       c.setLineDash([2, 7]);
       c.lineCap = 'round';
       c.lineWidth = 2;
-      c.strokeStyle = 'rgba(200, 228, 232, .55)';
+      c.strokeStyle = 'rgba(241, 234, 217, .55)';
       c.stroke();
       if (eye) cyclone(c, put, eye, seconds);
     }
@@ -649,7 +659,7 @@ export class Free {
         c.setLineDash([]);
         c.lineCap = c.lineJoin = 'round';
         c.lineWidth = 4;
-        c.strokeStyle = 'rgba(212, 236, 240, .95)';
+        c.strokeStyle = 'rgba(241, 234, 217, .95)';
         c.stroke();
       } else {
         const hot = drag.tool === 'heat',

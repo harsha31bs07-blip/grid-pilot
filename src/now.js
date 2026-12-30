@@ -64,26 +64,31 @@ export function rings(canvas, map, pane, list, f) {
   const size = W < 760 ? 0.55 : 1.1,
     names = []; // the strongest first, never over each other
   const order = list.map((_, i) => i).sort((a, b) => top[b] - top[a]);
-  order.forEach((i) => {
+  order.forEach((i, rank) => {
     const t = list[i],
       [x, y] = map.place(t[2], t[3], pane),
-      v = top[i];
-    c.beginPath();
-    c.arc(x, y, 2 + v * size, 0, 7);
-    c.strokeStyle = `rgba(196, 232, 242, ${Math.min(0.9, 0.15 + v / 25)})`;
-    c.lineWidth = 1.5;
-    c.stroke();
+      v = top[i],
+      at = x + 6 + v * size;
+    let label;
     if (v >= strong) {
       const text = `${t[0]} ${Math.round(v * KMH)}`,
-        at = x + 6 + v * size,
         box = [at - 4, y - 10, at + c.measureText(text).width + 4, y + 10];
-      if (box[2] > W || names.some((b) => b[0] < box[2] && b[2] > box[0] && b[1] < box[3] && b[3] > box[1])) return;
-      names.push(box);
+      if (box[2] <= W && !names.some((b) => b[0] < box[2] && b[2] > box[0] && b[1] < box[3] && b[3] > box[1])) {
+        names.push(box);
+        label = text;
+      }
+    }
+    c.beginPath();
+    c.arc(x, y, 2 + v * size, 0, 7);
+    c.strokeStyle = rank === 0 ? 'rgba(255, 179, 90, .95)' : `rgba(241, 234, 217, ${label ? 0.6 : 0.22})`;
+    c.lineWidth = rank === 0 ? 2 : label ? 1.5 : 1;
+    c.stroke();
+    if (label) {
       c.lineWidth = 4;
-      c.strokeStyle = '#080c0a';
-      c.strokeText(text, at, y);
-      c.fillStyle = '#d6eef5';
-      c.fillText(text, at, y);
+      c.strokeStyle = 'rgba(5, 9, 8, 1)';
+      c.strokeText(label, at, y);
+      c.fillStyle = 'rgba(241, 234, 217, 1)';
+      c.fillText(label, at, y);
     }
   });
 }

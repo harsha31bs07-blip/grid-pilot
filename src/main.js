@@ -82,7 +82,8 @@ const state = (name) => {
   spot?.close();
   feed?.set(focus?.town, !run?.kind);
   if (lever) lever.at();
-  versus(run?.kind === 'free' || name === 'intro');
+  versus(name === 'intro');
+  $('#legend .kept').hidden = $('#legend .lost').hidden = true;
   $('#legend .kept').textContent = run?.kind === 'free' ? 'Lit thanks to the AI' : 'Lit in our simulation with the AI';
   document.body.classList.remove('local');
   // in free play the curve is a picture, elsewhere it moves the time
@@ -176,7 +177,7 @@ function open(d, mode) {
   card();
   curves();
   split(0.5);
-  fly(calm.matches ? 0 : 2.4);
+  fly(calm.matches ? 0 : 1.5);
   button();
   names(true);
 }
@@ -292,7 +293,7 @@ function trip() {
     lat = (a[3] + b[3]) / 2,
     move = !calm.matches,
     begin = move && !free ? 1 : 0.1;
-  run.spark = { a: [a[2], a[3]], b: [b[2], b[3]], at: [lon, lat], t: -begin, ok };
+  run.spark = { way: map.way(bina), at: [lon, lat], t: -begin, ok };
   wait(begin + 3.2);
   if (!move) return;
   map.wave(0, lon, lat, begin, 1.6);
@@ -368,7 +369,7 @@ function end() {
   }
   fly(calm.matches ? 0 : small ? 1.2 : 0.8, true);
   button();
-  glide([0.86, 1.2], [0.86, 1.4], [0.14, 1.8], [0.14, 1.4], [0.5, 1]); // first all of one side, then all of the other
+  glide([0.86, 0.9], [0.86, 0.75], [0.14, 1.5], [0.14, 0.85], [0.5, 0.8]); // first all of one side, then all of the other
 }
 /** The line between the sides moves by itself, until somebody takes it: [where, seconds], one after the other. */
 function glide(...way) {
@@ -691,6 +692,7 @@ function stormShow(at) {
   $('#line .a').setAttribute('d', `${path(0)}V58`); // down again, so that the colour under it ends straight
   $('#line .b').setAttribute('d', path(1));
   $('#line .now').setAttribute('d', `M${x(at)},2V58`);
+  if (run.ended && map.compare) legend(1e6);
   if (!run.ended && run.playing && run.last && at - (run.noted ?? -99) >= 14 && run.last.step !== run.told) {
     run.noted = at;
     run.told = run.last.step;
@@ -712,9 +714,14 @@ function stormEnd() {
     more.append(el('summary', 'What this shows, and what it leaves out'), el('p', text), el('p', dim, 'dim'));
     card(title, undefined, buttons, more);
   } else card(title, undefined, el('p', text), el('p', dim, 'dim'), buttons);
+  stormCompare(how.kind === 'better' || how.kind === 'worse');
   run.t = at;
   stormShow(at);
   button();
+}
+function stormCompare(on) {
+  versus(on);
+  if (on && !free && !focus) glide([0.82, 0.8], [0.82, 0.5], [0.18, 1.2], [0.5, 0.8]);
 }
 
 // ---- break something: today's grid that runs on and on
@@ -750,7 +757,8 @@ async function freely() {
       if (x > 0.08 && x < 0.92) calm.matches ? split(x) : glide([x, 0.7]);
     };
     /** The camera goes to where the two sides differ most, then the line sweeps over it: all without the AI, all with it. */
-    play_.reveal = ([a, b], worse) => {
+    play_.reveal = ([a, b], worse, compare) => {
+      if (play_.drawn) return stormCompare(compare);
       const list = grid.buses
         .map((x, i) => ({ x: x[2], y: x[3], n: x[5] * Math.max(0, (b.served[i] - a.served[i]) * (worse ? -1 : 1)) }))
         .filter((q) => q.n > 0);
@@ -773,6 +781,7 @@ async function freely() {
       calm.matches ? split(0.4) : glide([0.94, 1.4], [0.94, 0.9], [0.06, 1.7], [0.06, 1.2], [0.4, 0.9]);
     };
     play_.back = () => {
+      if (play_.drawn) slide = null;
       play_.look = null;
       fly(calm.matches ? 0 : 1.2, true);
     };
@@ -809,6 +818,11 @@ function freeShow() {
   button();
   $('#clock b').textContent = run.time;
   $('#clock span').textContent = run.still ? run.name_of(run.still) : 'hours';
+  if (run.count && !run.still && !map.compare) versus(true);
+  if (map.compare) legend(run.drawn && run.still ? 1e6 : 1.5e6);
+  $('#line').innerHTML = run.curves();
+}
+function legend(minimum) {
   const [a, b] = map.sides.map((s) => s.goal);
   let kept = 0,
     lost = 0;
@@ -816,9 +830,8 @@ function freeShow() {
     kept += x[5] * Math.max(0, b[i] - a[i]);
     lost += x[5] * Math.max(0, a[i] - b[i]);
   });
-  $('#legend .kept').hidden = kept < 1.5e6;
-  $('#legend .lost').hidden = lost < 1.5e6;
-  $('#line').innerHTML = run.curves();
+  $('#legend .kept').hidden = kept < minimum;
+  $('#legend .lost').hidden = lost < minimum;
 }
 function freeStep(dt) {
   run.tick(dt);
@@ -1042,14 +1055,12 @@ function numbers() {
   });
 }
 /** Where the line from Bina trips: a ring that opens, and a cross where the grid could not take it. */
-function spark(c, { a, b, at, t, ok }) {
-  if (t < -0.3) return;
+function spark(c, { way, at, t, ok }) {
+  if (calm.matches || t < -0.3) return;
   for (const pane of map.panes) {
     const fine = pane.side === 1 && ok,
       put = (p) => map.place(p[0], p[1], pane),
       [x, y] = put(at),
-      [ax, ay] = put(a),
-      [bx, by] = put(b),
       k = cap(t, 0, 1.6) / 1.6,
       color = fine ? '146, 230, 180' : '255, 122, 74';
     c.save();
@@ -1059,11 +1070,18 @@ function spark(c, { a, b, at, t, ok }) {
     c.lineCap = 'round';
     c.setLineDash([]);
     if (t < 0) {
-      c.strokeStyle = `rgba(255, 179, 90, ${1 + t / 0.3})`;
-      c.lineWidth = 5;
+      c.globalAlpha = 1 + t / 0.3;
+      c.lineJoin = 'round';
       c.beginPath();
-      c.moveTo(ax, ay);
-      c.lineTo(bx, by);
+      for (const p of way) {
+        const [u, v] = put(p);
+        c.lineTo(u, v);
+      }
+      c.strokeStyle = 'rgba(255, 179, 90, 0.18)';
+      c.lineWidth = 7;
+      c.stroke();
+      c.strokeStyle = 'rgba(241, 234, 217, 1)';
+      c.lineWidth = 2.5;
       c.stroke();
     } else {
       c.strokeStyle = `rgba(${color}, ${1 - k})`;
@@ -1420,8 +1438,9 @@ $('#whole').onclick = () => {
   if (focus) look();
   else fly(calm.matches ? 0 : 0.9);
 };
-$('#in').onclick = () => map.libre.zoomIn();
-$('#out').onclick = () => map.libre.zoomOut();
+const stormZoom = (e) => (run?.kind === 'storm' || run?.drawn || run?.tool === 'storm' ? { originalEvent: e } : undefined);
+$('#in').onclick = (e) => map.libre.zoomIn({}, stormZoom(e));
+$('#out').onclick = (e) => map.libre.zoomOut({}, stormZoom(e));
 $('#home').onclick = home;
 $('#break').onclick = () => {
   if (E) freely();
@@ -1506,6 +1525,7 @@ try {
     map.libre.on(k, (e) => {
       if (!e.originalEvent) return; // the page itself moves the camera
       free = true;
+      if (run?.kind === 'storm' || run?.drawn) slide = null;
       document.body.classList.add('moved');
     });
   $('#towns').append(

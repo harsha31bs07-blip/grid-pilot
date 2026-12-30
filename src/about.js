@@ -50,8 +50,9 @@ export async function about(box) {
     ]),
     [a, b] = r.days,
     p = (t) => into.append(el('p', t)),
-    h = (t) => {
+    h = (t, group = false) => {
       into = el('details', el('summary', t));
+      if (group) into.className = 'group';
       body.append(into);
     };
   let into = body;
@@ -165,7 +166,7 @@ export async function about(box) {
     );
   }
 
-  h('Why would anyone give an AI the switch?');
+  h('Why would anyone give an AI the switch?', true);
   p(
     'India already wants the switch. After the blackouts an automatic cut-off was installed for the very lines from Gwalior to Agra that the AI watches here. The rules tell every state to build a scheme that sheds load by itself. In 2015 the regulator found that in most states it did not work or did not exist yet, and in August 2023 the one in Delhi was still not fully automatic.',
   );
@@ -181,7 +182,7 @@ export async function about(box) {
     'That search covers who may do what. The arithmetic of the check is tested, not proven. We wrote the whole guard a second time in JavaScript and compared the two: the rules in all 6.4 million combinations, the arithmetic on 10,000 orders spoiled at random.',
   );
 
-  h('How close is the grid to the real one?');
+  h('How close is the grid to the real one?', true);
   p(
     `It has 1,293 substations, 3,170 lines, 106 transformers and ${count(r.grid[2])} power plants, put together from public data. We compared it with the readings from before each blackout, on ${a.pairs} connections, without telling it those readings.`,
   );
@@ -220,7 +221,7 @@ export async function about(box) {
     'That 30 minutes for a phone call and six hours for a cut are our assumptions.',
   ]);
 
-  h('How it is built');
+  h('How it is built', true);
   p(
     'The AI is not a chatbot. It is a planner: among all possible cuts it finds the smallest one that keeps every line it watches inside its limit. In a storm that is not always possible; then it goes as far as it can. The same readings always give the same answer.',
   );
