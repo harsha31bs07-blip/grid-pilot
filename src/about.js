@@ -40,12 +40,13 @@ export async function about(box) {
   box.showModal();
   const body = box.querySelector('.text');
   if (body.childElementCount) return;
-  const [r, S, F] = await Promise.all([
+  const [r, S, F, C] = await Promise.all([
       fetch('./results.json').then((x) => x.json()),
       fetch('./storm-results.json')
         .then((x) => (x.ok ? x.json() : null))
         .catch(() => null),
       fetch('./free-results.json').then((x) => x.json()),
+      fetch('./check.json').then((x) => x.json()),
     ]),
     [a, b] = r.days,
     p = (t) => into.append(el('p', t)),
@@ -193,6 +194,21 @@ export async function about(box) {
   p(
     `After a first comparison (${a.before.toFixed(2)} and ${b.before.toFixed(2)}) we corrected two mistakes: lines that the report lists as out of service, and one station that was not built yet. For the plan the AI uses the readings themselves; our grid says how a cut spreads.`,
   );
+
+  h('Did anybody check the sums?');
+  p(
+    `A second program did, written in Python with other libraries, without a line of the engine in it. It built both days of 2012 again from the same public data, ${count(C.days[0].lines)} and ${count(C.days[1].lines)} lines. It looked for the smallest cut with a solver that other people wrote (HiGHS). And it took out every line between the regions, one at a time, to see what happens to the rest.`,
+  );
+  table([
+    ['', 'Our engine', 'Second program'],
+    ...C.days.flatMap((d, i) =>
+      ['first', 'second'].map((k, n) => [`${i ? 31 : 30} July, ${k} order of the AI`, `${count(d.cut[n])} MW`, `${count(d.again[n])} MW`]),
+    ),
+  ]);
+  p(
+    `Then it worked out ${count(C.today.states)} moments of ${F.cases} random accidents on the grid of 21 May 2026, ${count(C.today.orders)} of them right after an order of the AI. The largest difference on any of the ${count(C.today.lines)} lines was ${Math.max(C.today.flow, ...C.days.map((d) => d.flow)).toFixed(9)} MW, where the busiest one carried ${count(C.today.largest)} MW. No order left a line that the AI watches above what the guard allows.`,
+  );
+  p('That shows that we calculate right. How close our grid is to the real one is the question before this.');
 
   h('What it leaves out');
   list([

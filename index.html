@@ -6,7 +6,16 @@
     <title>Hand on the Switch</title>
     <meta name="description" content="A simulation of India’s power grid. Break it wherever you like: on one side nobody helps, on the other an AI has its hand on the switch." />
     <meta name="theme-color" content="#050908" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Hand on the Switch" />
+    <meta property="og:description" content="Break India’s power grid, in a simulation, and see who keeps their lights on with an AI at the switch." />
+    <meta property="og:image" content="./preview.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Night map of India, split by a line: the north dark on the left, lit in green on the right" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body data-state="loading">
@@ -43,7 +52,8 @@
         <div class="score right"><strong></strong><b>0</b><span></span></div>
       </div>
       <svg id="line" viewBox="0 0 1000 60" preserveAspectRatio="none" role="slider" tabindex="0" aria-label="Time of the day"></svg>
-      <p id="nation">The curve and the card count all of India.</p>
+      <p id="nation">Curve and card: all of India.</p>
+      <div id="feed" hidden><p></p><button type="button">Show the way</button></div>
       <aside id="spot" aria-live="polite" hidden></aside>
       <section id="card" aria-live="polite"></section>
       <section id="turn"></section>

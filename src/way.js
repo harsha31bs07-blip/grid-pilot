@@ -10,23 +10,28 @@ const FUEL = {
   oil: 'an oil power plant',
   diesel: 'an oil power plant',
 };
+/** "Anpara, a coal power plant", or only "a solar park" where nobody wrote a name down. */
+const plant = (g) => [named(g[2]), FUEL[g[1]] ?? 'a power plant'].filter(Boolean).join(', ');
 const KX = 0.92;
 const SOUTH = ['Andhra Pradesh', 'Telangana', 'Karnataka', 'Kerala', 'Tamil Nadu', 'Puducherry']; // a grid of its own until the end of 2013
 
 /** Names in the list of stations look like "PANIPAT TPS". */
 export const named = (name) =>
   name
-    .replace(/\(.*?\)/g, ' ')
+    .replace(/^I\.P\./, 'Indraprastha ')
+    .replace(/^GH /, 'Guru Hargobind ')
+    .replace(/\(.*?\)|`.*?`|'.'/g, ' ')
     .replace(
-      /\b(U?M?S?T?PS|S?TPP|UMTPP|CCPP|CCGT|GPS|GTPP|HPS|HEP|LTD|LIMITED|POWER|COMPANY|PH|EXTN?|[IV]+)\b\.?/gi,
+      /\b(U?M?S?T?PS|S?TPP|UMTPP|CCPP|CCGT|GPS|GTPP|HPS|HEP|LTD|LIMITED|POWER|COMPANY|PH|ST|STAGE|EXTN?|EXP|[IV]+)\b\.?/gi,
       ' ',
     )
+    .replace(/`/g, '’')
     .replace(/[-–,&]+/g, ' ')
     .replace(/\s\d+\b/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase()
-    .replace(/(^|[\s.])\S/g, (c) => c.toUpperCase()) || 'a station without a name';
+    .replace(/(^|[\s.])\S/g, (c) => c.toUpperCase()) || '';
 
 export class Ways {
   /** buses and stations of the grid; pairs: the lines that are on the map, as pairs of places; limits: MW each can carry. */
@@ -93,6 +98,15 @@ export class Ways {
     const own = at.get(places.at(-1));
     return { places, lines, station: own ?? null };
   }
+  /** The same in one sentence, for a town that somebody looked for. */
+  short(way, past, lit) {
+    if (past && this.south(way.places[0])) return 'In 2012 the south had a grid of its own. It is not part of this day.';
+    const km = Math.round(way.places.slice(1).reduce((s, p, i) => s + this.km(way.places[i], p), 0) / 10) * 10,
+      g = way.station,
+      from = g ? plant(g) : 'the big lines';
+    if (!lit) return `No power now. It came ${km ? `over ${km} km ` : ''}from ${from}.`;
+    return km ? `Its strongest line leads back over ${km} km to ${from}.` : `Its power comes from ${from}, right here.`;
+  }
   /** past: the day is in 2012, but our grid has the power plants of today. */
   tell(way, past) {
     if (past && this.south(way.places[0]))
@@ -100,7 +114,7 @@ export class Ways {
     const km = Math.round(way.places.slice(1).reduce((s, p, i) => s + this.km(way.places[i], p), 0) / 10) * 10,
       n = way.lines.length,
       g = way.station;
-    const from = g ? `${named(g[2])}, ${FUEL[g[1]] ?? 'a power plant'}` : `a big line ${km} km away`;
+    const from = g ? plant(g) : `a big line ${km} km away`;
     if (!n) return g ? `Its power comes from ${from} right here.` : 'No line brings any power here now.';
     return `Follow the strongest line back, again and again: ${n === 1 ? 'one line' : `${n} lines`} and ${km} km to ${from}.${past ? ' Our grid has today’s power plants, scaled to 2012.' : ''}`;
   }

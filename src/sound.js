@@ -75,6 +75,28 @@ class Sound {
       }
       return level;
     });
+    // the wind of a cyclone: noise through a filter that opens and closes slowly, like gusts
+    const noise = a.createBuffer(1, a.sampleRate * 5, a.sampleRate),
+      data = noise.getChannelData(0),
+      wind = a.createBufferSource(),
+      band = a.createBiquadFilter(),
+      gust = a.createOscillator(),
+      deep = a.createGain();
+    for (let i = 0, x = 0; i < data.length; i++) data[i] = x = x * 0.97 + (Math.random() - 0.5) * 0.3;
+    for (let i = 0; i < 4000; i++) data[data.length - 4000 + i] = (data[data.length - 4000 + i] * (4000 - i) + data[i] * i) / 4000; // no click where it begins again
+    wind.buffer = noise;
+    wind.loop = true;
+    band.type = 'bandpass';
+    band.frequency.value = 420;
+    band.Q.value = 0.8;
+    gust.frequency.value = 0.17;
+    deep.gain.value = 170;
+    gust.connect(deep).connect(band.frequency);
+    this.air = a.createGain();
+    this.air.gain.value = 0;
+    wind.connect(band).connect(this.air).connect(out);
+    wind.start();
+    gust.start();
     this.takes = {};
     for (const name of new Set(Object.values(FILES).flat()))
       fetch(`./sound/${name}.mp3`)
@@ -102,9 +124,10 @@ class Sound {
     s.connect(g).connect(this.out);
     s.start();
   }
-  /** Every picture: how much of each side still has light, or null when there is no grid to hear. */
-  grid(sides) {
+  /** Every picture: how much of each side still has light, or null when there is no grid to hear; and the strongest wind over India, in m/s. */
+  grid(sides, storm = 0) {
     if (!this.on) return;
+    this.air.gain.setTargetAtTime(Math.min(1, storm / 60) ** 2 * 0.5, this.audio.currentTime, 0.4);
     this.hum.forEach((h, k) => {
       let v = 0;
       if (sides) {

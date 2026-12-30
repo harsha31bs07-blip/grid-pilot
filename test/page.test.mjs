@@ -107,6 +107,17 @@ test('what the texts say about storms is what the test of the storms found', () 
   ])
     assert.ok(readme.includes(String(R.stress.find((x) => x.stuck === stuck && x.error === error).safe)));
 });
+test('the second program found the same flows and the same smallest cuts', () => {
+  const C = JSON.parse(file('check.json'));
+  for (const [i, d] of C.days.entries()) {
+    assert.ok(d.flow < 1e-6 && d.off < 1e-6);
+    d.cut.forEach((x, k) => assert.ok(Math.abs(x - d.again[k]) < 0.2));
+    assert.ok(Math.max(...d.full) <= 1.0005);
+    E.day(i);
+    assert.equal(Math.round(E.plan(i, 0).mw), Math.round(d.cut[0])); // and the engine on the page still says so
+  }
+  assert.ok(C.today.flow < 1e-6 && C.today.orders > 800 && C.today.full <= 1.0005);
+});
 test('numbers in words', () => {
   assert.deepEqual(people(807e6), ['807', 'million without power']);
   assert.equal(people(612000)[0], '0.6');

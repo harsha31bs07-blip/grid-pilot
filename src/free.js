@@ -285,6 +285,9 @@ export class Free {
     this.tell();
     this.changed();
   }
+  get gust() {
+    return this.eye?.wind ?? 0;
+  }
   hit() {}
   give(on) {
     this.stopped = !on;
@@ -474,6 +477,7 @@ export class Free {
         moments.append(b);
       }
     this.moments = moments;
+    if (better || worse) feel(better ? 'yes' : 'no');
     card(
       title,
       quiet ? did : '',

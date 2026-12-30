@@ -69,6 +69,10 @@ export class StormRun {
     this.done++;
   }
   /** One side at a step, as lists of numbers from 0 to 1. */
+  /** The strongest wind now, in m/s. */
+  get gust() {
+    return this.done ? this.E.eye((Math.min(Math.round(this.t), this.done - 1) + 1) * 10).wind : 0;
+  }
   frame(side, step) {
     const f = this.frames[side][step];
     return {

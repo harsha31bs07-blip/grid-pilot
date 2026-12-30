@@ -12,6 +12,7 @@ import { $, calm, cap, card, el, overlay, phone, row } from './page.js';
 import { Lever, hold } from './press.js';
 import { sheet } from './sheet.js';
 import { feel, sound } from './sound.js';
+import { Feed } from './feed.js';
 import { Spot } from './spot.js';
 import { LONG, REAL, StormRun, paint, split as shares } from './storm.js';
 import { DAYS, clock, count, people, say, words } from './story.js';
@@ -46,6 +47,7 @@ let run = null,
   turn = null,
   opening = null,
   share = 0.5,
+  feed = null, // the way of the power to that town
   focus = null,
   line = null,
   bent = null,
@@ -78,6 +80,7 @@ const state = (name) => {
   if (run?.kind !== 'free') play_?.leave();
   if (run?.kind !== 'free') document.body.classList.remove('armed');
   spot?.close();
+  feed?.set(focus?.town, !run?.kind);
   if (lever) lever.at();
   versus(run?.kind === 'free' || name === 'intro');
   $('#legend .kept').textContent = run?.kind === 'free' ? 'Lit thanks to the AI' : 'Lit in our simulation with the AI';
@@ -911,6 +914,7 @@ function fly(seconds, auto = false) {
   map.leave(room());
   if (!seconds && !auto) for (const e of ['#map', '#over']) $(e).animate([{ opacity: 0.15 }, { opacity: 1 }], 500); // no flight, but no hard cut either
   if (!run && !focus) return map.look(document.body.dataset.state === 'intro' ? (phone.matches ? HOME_PHONE : HOME) : WHOLE, seconds);
+  if (focus?.town && feed.wide) return map.look(feed.view, seconds);
   if (focus) return map.look({ x: focus.x, y: focus.y, far: focus.far, tilt: focus.town ? 0.6 : 0.2, zoom: focus.town ? 9.3 : undefined }, seconds);
   if (run.kind === 'free') return map.look(run.look ?? WHOLE, seconds);
   if (run.kind === 'storm') {
@@ -1107,8 +1111,9 @@ function loop(at) {
   if (turn) turn.paint(c, (p) => map.place(p[0], p[1], map.panes[0]), seconds);
   if (run?.kind === 'free') run.paint(c, seconds);
   if (run?.spark) spark(c, run.spark);
+  if (run && !turn) feed.paint(c, seconds, run.full);
   if (spot.now) spot.paint(c, seconds, run?.full[spot.now.side]);
-  if (sound.on) sound.grid(run || turn ? map.sides.map((s) => (turn ? map.sides[1] : s).shown) : null);
+  if (sound.on) sound.grid(run || turn ? map.sides.map((s) => (turn ? map.sides[1] : s).shown) : null, run?.playing ? run.gust ?? 0 : 0);
   names();
 }
 
@@ -1384,6 +1389,7 @@ function look() {
     };
   } else focus = t ? { name: t[0], town: t, people: t[4], fed: t[5], x: t[2], y: t[3] - 0.02, far: 1.7 } : null;
   spot.close();
+  feed.set(focus?.town, !run?.kind);
   fly(calm.matches ? 0 : 1.6);
   if (focus) $('#find').blur();
   document.body.classList.toggle('local', !!focus && run?.kind === 'free');
@@ -1488,6 +1494,10 @@ try {
   E = await engine([code, india, july]);
   ways = new Ways(grid);
   spot = new Spot(map, towns, ways);
+  feed = new Feed(map, ways, () => {
+    fly(calm.matches ? 0 : 1.6);
+    names(true);
+  });
   lever = new Lever($('#lever'), turned);
   files = [code.slice(0), india.slice(0), july.slice(0)];
   hands($('#map'));

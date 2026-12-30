@@ -253,7 +253,7 @@ pub struct World {
     pub cut: Vec<f64>,
     now: Vec<f64>,
     again: Vec<f64>,
-    put: Vec<f64>,
+    pub put: Vec<f64>,
     /** MW that each place takes now */
     load: Vec<f64>,
     /** how far every station can still go down and up in this step, whoever asks */
