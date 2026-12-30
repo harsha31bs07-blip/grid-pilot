@@ -182,10 +182,12 @@ h3 {
   border-left-color: var(--ink);
 }
 /* while a tool is in the hand, only the round handle belongs to the slider */
-.armed #divider {
+.armed #divider,
+[data-state='run'][data-kind='storm'] #divider {
   pointer-events: none;
 }
-.armed #divider i {
+.armed #divider i,
+[data-state='run'][data-kind='storm'] #divider i {
   pointer-events: auto;
 }
 [data-state='run'] #divider i {
@@ -404,7 +406,7 @@ h1 {
 #panel > * {
   order: 2;
 }
-#panel > :is(#grip, header, #top, #line, footer) {
+#panel > :is(#grip, header, #top, #line, #nation, footer) {
   order: 1;
 }
 .empty #panel :is(#top, #line, footer) {
@@ -519,6 +521,14 @@ body:not([data-kind='free']) #fresh,
 #line .mark {
   stroke: var(--line);
   stroke-width: 1.5;
+}
+#find::placeholder {
+  color: var(--dim);
+  opacity: 1;
+}
+#nation {
+  font-size: var(--small);
+  color: var(--dim);
 }
 #card {
   flex: 0 1 auto;
@@ -1098,7 +1108,10 @@ body:not([data-state='opening']) #opening,
 :is([data-state='turn'], [data-state='draw'], [data-state='loading']) :is(#divider, #sides),
 :is([data-state='turn'], [data-state='draw']) :is(.score, #line, footer),
 [data-state='draw'] #clock,
-body:not([data-state='run'][data-kind='free']) #legend,
+body:not(.versus) #legend,
+body:not([data-state='run']) #legend,
+body:not(.local) #nation,
+.asking #play,
 [data-state='turn'] :is(#search, #zoom),
 [data-state='opening'] :is(#divider i, #sides, #credit),
 body:not([data-state='run'][data-kind='free']) #tools {
@@ -1495,10 +1508,16 @@ dd {
     height: 4px;
     margin: auto;
     border-radius: 2px;
-    background: #4a5a54;
+    background: #7d8f88;
   }
   .empty #panel {
     padding-top: 16px;
+  }
+  .cord[data-name='Haryana'] > span {
+    translate: -20px;
+  }
+  .asking #panel {
+    max-height: 68vh;
   }
   .told #panel {
     max-height: 66vh;
@@ -1885,4 +1904,8 @@ dd {
 .real .dim {
   grid-column: 1 / -1;
   margin: 0 !important;
+}
+
+.small {
+  text-wrap: balance;
 }

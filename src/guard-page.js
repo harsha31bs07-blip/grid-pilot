@@ -147,13 +147,13 @@ export function guardPage(dialog, g) {
   body.append(
     el(
       'p',
-      'The AI never touches a switch itself. Every order goes through a small, separate program. It does not trust the AI: it works out again what every watched line will carry, and says yes or no.' +
+      'The AI never touches a switch itself. Every order goes through a small, separate program. It does not trust the AI: it works out for itself how much every watched line would carry, then says yes or no.' +
         (g.size ? ` The whole program is ${g.size} KB.` : ''),
     ),
     el('h3', 'Try to trick it'),
     el(
       'p',
-      `This is the AI’s order of 31 July 2012, 12:57: ${Math.round(g.facts.mw / 10) * 10} MW less for the north. Spoil it, then send it.`,
+      `This is the AI’s order of 31 July 2012, 12:57: ${Math.round(g.facts.mw / 10) * 10} MW less for the north. Change it, and see if the guard notices.`,
     ),
     buttons,
     answer,

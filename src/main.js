@@ -65,12 +65,19 @@ const state = (name) => {
   if (run?.kind !== 'free') document.body.classList.remove('armed');
   spot?.close();
   if (lever) lever.at();
-  if (map) map.compare = run?.kind === 'free';
+  versus(run?.kind === 'free' || name === 'intro');
+  $('#legend .kept').textContent = run?.kind === 'free' ? 'Lit thanks to the AI' : 'Lit in our simulation with the AI';
+  document.body.classList.remove('local');
   // in free play the curve is a picture, elsewhere it moves the time
   $('#line').setAttribute('role', run?.kind === 'free' ? 'img' : 'slider');
   $('#line').setAttribute('aria-label', run?.kind === 'free' ? 'People without power over time, without and with the AI' : 'Time of the day');
   $('#line').tabIndex = run?.kind === 'free' ? -1 : 0;
 };
+/** Green where only the AI's side is lit, orange where only that side is dark. */
+function versus(on) {
+  if (map) map.compare = on;
+  document.body.classList.toggle('versus', on);
+}
 /** The names of the two sides, on the map and over the numbers. */
 const sides = (a, b) => {
   $('.left strong').textContent = $('#sides span:first-child').textContent = a;
@@ -335,6 +342,11 @@ function end() {
     card(title, undefined, ...(mode === 'you' ? [about[0]] : []), ...(pull ? [pull] : []), rest, more);
   } else card(title, undefined, ...about.slice(0, 1), ...(pull ? [pull] : []), ...about.slice(1), rest);
   if (pull) big.at();
+  if (ok && a - b > 1e7) {
+    versus(true);
+    $('#legend .kept').hidden = false;
+    $('#legend .lost').hidden = true;
+  }
   fly(small ? 1.2 : 0.8, true);
   button();
   glide([0.86, 1.2], [0.86, 1.4], [0.14, 1.8], [0.14, 1.4], [0.5, 1]); // first all of one side, then all of the other
@@ -756,7 +768,7 @@ function freeShow() {
   if (run !== play_) return;
   button();
   $('#clock b').textContent = run.time;
-  $('#clock span').textContent = run.still ? 'largest difference' : 'hours';
+  $('#clock span').textContent = run.still ? run.name_of(run.still) : 'hours';
   const [a, b] = map.sides.map((s) => s.goal);
   let kept = 0,
     lost = 0;
@@ -821,9 +833,10 @@ function stage() {
 }
 const rest = () => (phone.matches ? 0.5 : 0.68);
 function home() {
+  focus = null;
   stage();
   state('intro');
-  sides('31 July 2012', 'With our AI');
+  sides('31 July 2012', 'With our AI, simulated');
   map.show(0, start.happened.served, start.happened.full);
   map.show(1, start.saved.served, start.saved.full);
   split(rest());
@@ -834,6 +847,7 @@ function play8() {
   stage();
   map.leave({});
   map.look({ x: 82.3, y: phone.matches ? 19 : 22.4, far: 66, tilt: 0 });
+  versus(true);
   opening = new Opening({
     map,
     ...start,
@@ -843,7 +857,7 @@ function play8() {
     done: () => {
       opening = null;
       state('intro');
-      sides('31 July 2012', 'With our AI');
+      sides('31 July 2012', 'With our AI, simulated');
       split(rest());
       fly(calm.matches ? 0 : 1.2);
     },
@@ -857,7 +871,7 @@ function fly(seconds, auto = false) {
   free = false;
   map.leave(room());
   if (!seconds && !auto) for (const e of ['#map', '#over']) $(e).animate([{ opacity: 0.15 }, { opacity: 1 }], 500); // no flight, but no hard cut either
-  if (!run) return map.look(document.body.dataset.state === 'intro' ? (phone.matches ? HOME_PHONE : HOME) : WHOLE, seconds);
+  if (!run && !focus) return map.look(document.body.dataset.state === 'intro' ? (phone.matches ? HOME_PHONE : HOME) : WHOLE, seconds);
   if (focus) return map.look({ x: focus.x, y: focus.y, far: focus.far, tilt: focus.town ? 0.6 : 0.2, zoom: focus.town ? 9.3 : undefined }, seconds);
   if (run.kind === 'free') return map.look(run.look ?? WHOLE, seconds);
   if (run.kind === 'storm') {
@@ -883,6 +897,7 @@ function wait(seconds) {
   button();
 }
 const button = () => {
+  document.body.classList.toggle('asking', !!run.asking);
   const [name, text] = run.ended ? ['again', 'Again'] : run.playing && !run.hold ? ['pause', 'Pause'] : ['play', 'Play'];
   if ($('#play').dataset.now === name) return;
   $('#play').dataset.now = name;
@@ -975,7 +990,7 @@ function numbers() {
   [$('.left'), $('.right')].forEach((box, s) => {
     // the numbers count along with the lights
     const [n, unit] = people(run.ended ? run.peaks[s] : inPlace(map.sides[s].shown)),
-      what = run.ended ? unit.replace('without power', 'at the worst') : run.still ? unit.replace('without power', `at ${run.time}`) : unit,
+      what = run.ended ? (s ? `${unit.split(' ')[0]}, simulated` : unit.replace('without power', 'at the worst')) : run.still ? unit.replace('without power', `at ${run.time}`) : unit,
       text = focus && run.kind === 'free' ? `${what} in ${focus.name}` : what;
     if (box.children[1].textContent !== n) box.children[1].textContent = n;
     if (box.children[2].textContent !== text) box.children[2].textContent = text;
@@ -1289,7 +1304,11 @@ function hands(canvas) {
 /** The start page is already the thing itself: a tap on India breaks the lines there. */
 async function first_tap(x, y) {
   const at = map.under(x, y);
-  if (!grid.buses.some((b) => Math.hypot(b[2] - at[0], b[3] - at[1]) < 1)) return;
+  if (!grid.buses.some((b) => Math.hypot(b[2] - at[0], b[3] - at[1]) < 1)) {
+    $('#wait').textContent = 'No power lines there. Try another place in India.';
+    return void setTimeout(() => ($('#wait').textContent = ''), 3000);
+  }
+  $('#wait').textContent = '';
   feel('press');
   await freely();
   play_.accident(at, 120);
@@ -1323,12 +1342,14 @@ function look() {
   } else focus = t ? { name: t[0], town: t, people: t[4], fed: t[5], x: t[2], y: t[3] - 0.02, far: 1.7 } : null;
   spot.close();
   fly(calm.matches ? 0 : 1.6);
+  if (focus) $('#find').blur();
+  document.body.classList.toggle('local', !!focus && run?.kind === 'free');
+  if (!run) return; // the wind of today: only the camera goes there
   if (run.kind === 'storm') run.dirty = true;
   else if (!run.kind) {
     curves();
     if (run.ended) end();
   }
-  if (focus) $('#find').blur();
 }
 
 // ---- buttons that are always there

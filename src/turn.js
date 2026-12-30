@@ -96,6 +96,7 @@ export class Turn {
     for (const s of this.states) {
       const c = (s.cord = el('div', undefined, 'cord'));
       c.tabIndex = 0;
+      c.dataset.name = s.name;
       c.setAttribute('role', 'slider');
       c.setAttribute('aria-label', `Power taken off ${s.name}`);
       c.setAttribute('aria-valuemin', 0);
@@ -245,7 +246,7 @@ export class Turn {
       verdict[0] === VERDICT.cap || (verdict[0] === VERDICT.ok && !this.ok)
         ? `The guard says no: more than ${CAP}% of the north would be off.`
         : this.ok
-          ? 'The guard says yes. The grid can lose any one line.'
+          ? 'The guard says yes. The grid holds, whichever one line fails.'
           : `The guard says no: ${line} would be at ${full}%${lost ? ` if ${same ? 'its twin' : lost} fails` : ''}.`;
     this.verdict.className = `verdict ${this.ok ? 'yes' : 'no'}`;
     this.fill.style.transform = `scaleX(${Math.min(1, worst.full / 2.2)})`;

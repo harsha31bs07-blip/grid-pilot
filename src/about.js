@@ -71,7 +71,7 @@ export async function about(box) {
     }
     body.append(el('p', note));
   };
-  const key = el('p', el('b', 'Orange'), ' is without the AI, ', el('b', 'green'), ' with it. Million people without power at the worst moment.');
+  const key = el('p', el('b', 'Orange'), ' is without the AI, ', el('b', 'green'), ' with it. Million people without power at the worst moment. Compare the two bars of a pair; every pair has its own scale.');
   key.className = 'key';
   body.append(key);
   bars(

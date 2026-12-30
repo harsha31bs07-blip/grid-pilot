@@ -98,7 +98,7 @@ export const SCENES = [
     key: 'lucknow',
     place: 'Lucknow',
     title: 'Heat wave, then Lucknow loses its lines',
-    text: 'One wide part of the grid is gone, and the power looks for other ways.',
+    text: 'A large part of the grid fails, and the power finds other ways.',
     long: 200,
     plan: lost([80.9, 26.8], 100),
   },
@@ -121,7 +121,7 @@ export const SCENES = [
   {
     key: 'stations',
     place: 'the power plants',
-    title: 'The one we lose',
+    title: 'One where our AI loses',
     text: 'Heat everywhere, then the four largest power plants stop at once.',
     long: 200,
     plan: (grid) => [

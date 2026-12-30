@@ -29,7 +29,7 @@ export const DAYS = [
         'The control room asks six states to take less',
         'Punjab draws 994 MW more than its share, Haryana 493 MW and Uttar Pradesh 366 MW.',
       ],
-      [-30, 'It asks again', 'Punjab, Haryana and Uttar Pradesh are still 1,859 MW over their share.'],
+      [-30, 'The control room asks again', 'Punjab, Haryana and Uttar Pradesh are still 1,859 MW over their share.'],
     ],
   },
   {
@@ -51,7 +51,7 @@ export const DAYS = [
 export const say = {
   ask: (p, day) => [
     `Cut ${Math.round(p.share * 100)}% of the north’s power, by turns`,
-    `At ${clock(day.first)} the line from Gwalior to Agra carries ${count(p.agra)} MW. Our limit is 691. The AI wants the north to take ${count(p.mw)} MW less, now.`,
+    `At ${clock(day.first)} the line from Gwalior to Agra carries ${count(p.agra)} MW. Our limit is 691 MW. The AI wants the north to take ${count(p.mw)} MW less, now.`,
   ],
   late: (p, day) => [
     `${clock(day.last)}: ${p.before[1] > 1 ? 'it is not enough' : 'one line is still too full'}`,
@@ -60,7 +60,7 @@ export const say = {
   phone: (day) => ['On the phone', `A cut by phone takes 30 minutes. It will be done at ${clock(day.last + 30)}.`],
   own: (p, day) => [
     `The AI cuts ${Math.round(p.share * 100)}% itself`,
-    `The line from Gwalior to Agra carries ${count(p.agra)} MW. Our limit is 691. The AI takes ${count(p.mw)} MW off the north, by turns.`,
+    `The line from Gwalior to Agra carries ${count(p.agra)} MW. Our limit is 691 MW. The AI takes ${count(p.mw)} MW off the north, by turns.`,
   ],
   more: (p, day) => [
     `${clock(day.last)}: ${count(p.mw)} MW more`,
@@ -113,7 +113,7 @@ export const say = {
                       : `${real} ${right}: our simulation. The first cut was planned with nothing but the readings of ${clock(day.first)}. Checked against those of ${clock(day.last)}, the grid could have lost any one line, and no other would have gone over ${Math.round(seen.after * 100)}% of what we allow for a short time.${seen.normal > 1 ? ` One line was still at ${Math.round(seen.normal * 100)}% of its normal limit.` : ''}`;
     return [
       text,
-      `It checks how much each line carries, not the voltage or the frequency. Our limits, and that ${phone}, are assumptions. People are counted as they live there today. Small areas that kept power, such as ${DAYS[d].kept}, are shown dark.`,
+      `It checks how much each line carries, not the voltage or the frequency. Our limits, and that ${phone}, are assumptions. We use today’s population. Small areas that kept power, such as ${DAYS[d].kept}, are shown dark.`,
     ];
   },
 };

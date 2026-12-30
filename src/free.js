@@ -14,10 +14,10 @@ const PACE = 0.5,
   FAST = 0.07; // a cyclone on its way, and the hours until everything is lit again
 const HEAT = 0.2;
 export const TOOLS = [
-  ['lines', 'Accident', 'Put a finger on the map and pull a circle: six of ten lines in it break. Two fingers move the map.'],
+  ['lines', 'Accident', 'Drag to draw a circle. About six in ten power lines in it break. Two fingers move the map.'],
   ['station', 'Power plant', 'Tap a power plant. It stops at once.'],
-  ['heat', 'Heat', 'Put a finger on the map and pull: in the circle everybody turns the fans up, a fifth more power.'],
-  ['storm', 'Cyclone', 'Draw its way over India. It is as strong as Fani was at the coast in 2019.'],
+  ['heat', 'Heat', 'Drag to draw a circle. Everyone in it turns up the fans and uses a fifth more power.'],
+  ['storm', 'Cyclone', 'Draw its path across India. It is as strong as Fani was when it reached the coast in 2019.'],
 ];
 
 export class Free {
@@ -86,7 +86,7 @@ export class Free {
       b.onclick = () => this.play(s);
       list.append(b);
     }
-    card('What goes wrong today?', '', list, el('p', 'Or take one of the four tools and break it yourself.', 'dim'));
+    card('What goes wrong today?', '', list, el('p', 'Or choose a tool and break it yourself.', 'dim'));
   }
   play(scene) {
     if (this.log.length) this.reset();
@@ -348,7 +348,7 @@ export class Free {
     if (o.cut >= 1) parts.push(`homes use ${count(o.cut)} MW less, by turns`);
     const did = (parts.join(', ') || 'A small correction').replace(/^./, (c) => c.toUpperCase());
     this.log.unshift({ kind: 'ai', title: `${line}: ${Math.round(o.full * 100)}% full`, text: `${did}. Guard: yes, ${o.ms}\u00a0ms.`, step: this.steps });
-    this.fresh = [`Order ${o.number - this.first}`, `${line} is ${Math.round(o.full * 100)}% full.`, `${did}.`, `Guard: yes, ${o.ms}\u00a0ms`];
+    this.fresh = [`Order ${o.number - this.first}`, `${line} is at ${Math.round(o.full * 100)}% of its limit.`, `${did}.`, `Guard: yes, ${o.ms}\u00a0ms`];
     for (const [k, mw] of o.turn.slice(0, 7)) {
       const g = this.grid.gens[k],
         bus = this.grid.buses[g[0]];
@@ -452,10 +452,11 @@ export class Free {
     card(
       title,
       quiet ? did : '',
-      ...(quiet ? [] : [...(moments.children.length ? [moments] : []), table, el('p', did, 'dim long')]),
+      ...(quiet ? [] : [table, el('p', did, 'dim long')]),
       proofs,
       row(['Try another', () => this.reset(), 'yes'], ['Keep going', () => this.goOn()]),
     );
+    if (moments.children.length) $('#card').prepend(moments);
     const m = quiet ? null : better ? this.best : worse ? this.worst : null;
     if (m) this.see(m);
   }
@@ -480,6 +481,9 @@ export class Free {
       box.append(b);
     }
     return box;
+  }
+  name_of(m) {
+    return !this.moments.children.length ? 'largest difference' : m === this.best ? 'AI helped most' : 'AI hurt most';
   }
   reveal() {}
   back() {}
@@ -647,6 +651,7 @@ export class Free {
         for (const m of this.marks) {
           // where the AI moves power: up or down, and how much
           const [x, y] = put(m.at);
+          if (x < right.x * innerWidth + 18) continue; // under the line between the sides
           if (drawn.some(([u, v]) => Math.hypot(u - x, v - y) < 48)) continue; // one arrow for each part of the map
           drawn.push([x, y]);
           const k = Math.min(1, m.t / 0.25) * Math.min(1, (2.4 - m.t) / 0.7),
@@ -667,7 +672,10 @@ export class Free {
           c.lineWidth = 2.4;
           c.lineCap = c.lineJoin = 'round';
           c.stroke();
-          say(`${m.mw > 0 ? '+' : '−'}${count(Math.abs(m.mw))} MW`, x, y + (up < 0 ? -20 : 31), '#b9f3cf', 14);
+          const text = `${m.mw > 0 ? '+' : '−'}${count(Math.abs(m.mw))} MW`,
+            half = text.length * 4.2 + 8,
+            from = right.x * innerWidth;
+          say(text, Math.min(from + right.w * innerWidth - half, Math.max(from + half, x)), y + (up < 0 ? -20 : 31), '#b9f3cf', 14);
           c.globalAlpha = 1;
         }
       });

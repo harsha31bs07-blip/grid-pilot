@@ -29,7 +29,7 @@ export class Spot {
     this.now = { town, side: pane.side, main, past, way: null, power: null };
     const lit = this.power('goal') > 0.03;
     this.now.way = lit ? this.ways.back(main, full, past) : { places: [main], lines: [], station: null };
-    const b = el('button', 'Count only this place'),
+    const b = el('button', 'Show only this town'),
       off = el('button', 'Close');
     b.type = off.type = 'button';
     b.onclick = () => {
