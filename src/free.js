@@ -271,7 +271,7 @@ export class Free {
     }
     this.send({ trouble: what });
     this.count++;
-    document.body.classList.remove('empty');
+    document.body.classList.remove('empty', 'told');
     this.log.unshift({ kind, title, text, step: this.steps });
     if (this.since === null || this.told) {
       this.since = this.steps;
@@ -455,8 +455,8 @@ export class Free {
     const picked = this.counted && this.scenes[this.counted.key],
       r = this.results,
       proof = picked
-        ? `We picked this one. In ${picked.tries} tries: ${picked.better} better, ${picked.worse} worse.| In ${r.cases} random accidents: better in ${r.better}, worse in ${r.worse}. In the rest, no real difference.`
-        : `In ${r.cases} random accidents, counted once, the AI did better in ${r.better} and worse in ${r.worse}. Where the lines themselves are gone, no switch helps.`,
+        ? `Our pick. AI better in ${picked.better} of ${picked.tries} tries, worse in ${picked.worse}.| In ${r.cases} random accidents: better in ${r.better}, worse in ${r.worse}. In the rest, no real difference.`
+        : `${r.cases} random accidents: AI better in ${r.better}, worse in ${r.worse}.| Counted once. In the rest, no real difference. Where the lines themselves are gone, no switch helps.`,
       did = orders ? `The AI gave ${n}. The guard checked ${orders === 1 ? 'it' : 'every one'}.` : 'No line got too full, so the AI only watched.';
     const [short, long] = proof.split('|'),
       proofs = el('p', short, 'dim');
@@ -482,8 +482,12 @@ export class Free {
       row(['Try another', () => this.reset(), 'yes'], ['Keep going', () => this.goOn()]),
     );
     if (moments.children.length) $('#card').prepend(moments);
-    const m = quiet ? null : better ? this.best : worse ? this.worst : null;
-    if (m) this.see(m);
+    const most = (this.best?.gap ?? 0) >= -(this.worst?.gap ?? 0) ? this.best : this.worst,
+      m = quiet ? null : better ? this.best : worse ? this.worst : most; // no real difference: the largest one there was
+    if (m) return this.see(m);
+    this.pick(null); // nothing to show on the map; the answer needs the room of the tools all the same
+    document.body.classList.add('told');
+    this.changed();
   }
   /** One moment of the past: the clock, the numbers, the curve and the map go there. */
   see(m) {
