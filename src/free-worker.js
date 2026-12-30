@@ -28,5 +28,5 @@ async function work(data) {
 }
 // one after another, in the order they came
 onmessage = ({ data }) => {
-  last = last.then(() => work(data)).catch((e) => postMessage({ error: e.message }));
+  last = last.then(() => work(data)).catch((e) => postMessage({ error: e.message, game: data.game ?? game }));
 };

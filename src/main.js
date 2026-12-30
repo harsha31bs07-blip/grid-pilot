@@ -57,10 +57,24 @@ let run = null,
   taken = false,
   let_go = 0,
   files = null; // the engine's files once more, for free play
+let visit = 0, // counts up with every screen, so that a slow answer never replaces a newer choice
+  touched = 0, // counts the times somebody took the line between the sides
+  loading = null,
+  began = '', // the screen on which the finger went down
+  quiet = 0;
+addEventListener('pointerdown', () => (began = document.body.dataset.state), true);
+/** One line on the start page, for a moment. */
+function hint(text = '', seconds = 0) {
+  clearTimeout(quiet);
+  $('#wait').textContent = text;
+  if (seconds) quiet = setTimeout(hint, seconds * 1000);
+}
 const state = (name) => {
+  visit++;
+  slide = null;
   document.body.dataset.state = name;
   document.body.dataset.kind = run?.kind ?? 'july';
-  document.body.classList.remove('ended', 'lost', 'low', 'empty', 'told', 'scene');
+  document.body.classList.remove('ended', 'lost', 'low', 'empty', 'told', 'scene', 'asking');
   if (run?.kind !== 'free') play_?.leave();
   if (run?.kind !== 'free') document.body.classList.remove('armed');
   spot?.close();
@@ -232,6 +246,8 @@ function ask(k, p, text) {
   ]);
   buttons.prepend(yes);
   run.asking = { k, p };
+  spot.close(); // nothing may cover the question
+  document.body.classList.remove('low');
   run.playing = false;
   card(...text, cuts(p), buttons);
   button();
@@ -347,7 +363,7 @@ function end() {
     $('#legend .kept').hidden = false;
     $('#legend .lost').hidden = true;
   }
-  fly(small ? 1.2 : 0.8, true);
+  fly(calm.matches ? 0 : small ? 1.2 : 0.8, true);
   button();
   glide([0.86, 1.2], [0.86, 1.4], [0.14, 1.8], [0.14, 1.4], [0.5, 1]); // first all of one side, then all of the other
 }
@@ -374,8 +390,10 @@ function bigLever() {
   b.setAttribute('aria-label', 'Give the AI the switch');
   b.append(el('span', 'You'), el('i'), el('span', 'AI'));
   box.append(el('p', 'Pull the switch over to the AI.'), b);
+  let soon = 0;
   big = new Lever(b, (ai) => {
-    if (ai) setTimeout(() => open(1, 'switch'), 420);
+    clearTimeout(soon);
+    if (ai) soon = setTimeout(() => b.isConnected && run?.ended && open(1, 'switch'), 420);
   });
   return box;
 }
@@ -587,10 +605,10 @@ async function now() {
 }
 /** The cyclone tool of "Break something", ready in the hand. */
 async function drawing() {
-  await freely();
-  $('#tools [data-tool="storm"]').click();
+  if (await freely()) $('#tools [data-tool="storm"]').click();
 }
 async function real(name, year) {
+  const { game, count } = play_;
   storms ??= file('storms.json', 'json');
   const s = (
     await storms.catch(() => {
@@ -598,7 +616,7 @@ async function real(name, year) {
       return [];
     })
   ).find((x) => x.name === name && x.year === year);
-  if (s && run === play_) storm({ points: s.points }, name); // a slow answer must not replace what was opened in the meantime
+  if (s && run === play_ && game === play_.game && count === play_.count) storm({ points: s.points }, name); // a slow answer must not replace what was opened in the meantime
 }
 /** bend: { seed, from } when the way of a running storm was bent; the same luck, another way. */
 function storm(way, name = null, bend = null) {
@@ -695,18 +713,34 @@ function stormEnd() {
 }
 
 // ---- break something: today's grid that runs on and on
+/** True when it is there; false when it could not load or something else was opened in the meantime. */
 async function freely() {
   if (!play_) {
-    const [results, storms, scenes] = await Promise.all(
-      ['free-results.json', 'storm-results.json', 'scenes.json'].map((f) => file(f, 'json')),
-    );
+    const me = ++visit,
+      slow = setTimeout(() => me === visit && hint('Loading'), 300);
+    loading ??= Promise.all(['free-results.json', 'storm-results.json', 'scenes.json'].map((f) => file(f, 'json')));
+    let got;
+    try {
+      got = await loading;
+    } catch {
+      loading = null;
+    }
+    clearTimeout(slow);
+    if (me !== visit) return false;
+    hint();
+    if (!got) {
+      if (run) card('This part did not load', 'Check the connection and try again.', row(['Try again', freely, 'yes'], ['Start page', home]));
+      else hint('This part did not load. Check the connection and try again.', 6);
+      return false;
+    }
+    const [results, storms, scenes] = got;
     play_ = new Free({ grid, map, files, near: nearTown, results, storms: storms.drawn, scenes, changed: freeShow });
     play_.build(freely);
     play_.reset = freely;
     play_.send_real = real;
-    play_.hit = (at) => {
-      if (!at) return;
-      if (map.flying) return void setTimeout(() => run === play_ && !play_.told && play_.hit(at), 300); // first the map has to be where it stays
+    play_.hit = (at, game = play_.game, was = touched) => {
+      if (!at || game !== play_.game || was !== touched) return; // gone, or somebody moved the line
+      if (map.flying) return void setTimeout(() => run === play_ && !play_.told && play_.hit(at, game, was), 300); // first the map has to be where it stays
       const x = map.place(...at)[0] / wide();
       if (x > 0.08 && x < 0.92) calm.matches ? split(x) : glide([x, 0.7]);
     };
@@ -763,6 +797,7 @@ async function freely() {
   fly(calm.matches ? 0 : 1.4);
   names(true);
   button();
+  return true;
 }
 function freeShow() {
   if (run !== play_) return;
@@ -813,6 +848,8 @@ function evening() {
   return { day, before: at(0, day.start), happened: at(0, day.trip + 5), saved: at(1, day.trip + 5) };
 }
 function stage() {
+  visit++;
+  slide = null;
   start ??= evening();
   const { day } = start;
   run = null;
@@ -1098,12 +1135,15 @@ const drag = (node, go) => {
 const edge = () => 0.04;
 drag($('#divider'), (e) => {
   slide = null;
+  touched++;
   split(cap(e.clientX / wide(), edge(), 1 - edge()));
 });
 $('#divider').addEventListener('keydown', (e) => {
   const k = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
   if (k) {
     e.preventDefault();
+    slide = null;
+    touched++;
     split(cap(share + k * 0.04, edge(), 1 - edge()));
   }
 });
@@ -1160,9 +1200,9 @@ $('#card').addEventListener('click', (e) => {
   if (run?.hold && !e.target.closest('button')) play();
 });
 addEventListener('keydown', (e) => {
-  if (e.key === ' ' && run && !turn && !e.target.closest('button, input, dialog, .cord')) {
+  if (e.key === ' ' && run && !turn && !e.target.closest('button, input, summary, a, dialog, .cord')) {
     e.preventDefault();
-    play();
+    if (!e.repeat) play();
   }
   if (e.key === 'Escape') spot?.close();
 });
@@ -1305,15 +1345,14 @@ function hands(canvas) {
 async function first_tap(x, y) {
   const at = map.under(x, y);
   if (!grid.buses.some((b) => Math.hypot(b[2] - at[0], b[3] - at[1]) < 1)) {
-    $('#wait').textContent = 'No power lines there. Try another place in India.';
-    return void setTimeout(() => ($('#wait').textContent = ''), 3000);
+    return hint('No power lines there. Try another place in India.', 3);
   }
-  $('#wait').textContent = '';
+  hint();
   feel('press');
-  await freely();
-  play_.accident(at, 120);
+  if (await freely()) play_.accident(at, 120);
 }
 function tapped(x, y) {
+  if (began === 'opening' || run?.asking) return; // that tap only skipped the opening; a question comes first
   if (document.body.dataset.state === 'intro' && E && !opening) return void first_tap(x, y);
   if (!run || turn || performance.now() - let_go < 80) return;
   const pane = map.panes.find((p) => x <= (p.x + p.w) * innerWidth) ?? map.panes[0];
@@ -1366,10 +1405,10 @@ $('#sound').onclick = async () => {
   await sound.set(on);
 };
 $('#whole').onclick = () => {
-  focus = null;
   $('#find').value = '';
-  if (run && !run.kind) curves();
-  fly(calm.matches ? 0 : 0.9);
+  if (run) run.look = null;
+  if (focus) look();
+  else fly(calm.matches ? 0 : 0.9);
 };
 $('#in').onclick = () => map.libre.zoomIn();
 $('#out').onclick = () => map.libre.zoomOut();
@@ -1378,6 +1417,7 @@ $('#break').onclick = () => {
   if (E) freely();
 };
 $('#grip').onclick = () => {
+  if (run?.asking) return;
   document.body.classList.toggle('low');
   fly(calm.matches ? 0 : 0.4, true);
 };

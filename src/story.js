@@ -1,5 +1,5 @@
 // What the cards say. Every number comes from the engine or from the two reports of 2012.
-export const count = (x) => Math.round(x).toLocaleString('en-IN');
+export const count = (x) => Math.round(x).toLocaleString('en-US');
 export const clock = (m) => {
   const t = ((Math.floor(m) % 1440) + 1440) % 1440;
   return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;

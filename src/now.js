@@ -38,7 +38,7 @@ export function report(list, f, w) {
   const top = f.gusts.map((g) => Math.max(...g)),
     i = top.indexOf(Math.max(...top)),
     h = f.gusts[i].indexOf(top[i]),
-    n = (x) => x.toLocaleString('en-IN'),
+    n = (x) => x.toLocaleString('en-US'),
     calm = w.trips < 0.5;
   return [
     calm ? 'The next three days look calm' : 'There is wind on the way',

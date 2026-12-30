@@ -23,18 +23,37 @@ export const TOOLS = [
 export class Free {
   /** near(lon, lat): the big town close to a point. frame(run): something new to show. */
   constructor({ grid, map, files, near, results, storms, scenes, changed }) {
-    Object.assign(this, { grid, map, near, results, storms, scenes, changed, kind: 'free', game: 0 });
+    Object.assign(this, { grid, map, files, near, results, storms, scenes, changed, kind: 'free', game: 0 });
     this.stations = grid.gens
       .map((g, k) => ({ k, kind: g[1], name: named(g[2]), mw: g[5], at: [grid.buses[g[0]][2], grid.buses[g[0]][3]] }))
       .filter((s) => s.mw >= 250)
       .sort((a, b) => b.mw - a.mw);
+    this.hire();
+  }
+  /** The second engine. After an error a new one takes its place. */
+  hire() {
+    this.worker?.terminate();
+    this.dead = false;
     this.worker = new Worker(new URL('./free-worker.js', import.meta.url), { type: 'module' });
     this.worker.onmessage = ({ data }) => this.frame(data);
-    this.worker.onerror = (e) => console.warn('free play:', e.message);
-    this.worker.postMessage({ files, guard: new URL('./guard.wasm', location.href).href });
+    this.worker.onerror = this.worker.onmessageerror = (e) => this.fail(e.message);
+    this.worker.postMessage({ files: this.files, guard: new URL('./guard.wasm', location.href).href });
+  }
+  fail(why) {
+    console.warn('free play:', why);
+    if (this.dead) return;
+    this.dead = true;
+    this.playing = false;
+    if (document.body.dataset.kind !== 'free') return; // the next start gets a new engine
+    this.pick(null);
+    this.fresh = null;
+    document.body.classList.remove('empty', 'told', 'scene');
+    card('The simulation stopped', 'Something went wrong in this browser. Start again with a whole grid.', row(['Start again', () => this.reset(), 'yes']));
+    this.changed();
   }
   /** Everything whole again. */
   start() {
+    if (this.dead) this.hire();
     this.game++;
     Object.assign(this, {
       seed: 1 + Math.floor(Math.random() * 1e6),
@@ -50,6 +69,7 @@ export class Free {
       windy: false, // a cyclone since the last verdict
       log: [],
       scene: null,
+      counted: null, // the situation, as long as nobody added something to it
       plan: [],
       origin: null, // where the last thing broke
       slow: 0,
@@ -91,7 +111,7 @@ export class Free {
   play(scene) {
     if (this.log.length) this.reset();
     document.body.classList.add('scene');
-    this.scene = scene;
+    this.scene = this.counted = scene;
     this.plan = scene.plan(this.grid, this.seed).map((p) => ({ ...p, step: p.step + this.steps }));
     this.due();
   }
@@ -203,6 +223,11 @@ export class Free {
     const d = this.drag;
     this.drag = null;
     if (!d || !ok) return;
+    const { count } = this;
+    this.let_go(d);
+    if (this.count !== count) this.counted = null;
+  }
+  let_go(d) {
     const where = this.near(...d.at);
     if (d.tool === 'lines') this.accident(d.at, d.radius, d.lines);
     else if (d.tool === 'station') {
@@ -311,8 +336,8 @@ export class Free {
     if (!k && gone.length > 5) feel('tick');
   }
   frame(r) {
-    if (r.error) return console.warn('free play:', r.error);
-    if (r.game !== this.game) return;
+    if (r.error) return r.game === undefined || r.game === this.game ? this.fail(r.error) : undefined;
+    if (r.game !== this.game || this.dead) return;
     this.busy = false;
     this.steps = r.step;
     if (this.slow) this.slow--;
@@ -414,7 +439,7 @@ export class Free {
             ? `At worst, ${words(a - b)} fewer in the dark`
             : `${hours(dark - light)} million hours less in the dark`
           : worse
-            ? this.scene
+            ? this.counted
               ? 'Here the AI does worse'
               : 'You got it: the AI did worse'
             : 'No real difference';
@@ -427,7 +452,7 @@ export class Free {
       const tr = table.appendChild(el('tr'));
       x.forEach((t, i) => tr.append(el(i && x[0] ? 'td' : 'th', t)));
     }
-    const picked = this.scene && this.scenes[this.scene.key],
+    const picked = this.counted && this.scenes[this.counted.key],
       r = this.results,
       proof = picked
         ? `We picked this situation. In ${picked.tries} tries the AI did better in ${picked.better}, worse in ${picked.worse}.| In ${r.cases} random accidents: better in ${r.better}, worse in ${r.worse}. In the rest, no real difference.`
@@ -464,6 +489,8 @@ export class Free {
   see(m) {
     this.still = m;
     this.playing = false;
+    this.pick(null); // a tap on this picture asks, it breaks nothing
+    this.full = m.sides.map((s) => s.full);
     for (const b of this.moments.children) b.setAttribute('aria-pressed', b.at_ === m);
     this.still.sides.forEach((s, k) => this.map.show(k, s.served, s.full));
     document.body.classList.add('told');
@@ -490,6 +517,7 @@ export class Free {
   /** From the moment on the end card back to now. */
   goOn() {
     this.still = null;
+    this.full = []; // until the next picture
     document.body.classList.remove('told');
     this.back();
     this.playing = true;
