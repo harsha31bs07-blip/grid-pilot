@@ -1497,6 +1497,9 @@ dd {
     border-radius: 2px;
     background: #4a5a54;
   }
+  .empty #panel {
+    padding-top: 16px;
+  }
   .told #panel {
     max-height: 66vh;
   }
@@ -1524,9 +1527,6 @@ dd {
   }
   .more div button {
     padding: 0 8px;
-  }
-  .more div button:first-child {
-    grid-column: 1 / -1;
   }
   .low :is(#card, #spot, #line) {
     display: none !important;
@@ -1876,4 +1876,13 @@ dd {
   #search {
     transition: none !important;
   }
+}
+
+.real {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.real .dim {
+  grid-column: 1 / -1;
+  margin: 0 !important;
 }

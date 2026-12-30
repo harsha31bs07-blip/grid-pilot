@@ -573,35 +573,20 @@ async function now() {
       );
   }
 }
-function drawing() {
-  empty();
-  line = [];
-  names(true);
+/** The cyclone tool of "Break something", ready in the hand. */
+async function drawing() {
+  await freely();
+  $('#tools [data-tool="storm"]').click();
+}
+async function real(name, year) {
   storms ??= file('storms.json', 'json');
-  const mine = line,
-    real = el('div', undefined, 'real'); // a slow answer must not replace what was opened in the meantime
-  const pick = async (name, year) => {
-    const s = (
-      await storms.catch(() => {
-        storms = null;
-        return [];
-      })
-    ).find((x) => x.name === name && x.year === year);
-    if (s && line === mine) storm({ points: s.points }, name);
-  };
-  for (const [name, year] of REAL) {
-    const b = el('button', `${name} ${year}`);
-    b.onclick = () => pick(name, year);
-    real.append(b);
-  }
-  const back = el('button', 'Back');
-  back.onclick = home;
-  real.append(back);
-  card(
-    'Draw a line across India',
-    'A cyclone will follow it: as strong as Fani was at the coast in 2019, and it does not get weaker over land. Or take a real one:',
-    real,
-  );
+  const s = (
+    await storms.catch(() => {
+      storms = null;
+      return [];
+    })
+  ).find((x) => x.name === name && x.year === year);
+  if (s && run === play_) storm({ points: s.points }, name); // a slow answer must not replace what was opened in the meantime
 }
 /** bend: { seed, from } when the way of a running storm was bent; the same luck, another way. */
 function storm(way, name = null, bend = null) {
@@ -668,7 +653,7 @@ function stormShow(at) {
     x = (k) => (((k + 1) / run.steps) * 1000).toFixed(1),
     path = (s) =>
       'M0,58' + run.people[s].map((p, k) => (k % 2 ? '' : `L${x(k)},${(58 - (54 * p[0]) / top).toFixed(1)}`)).join('');
-  $('#line .a').setAttribute('d', path(0));
+  $('#line .a').setAttribute('d', `${path(0)}V58`); // down again, so that the colour under it ends straight
   $('#line .b').setAttribute('d', path(1));
   $('#line .now').setAttribute('d', `M${x(at)},2V58`);
   if (!run.ended && run.playing && run.last && at - (run.noted ?? -99) >= 14 && run.last.step !== run.told) {
@@ -706,6 +691,7 @@ async function freely() {
     play_ = new Free({ grid, map, files, near: nearTown, results, storms: storms.drawn, scenes, changed: freeShow });
     play_.build(freely);
     play_.reset = freely;
+    play_.send_real = real;
     play_.hit = (at) => {
       if (!at) return;
       if (map.flying) return void setTimeout(() => run === play_ && !play_.told && play_.hit(at), 300); // first the map has to be where it stays
@@ -1347,7 +1333,6 @@ function look() {
 
 // ---- buttons that are always there
 $('#trick').onclick = trick;
-$('#draw').onclick = drawing;
 $('#now').onclick = now;
 $('#mine').onclick = () => {
   if (E) yours();

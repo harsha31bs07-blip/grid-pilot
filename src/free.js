@@ -3,7 +3,7 @@ import { accident, differs, km, REPAIR, SCENES } from './free-core.js';
 import { icon } from './icons.js';
 import { $, calm, card, el, row } from './page.js';
 import { feel } from './sound.js';
-import { cyclone } from './storm.js';
+import { cyclone, REAL } from './storm.js';
 import { count, words } from './story.js';
 import { named } from './way.js';
 
@@ -146,7 +146,7 @@ export class Free {
           const on = this.tool !== tool;
           this.pick(on ? tool : null);
           if (on && this.still) this.goOn();
-          if (on && (this.told || !this.log.length)) card(name, text);
+          if (on && (this.told || !this.log.length)) card(name, text, ...(tool === 'storm' ? [this.real()] : []));
           else if (!on && !this.log.length) this.menu();
         };
         return b;
@@ -468,6 +468,18 @@ export class Free {
     document.body.classList.add('told');
     this.reveal(m.sides, m === this.worst);
     this.changed();
+  }
+  /** Four real cyclones. They have their own screen, where the way can be bent. */
+  real() {
+    const box = el('div', undefined, 'real');
+    box.append(el('p', 'Or send a real one:', 'dim'));
+    for (const [name, year] of REAL) {
+      const b = el('button', `${name} ${year}`);
+      b.type = 'button';
+      b.onclick = () => this.send_real(name, year);
+      box.append(b);
+    }
+    return box;
   }
   reveal() {}
   back() {}

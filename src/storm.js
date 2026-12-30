@@ -235,5 +235,5 @@ export function cyclone(c, at, eye, seconds) {
 /** What the big numbers show: everybody without power, and how many of them the storm itself cut off. */
 export const split = ([all, own]) => {
   const [n, u] = people(all);
-  return [n, u, own < 5e4 || all < 5e4 ? '' : `${words(own)} by the storm itself`];
+  return [n, u, own < 5e4 || all < 5e4 ? '' : `${words(own)} by the storm`];
 };
