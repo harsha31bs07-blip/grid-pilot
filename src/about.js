@@ -202,7 +202,7 @@ export async function about(box) {
   table([
     ['', 'Our engine', 'Second program'],
     ...C.days.flatMap((d, i) =>
-      ['first', 'second'].map((k, n) => [`${i ? 31 : 30} July, ${k} order of the AI`, `${count(d.cut[n])} MW`, `${count(d.again[n])} MW`]),
+      ['first', 'second'].map((k, n) => [`${i ? 31 : 30} July, ${k} order of the AI`, `${count(d.cut[n])}\u00a0MW`, `${count(d.again[n])}\u00a0MW`]),
     ),
   ]);
   p(

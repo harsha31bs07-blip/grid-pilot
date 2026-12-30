@@ -196,8 +196,8 @@ for d, e in zip(json.loads((HERE / "public/july.json").read_text(encoding="utf-8
             "date": d["date"],
             "lines": len(flow),
             "flow": float(np.abs(flow - theirs).max()),
-            "cut": [round(x, 1) for x in e["mw"]],
-            "again": [round(float(x), 1) for x in mine],
+            "cut": [round(x, 3) for x in e["mw"]],
+            "again": [round(float(x), 3) for x in mine],
             "full": [round(float(x), 4) for x in full],
             "off": float(np.abs(np.array(full) - e["worst"]).max()),
         }

@@ -111,12 +111,27 @@ test('the second program found the same flows and the same smallest cuts', () =>
   const C = JSON.parse(file('check.json'));
   for (const [i, d] of C.days.entries()) {
     assert.ok(d.flow < 1e-6 && d.off < 1e-6);
-    d.cut.forEach((x, k) => assert.ok(Math.abs(x - d.again[k]) < 0.2));
+    d.cut.forEach((x, k) => assert.ok(Math.abs(x - d.again[k]) < 0.01));
     assert.ok(Math.max(...d.full) <= 1.0005);
     E.day(i);
     assert.equal(Math.round(E.plan(i, 0).mw), Math.round(d.cut[0])); // and the engine on the page still says so
   }
   assert.ok(C.today.flow < 1e-6 && C.today.orders > 800 && C.today.full <= 1.0005);
+});
+test('what the README says about accidents, the lost case, the grid and the second program is in the files', () => {
+  const [F, C, S, grid] = ['free-results.json', 'check.json', 'scenes.json', 'india.json'].map((f) => JSON.parse(file(f))),
+    readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8'),
+    n = (x) => x.toLocaleString('en-US');
+  for (const x of [
+    `${F.most[0].toFixed(1)} | ${F.most[1].toFixed(1)}`,
+    `better in ${F.better} of ${F.cases}, worse in ${F.worse}, no real difference in ${F.same}`,
+    `${F.worst} million more`,
+    `worse in ${S.stations.worse} of ${S.stations.tries} tries`,
+    `${n(grid.buses.length)} substations, ${n(grid.lines.length)} lines and ${n(grid.gens.length)} power plants`,
+    `${n(C.today.states)} moments`,
+    `${Math.max(C.today.flow, ...C.days.map((d) => d.flow)).toFixed(9)} MW`,
+  ])
+    assert.ok(readme.includes(x), x);
 });
 test('numbers in words', () => {
   assert.deepEqual(people(807e6), ['807', 'million without power']);

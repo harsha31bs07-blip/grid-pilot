@@ -1,51 +1,64 @@
 # Hand on the Switch
 
-![31 July 2012 twice, as a simulation: on the left what happened, 807 million people without power, on the right the same day with the AI at the switch, 19 million](docs/opening.gif)
+![31 July 2012 twice: on the left what happened, 807 million people without power, on the right the same day in our simulation with the AI at the switch, 19 million](docs/opening.gif)
 
-**In July 2012 the lights went out across north India, two days in a row. This plays both days again, with an AI in the control room. All of it is a simulation.**
+**On 31 July 2012 the lights went out across half of India, for the second day in a row. We rebuilt India's grid in the browser, so that you can break it yourself and see who keeps their lights on when an AI has its hand on the switch.**
 
-On 30 July the AI only gives advice, half an hour before the blackout, and in our simulation the grid holds. On 31 July the same advice comes too late, because a phone call takes longer than the grid has left. Then you give the AI the switch, and it holds that day too: 19 million people without power by turns, instead of 807 million.
+Tap the map, and power lines break there. On the left nobody helps. On the right the AI moves power to other plants and, if it must, cuts some homes by turns. Drag the line between the two sides: green is lit thanks to the AI, orange is dark because of it. All of it is a simulation. It never touches a real grid.
 
-An AI should not get that switch without a check. So a second, separate program works out every order again, and only its yes lets an order out. You can try to trick it.
+![One accident near Lucknow on a hot evening, both sides at once. Green: lit thanks to the AI](docs/accident.jpg)
 
-And you can take the AI's place. It is 12:57 on 31 July 2012, the line trips in three minutes: pull the states down with your finger until the guard says yes, then see how close you came to the AI.
+## Try this first
 
-| Million people without power at the worst moment | What happened | AI as adviser | AI at the switch |
-| --- | --- | --- | --- |
-| 30 July 2012 | 436 | 26 | 26 |
-| 31 July 2012 | 807 | **807** | 19 |
+1. **Break something.** Pick "Heat wave, then Lucknow loses its lines", or take a tool and draw your own accident, heat wave or cyclone. You can also stop a power plant.
+2. **Find your town.** Type its name. You see its streets, whether it has power on each side, and which power plant its strongest line leads back to.
+3. **Play the blackouts of July 2012.** On 30 July the AI only gives advice, and in our simulation that is enough. On 31 July the same advice comes too late, because a phone call takes longer than the grid has left. So you hand it the switch.
+4. **Take the AI's place.** It is 12:57 on 31 July 2012 and the line trips in three minutes. Pull the states down with your finger until the guard says yes, then compare yourself with the AI.
+5. **Try to trick the guard.** Spoil an order and send it.
 
-People are counted as they live there today. "What happened" comes from the two official reports, the rest is our simulation.
+![Lucknow's strongest line leads back over 390 km to Anpara, a coal power plant](docs/town.jpg)
 
-## More to try
+## Does the AI help?
 
-- **Touch the map.** Drag it, pinch it, tap a town: has it power, and which lines lead back to a power station? Slide the time. Pull the switch over to the AI, or back, at any moment.
-- **Take the order with you** as a sheet for the control room, to print or as a table: how much, in which state, by when, and what the guard worked out for the fullest lines.
-- **Draw your own storm.** Draw a line across India with your finger. A cyclone follows it over today's grid, towers fall, and overloaded lines fail one after another. Then take its path and bend it. On the other side the AI moves power between stations and cuts by turns, and the guard checks each order. Everything is worked out while the storm moves.
-- **Real cyclones** on today's grid: Fani, Amphan, Yaas and Michaung.
-- **India now.** The live wind forecast for the next three days, and what it can do to the lines.
-- **Your town or state**, in every replay.
-- **Sound**, if you turn it on: the hum of the grid, quieter on the side where lights go out. Both days, your turn, the switch and the real cyclones also work with a keyboard, and everything is calmer if your system asks for less motion.
+| Million people without power at the worst moment | Without the AI | With the AI at the switch |
+| --- | --- | --- |
+| 31 July 2012 | 807 | 19 |
+| 30 July 2012 | 436 | 26 |
+| 300 random accidents, on average | 23.0 | 16.8 |
+| 300 cyclones drawn at random, on average, beyond the storm's own damage | 39.7 | 22.9 |
+| 50 real cyclones, on average, beyond the storm's own damage | 0.6 | 0.6 |
 
-## How it works
+"Without the AI" in 2012 is what happened, from the official reports, counted with the people who live there today. Everything else is our simulation. As an adviser on the phone the AI reaches the same 26 million on 30 July, but on 31 July it stays at **807**: the switch matters more than a cleverer plan.
 
-- **The grid.** 1,399 substations, 3,276 lines and 1,042 power stations from public data, set back to what stood in July 2012.
-- **The engine, in Rust** (`engine/`). It has no outside packages: a JSON reader, the power flow, the wind of a cyclone, and our own optimiser. The optimiser is the AI: not a chatbot but a planner, which looks for the smallest cut that lets the grid lose any one of the lines between the regions, and finds the same answer every time. The AI reads the meters about half an hour before the blackout (02:00 and 12:30) and once more just before it (02:30 and 12:57), and never sees what comes later.
-- **The guard, in Blood** (`guard/`). Blood is a new language for code that has to be right. The guard works out again what each order does to every line that the AI watches, and keeps five rules about who may do what. Blood's model checker went through all 5,412 states and 119,064 moves without finding a way around them. Take one rule away and it finds one.
-- **The page** (`src/`) is plain JavaScript with our own small WebGL map, without a framework. Nothing is recorded: the Rust engine works out every picture in the browser while you watch.
+It does not always help, and the page says so each time:
 
-## How good is it?
+- **Random accidents:** better in 173 of 300, worse in 23, no real difference in 104. In its worst case 7.2 million more people were dark at the worst moment.
+- **When the four largest power plants stop on a hot day:** worse in 30 of 30 tries. You can play that one too. It is called "One where our AI loses".
+- **Real cyclones:** the switch hardly matters. We sent 50 cyclones from 1999 to 2026 over the grid of May 2026, 200 runs. Poles and wires in towns fail, and no switch helps against that. In the worst of these runs the AI left 3.9 million more in the dark.
+- **Drawn cyclones:** in 300 storms drawn at random, which stay as strong as Fani was at the coast, it was 39.7 million without against 22.9 million with the AI. Counted over all hours the AI did better in 249 of them and worse in 18; in the worst one 35.0 million more people were dark.
 
-- **Against real readings.** Without being told the readings, our grid agrees with them at 0.76 (30 July) and 0.68 (31 July), where 1 is perfect, on 16 connections each. In a first comparison it was 0.60 and 0.67; then we corrected two mistakes, lines that the report lists as out of service and a station that was not built yet.
-- **When things go wrong.** 6,000 more runs of 31 July: with three in ten places not obeying, the grid could still lose any one line in 990 of 1,000 runs. With every reading about 3% off, in 814; with 5%, in 711.
-- **In storms.** In real cyclones the switch hardly matters: 50 cyclones from 1999 to 2026, 200 runs over today's grid, and beyond the storm's own damage 0.6 million people went dark at the worst moment on average, with and without the AI. In the worst of these runs the AI left 3.9 million more in the dark. In 300 storms drawn at random, which stay as strong as Fani was at the coast, it was 39.7 million without against 22.9 million with the AI. Counted over all hours the AI did better in 249 of them and worse in 18; in the worst one 35.0 million more people were dark. The side without the AI has only its automatic protection; people in a control room would do better.
-- **What it leaves out.** Lines inside a region: only the 23 and 20 lines between the regions were read that day, so only those are watched and checked; in our grid one line inside a region is above our limit, with and without the cuts. Voltage and frequency, which a real control room needs. Hospitals, dams, factories and trains that need power first. Many real limits, which are not public; we set them by the usual rule for long lines. That a cut by phone takes 30 minutes and lasts six hours is our assumption. After 12:57 on 31 July no reading exists to check our result against.
+The side without the AI has only its automatic protection. People in a control room would do better.
 
-Every number on the page "How good is it?" is written by two programs: `cargo run --release --manifest-path engine/Cargo.toml --bin results 1000` and `... --bin storms 4 300 4000 write`.
+## Who checks the AI?
+
+An AI should not get that switch without a check. So there are three parts, and they share no code:
+
+- **The AI, in Rust** (`engine/`). Not a chatbot but a planner. It looks for the smallest cut that keeps every line it watches inside its limit, also if any one of the others fails, and the same readings always give the same answer. The engine has no outside packages: the power flow, the optimiser, the wind of a cyclone and the reader for the data are our own.
+- **The guard, in Blood** (`guard/`). Blood is a new language for code that has to be right. The guard works out each order again and lets it out only if it holds. Blood's model checker went through all 5,412 states and 119,064 moves and found no way around its five rules. Take one rule away and it finds one.
+- **A second program, in Python** (`tools/check.py`). It built both days of 2012 again from the raw data, with other libraries, and found the same smallest cuts with a solver that other people wrote. Over both days and 1,167 moments of random accidents, the largest difference on any line was 0.000000006 MW.
+
+The page (`src/`) is plain JavaScript with MapLibre and our own WebGL layer for the lights. Nothing is recorded: the engine works out every picture in your browser while you watch.
+
+## How close is it to the real grid?
+
+- **What it is made of.** 1,399 substations, 3,276 lines and 1,042 power plants from public data. For 2012 it is set back to what the reports describe.
+- **Against real readings.** Without being told the readings, our grid agrees with them at 0.76 (30 July) and 0.68 (31 July), where 1 is perfect, on 16 connections each. In a first comparison it was 0.60 and 0.67; then we corrected two mistakes, lines that the report lists as out of service and a plant that was not built yet.
+- **When things go wrong.** We played 31 July 6,000 more times. With three in ten places not obeying, the grid could still lose any one line in 990 of 1,000 runs. With every reading about 3% off, in 814; with 5%, in 711.
+- **What it leaves out.** Voltage and frequency, which a real control room needs. Hospitals, dams, factories and trains that need power first. For 2012, the lines inside a region: only the 23 and 20 lines between the regions were read that day, so only those are watched. Many limits are not public, so we set them by the usual rule for long lines. That a cut by phone takes 30 minutes and lasts six hours is our assumption. After 12:57 on 31 July no reading exists to check our result against.
 
 ## Why
 
-After 2012, an automatic cut-off was installed for the lines from Gwalior to Agra that the AI watches here. The rules tell every state to build a scheme that sheds load by itself. In 2015 the regulator found that most states had none that worked, and in 2023 Delhi's was still not fully automatic. The switch is wanted. What is missing is something that knows how much, where and when, and that people can trust with it.
+India already wants this switch. After 2012 an automatic cut-off was installed for the lines from Gwalior to Agra that the AI watches here, and the rules tell every state to build a scheme that sheds load by itself. In 2015 the regulator found that most states had none that worked. In 2023 Delhi's was still not fully automatic. What is missing is something that knows how much, where and when, and that people can trust with it.
 
 ## Run it
 
@@ -56,16 +69,19 @@ npm run dev
 
 The two WebAssembly files are in `public/`. To build them again: `sh tools/engine.sh` (Rust with `wasm32-unknown-unknown`, we used 1.100.0) and `sh tools/guard.sh` (Blood 0.0.28 and LLVM). Tests: `npm test` and `cargo test --release --manifest-path engine/Cargo.toml`.
 
+Every result comes from a program that you can run: `cargo run --release --manifest-path engine/Cargo.toml --bin` with `results 1000`, `storms 4 300 4000 write` or `free 300 5000 write`; `node tools/scenes.mjs 100 30` for the four situations; `tools/check.py` for the second calculation.
+
 ## What was made when
 
-hackmas started on 30 December 2026 at 18:00 IST. That afternoon, before the start, we made a prototype in JavaScript with other parts, and prepared the data: the grid, the two days, the map, the borders and the ways of real cyclones (`data/prepared/`, `public/map/`, `public/storms.json`). This repository began after the start. The engine, the guard and the page were written after 18:00. The guard was written that evening inside the prototype's folder and moved here.
+hackmas started on 30 December 2026 at 18:00 IST. That afternoon, before the start, we made a prototype in JavaScript with other parts, and prepared data: the grid, the two days, the borders, which substation feeds which place, and the ways of real cyclones (`data/prepared/`, `public/storms.json`, and `land.json`, `places.json` and `lights.bin` in `public/map/`). This repository began after the start. The engine, the guard, the page and everything else were written after 18:00. The guard was written that evening inside the prototype's folder and moved here.
 
-It was built with Claude Code by one student.
+It was built by one student with Claude Code, and reviewed with Codex.
 
 ## Sources
 
 - Enquiry committee, *Report on the grid disturbances on 30th July 2012 and 31st July 2012*; Central Electricity Regulatory Commission, orders of 2012 and order 5/SM/2014; Northern Regional Power Committee, agenda of 24 August 2023.
-- Lines, substations, power stations: © OpenStreetMap contributors (ODbL). Power stations and demand: Central Electricity Authority.
+- Lines, substations, power plants: © OpenStreetMap contributors (ODbL). Power plants and demand: Central Electricity Authority.
+- Night photo: NASA Black Marble, from NASA's Global Imagery Browse Services. Streets and small places: OpenFreeMap, © OpenMapTiles, data from OpenStreetMap.
 - Cyclones: IBTrACS v04r01, from the best tracks of the India Meteorological Department and others. Wind forecast: Open-Meteo (CC BY 4.0).
 - People: WorldPop (CC BY 4.0). Towns: GeoNames (CC BY 4.0). Borders: DataMeet (CC BY 4.0). Neighbours: Natural Earth.
-- Font: Anek Latin (OFL). The switch sounds were rendered with earshot from public-domain recordings; the hum is worked out in the browser.
+- Font: Anek Latin (OFL). The switch sounds were rendered with earshot from public-domain recordings; the hum of the grid and the wind are worked out in the browser.

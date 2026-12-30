@@ -127,7 +127,7 @@ class Sound {
   /** Every picture: how much of each side still has light, or null when there is no grid to hear; and the strongest wind over India, in m/s. */
   grid(sides, storm = 0) {
     if (!this.on) return;
-    this.air.gain.setTargetAtTime(Math.min(1, storm / 60) ** 2 * 0.5, this.audio.currentTime, 0.4);
+    this.air.gain.setTargetAtTime(Math.min(1, storm / 60) ** 2 * 0.24, this.audio.currentTime, 0.4);
     this.hum.forEach((h, k) => {
       let v = 0;
       if (sides) {
