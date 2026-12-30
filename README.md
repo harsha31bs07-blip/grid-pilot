@@ -6,7 +6,7 @@ On 30 July the AI only gives advice, half an hour before the blackout, and in ou
 
 An AI should not get that switch without a check. So a second, separate program works out every order again, and only its yes lets an order out. You can try to trick it.
 
-And you can take the AI's place. It is 12:57 on 31 July 2012, the line trips in three minutes: pull the states down with your finger until the guard says yes, then see how much less the AI needs.
+And you can take the AI's place. It is 12:57 on 31 July 2012, the line trips in three minutes: pull the states down with your finger until the guard says yes, then see how close you came to the AI.
 
 | Million people without power at the worst moment | What happened | AI as adviser | AI at the switch |
 | --- | --- | --- | --- |
@@ -23,7 +23,7 @@ People are counted as they live there today. "What happened" comes from the two 
 - **Real cyclones** on today's grid: Fani, Amphan, Yaas and Michaung.
 - **India now.** The live wind forecast for the next three days, and what it can do to the lines.
 - **Your town or state**, in every replay.
-- **Sound**, if you turn it on: the hum of the grid, quieter on the side where lights go out. Everything also works with a keyboard, and calmer if your system asks for less motion.
+- **Sound**, if you turn it on: the hum of the grid, quieter on the side where lights go out. Both days, your turn, the switch and the real cyclones also work with a keyboard, and everything is calmer if your system asks for less motion.
 
 ## How it works
 

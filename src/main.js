@@ -27,7 +27,7 @@ const state = (name) => { document.body.dataset.state = name; document.body.clas
 // ---- one day of July 2012
 function begin(d, mode, day) {
   run = { d, mode, day, t: day.start, far: day.start, playing: true, ended: false, asking: null, hold: 0, orders: [], sent: [], next: 0, later: [], desk: new Desk(G, mode === 'switch' ? 2 : 1), no: false, declined: false, stopped: false, dirty: true, first: true, full: [] };
-  turn = null; line = null; wind = null; focus = null; free = false; $('#turn').replaceChildren(); state('run');
+  turn = null; line = null; wind = null; focus = null; free = false; spot.close(); $('#turn').replaceChildren(); state('run');
   $('#title').textContent = `Blackout, ${DAYS[d].name}`; $('#clock span').textContent = 'Indian time'; $('#find').value = '';
   $('.left strong').textContent = 'What happened'; $('.right strong').textContent = { switch: 'AI at the switch', advice: 'AI as adviser', you: 'You at the switch' }[mode];
   $('#lever').hidden = mode === 'you'; lever.set(mode === 'switch');
@@ -81,7 +81,7 @@ function order(k, p, text) {
 /** The line from Bina trips. The camera goes there, the blackout runs over the land, the camera comes back. */
 function trip() {
   const { d, day, mode } = run, ok = E.holds(d, 1), bina = day.ties.find((t) => t.name.startsWith('Bina-Gwalior')).line, [a, b] = [day.lines[2 * bina], day.lines[2 * bina + 1]].map((i) => grid.buses[i]);
-  run.ok = ok; run.seen = E.seen(d, 1); card(...say.trip(ok, run.seen, day, d, mode)); feel('trip');
+  run.ok = ok; run.gone = run.stopped; run.seen = E.seen(d, 1); card(...say.trip(ok, run.seen, day, d, mode)); feel('trip');
   const lon = (a[2] + b[2]) / 2, lat = (a[3] + b[3]) / 2, move = !calm.matches, begin = move && !free ? 1 : 0.1;
   run.spark = { a: [a[2], a[3]], b: [b[2], b[3]], at: [lon, lat], t: -begin, ok }; wait(begin + 3.2);
   if (!move) return;
@@ -89,13 +89,13 @@ function trip() {
   if (!free && !focus) { map.look({ x: lon, y: lat + 0.6, far: phone.matches ? 15 : 13, tilt: 0.5 }, 0.9); run.later.push({ in: begin + 0.35, go: () => fly(1.7, true) }); }
 }
 function end() {
-  const { d, day, mode, ok, no, declined, stopped, sent } = run, small = phone.matches, [a, b] = (run.peaks = [0, 1].map((s) => Math.max(...run.curve[s]))), where = focus ? ` in ${focus.name}` : '';
+  const { d, day, mode, ok, no, declined, sent } = run, stopped = run.stopped || run.gone, small = phone.matches, [a, b] = (run.peaks = [0, 1].map((s) => Math.max(...run.curve[s]))), where = focus ? ` in ${focus.name}` : '';
   run.ended = true; run.playing = false; run.hold = 0; run.later = []; run.spark = null; run.far = day.start + day.hours * 60; run.t = day.start + STEP * (run.curve[0].indexOf(a) + 1); run.dirty = true; $('#lever').hidden = true;
   document.body.classList.add('ended'); document.body.classList.toggle('lost', !ok && b > a / 2);
   const kept = a < 5e4 ? `The lights stayed on${where}` : `${words(b)} without power${where}, instead of ${words(a)}`;
   const title = ok ? kept : mode === 'you' ? 'The time was over' : no ? 'You did nothing' : declined ? 'You said no' : stopped ? 'You took the switch back' : 'The advice came too late';
   const paper = ['The sheet', () => sheet({ date: DAYS[d].name, orders: sent, use: Object.fromEntries(E.states(d)), place: placeOf })], back = ['Start page', home], buttons = [];
-  let about = say.end({ ...run, small }).map((t, i) => el('p', t, i ? 'dim' : undefined)), pull = null;
+  let about = say.end({ ...run, late: run.gone && !run.stopped, small }).map((t, i) => el('p', t, i ? 'dim' : undefined)), pull = null;
   if (mode === 'you') { about = [compare(run.you), ...about]; buttons.push(ok ? ['Trick the guard', trick, 'yes'] : ['Try again', () => yours(), 'yes'], ...(ok ? [paper] : [['Without the clock', () => yours(false)]]), ok ? ['Again', () => yours()] : back); }
   else if (d === 0) buttons.push(['The next day', () => open(1, 'advice'), 'yes'], ...(sent.length ? [paper] : []), back);
   else if (!ok) { pull = bigLever(); buttons.push(back); }
@@ -117,7 +117,12 @@ function turned(ai) {
   if (!run || run.ended) return;
   run.stopped = !ai; if (ai) run.desk.give(); else run.desk.stop();
   if (run.kind === 'storm') return card(...(ai ? ['The AI is at the switch again', 'The guard checks every order.'] : ['You took the switch back', 'From now on the AI only watches.']));
-  if (ai) { $('.right strong').textContent = 'AI at the switch'; run.handed ||= run.mode === 'advice'; run.mode = 'switch'; }
+  if (ai) {
+    $('.right strong').textContent = 'AI at the switch'; run.handed ||= run.mode === 'advice'; run.mode = 'switch';
+    E.hurry(1, run.far); // what the phone has not reached yet, the switch does at once
+    for (const s of run.sent) if (s.minute + s.takes > run.far) { s.takes = Math.max(0, run.far - s.minute); s.who += ` The switch did the rest at ${clock(run.far)}.`; }
+    curves();
+  }
   if (ai && run.asking) { const { k, p } = run.asking; run.asking = null; run.playing = true; order(k, p, k ? say.more(p, run.day) : say.own(p, run.day)); }
   else if (!ai && run.hold && !run.spark) play();
 }
@@ -142,15 +147,15 @@ function finish(d, day, you) {
 function compare({ plan, ai, seconds, late, clocked }) {
   const box = el('div'), t = el('table', undefined, 'versus'), all = [...new Set([...plan.states, ...ai.states].map((s) => s[0]))], mw = (p, s) => p.states.find((x) => x[0] === s)?.[1] ?? 0, line = (cells, tag = 'td') => { const r = el('tr'); r.append(...cells.map((c) => el(tag, c))); t.append(r); };
   const quick = ai.ms < 1000 ? `${Math.max(1, Math.round(ai.ms))} thousandths of a second` : `${(ai.ms / 1000).toFixed(1)} seconds`, more = Math.round((plan.mw / ai.mw - 1) * 100);
-  box.append(el('p', late ? `The AI needs ${quick} for its order: ${count(ai.mw)} MW. That is why it wants the switch, and why a guard has to watch it.` : `You took off ${count(plan.mw)} MW${clocked ? ` after ${seconds} seconds` : ''}. The AI takes ${count(ai.mw)} MW after ${quick}${more >= 1 ? `, you ${more}% more` : ', the same'}.`));
-  line(['MW off', 'You', 'AI'], 'th'); for (const s of all.sort((x, y) => mw(ai, y) - mw(ai, x)).filter((s) => Math.max(mw(plan, s), mw(ai, s)) > 20)) line([s, late ? '–' : count(mw(plan, s)), count(mw(ai, s))]);
+  box.append(el('p', late ? `The AI needs ${quick} for its order: ${count(ai.mw)} MW. That is why it wants the switch, and why a guard has to watch it.` : `You took off ${count(plan.mw)} MW${clocked ? ` after ${seconds} seconds` : ''}. The AI takes ${count(ai.mw)} MW after ${quick}${more >= 1 ? `, you ${more}% more` : more <= -1 ? `, you ${-more}% less. It stays 5% below every limit, in case a reading is wrong` : ', about the same'}.`));
+  line(['MW off', 'You', 'AI'], 'th'); for (const s of all.sort((x, y) => mw(ai, y) - mw(ai, x)).filter((s) => Math.max(mw(plan, s), mw(ai, s)) >= 1)) line([s, late ? '–' : count(mw(plan, s)), count(mw(ai, s))]);
   box.append(t); return box;
 }
 
 // ---- today's grid: a storm of your own, and the wind of this minute
 function today() { const pairs = E.today(); map.lines(pairs, pairs.filter((_, i) => i % 2).map((_, i) => i)); ways.lines(pairs, grid.lines.map((l) => l[6])); return pairs.length / 2; }
 function empty() { // today's grid, whole
-  run = null; focus = null; line = null; wind = null; free = false; state('draw'); $('#title').textContent = 'The grid of 21 May 2026';
+  run = null; focus = null; line = null; wind = null; free = false; spot.close(); state('draw'); $('#title').textContent = 'The grid of 21 May 2026';
   const all = { served: new Float32Array(map.n).fill(1), full: new Float32Array(today()).fill(0.3) };
   for (const s of [0, 1]) { map.show(s, all.served, all.full, true); map.sides[s].planned = false; }
   split(0); map.look(phone.matches ? { x: 82.3, y: 17, far: 80, tilt: 0.15 } : { x: 84.5, y: 22.4, far: 56, tilt: 0.2 }, calm.matches ? 0 : 1.6);
@@ -171,10 +176,11 @@ function drawing() {
 }
 /** bend: { seed, from } when the way of a running storm was bent; the same luck, another way. */
 function storm(way, name = null, bend = null) {
-  line = null; wind = null; focus = null; free = false; bent = null; today();
+  line = null; wind = null; focus = null; free = false; bent = null; spot.close(); today();
   const next = new StormRun(E, G, way, name, bend?.seed ?? 1 + Math.floor(Math.random() * 1e6), bend?.from);
   if (!next.steps) return drawing();
-  run = next; run.t = 0; run.dirty = true; state('run'); lever.set(true); $('#lever').hidden = false;
+  run = next; run.t = 0; run.dirty = true; state('run'); lever.set(!bend?.stopped);
+  if (bend?.stopped) { run.stopped = true; run.desk.stop(); } // what a human took back stays with the human $('#lever').hidden = false;
   $('#title').textContent = name ? `Cyclone ${name}, today’s grid` : bend?.from ? `Cyclone ${bend.from}, moved by you` : 'Your storm, today’s grid';
   $('.left strong').textContent = 'Nobody at the switch'; $('.right strong').textContent = 'AI at the switch'; $('#clock span').textContent = 'after the start'; $('#find').value = '';
   if (bend) card('The storm takes your way', 'Everything else is the same as before, also the luck.'); else card('Bend its way', 'Take the dotted line and pull it somewhere else. The storm starts again and follows.');
@@ -211,12 +217,13 @@ function evening() {
   const at = (side, t) => copy(E.moment(1, side, t)); return { day, before: at(0, day.start), happened: at(0, day.trip + 5), saved: at(1, day.trip + 5) };
 }
 function stage() {
-  start ??= evening(); const { day } = start; run = null; turn = null; focus = null; line = null; wind = null; free = false; $('#turn').replaceChildren(); card();
+  start ??= evening(); const { day } = start; run = null; turn = null; focus = null; line = null; wind = null; free = false; spot.close(); $('#turn').replaceChildren(); card();
   map.lines(day.lines, day.ties.map((t) => t.line)); for (const s of map.sides) s.planned = false;
 }
 const rest = () => (phone.matches ? 0.44 : 0.7);
 function home() { stage(); state('intro'); map.show(0, start.happened.served, start.happened.full); map.show(1, start.saved.served, start.saved.full); split(rest()); fly(calm.matches ? 0 : 1.6); }
 function play8() {
+  if (calm.matches) return home();
   stage(); map.look(phone.matches ? { x: 82.3, y: 21, far: 74, tilt: 0.2 } : { x: 82, y: 22.4, far: 52, tilt: 0.24 });
   opening = new Opening({ map, ...start, rest: rest(), goes: split, people: (s) => inPlace(map.sides[s].shown), done: () => { opening = null; state('intro'); split(rest()); fly(calm.matches ? 0 : 1.2); } });
 }
@@ -301,7 +308,7 @@ function loop(at) {
   else if (windy || line) paint($('#over'), map, map.panes, { line, bent: bent?.way, run: windy ? run : null, step: Math.min(run?.t ?? 0, (run?.done ?? 1) - 1), seconds });
   if (turn) turn.paint(c, (p) => map.place(p[0], p[1], map.panes[0]), seconds);
   if (run?.spark) spark(c, run.spark);
-  if (spot.now) spot.paint(c, seconds);
+  if (spot.now) spot.paint(c, seconds, run?.full[spot.now.side]);
   if (sound.on) sound.grid(run || turn ? map.sides.map((s) => (turn ? map.sides[1] : s).shown) : null);
   names(); requestAnimationFrame(loop);
 }
@@ -348,13 +355,13 @@ function hands(canvas) {
   };
   const before = (e) => {
     if (line) { on = 'draw'; line = [at(e)]; }
-    else if (turn) { const s = turn.under(at(e)); if (!s) return true; on = 'cord'; card(); turn.grab(s, e.clientY); }
-    else { const n = near(e); if (!n) return false; on = 'bend'; run.playing = false; bent = { ...n, from: at(e, n.pane), old: n.way, way: n.way }; feel('press'); }
+    else if (turn) { const s = turn.under(at(e)); if (!s) return true; on = 'cord'; card(); turn.grab(s, e.clientY, e.pointerId); }
+    else { const n = near(e); if (!n) return false; on = 'bend'; bent = { ...n, played: run.playing, from: at(e, n.pane), old: n.way, way: n.way }; run.playing = false; feel('press'); }
     canvas.setPointerCapture(e.pointerId); return true;
   };
   canvas.addEventListener('pointermove', (e) => {
     if (on === 'draw') { const p = at(e), q = line.at(-1); if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.12) line.push(p); }
-    else if (on === 'cord') turn?.pull(e.clientY);
+    else if (on === 'cord') turn?.pull(e.clientY, e.pointerId);
     else if (on === 'bend') { // the way follows the finger, less and less towards its ends
       const p = at(e, bent.pane), dx = p[0] - bent.from[0], dy = p[1] - bent.from[1], o = bent.old, c = o[bent.i]; bent.moved = Math.hypot(dx, dy);
       bent.way = o.map((q) => { const k = Math.exp(-((Math.hypot(q[0] - c[0], q[1] - c[1]) / 4.5) ** 2)); return [q[0] + dx * k, q[1] + dy * k, ...q.slice(2)]; });
@@ -363,8 +370,8 @@ function hands(canvas) {
   const done = (e) => {
     const was = on; on = null;
     if (was === 'draw') { let far = 0; for (let i = 1; i < line.length; i++) far += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]); if (far > LONG && e.type === 'pointerup') storm({ line }); else line = []; }
-    else if (was === 'cord') turn?.drop();
-    else if (was === 'bend') { const { way, moved = 0 } = bent, from = run.name ?? run.movedFrom, seed = run.seed, key = run.way.line ? 'line' : 'points'; bent = null; if (moved > 0.25 && e.type === 'pointerup') { feel('snap'); storm({ [key]: way }, null, { seed, from }); } else { run.playing = true; button(); } }
+    else if (was === 'cord') turn?.drop(e.pointerId);
+    else if (was === 'bend') { const { way, moved = 0, played } = bent, stopped = run.stopped, from = run.name ?? run.movedFrom, seed = run.seed, key = run.way.line ? 'line' : 'points'; bent = null; if (moved > 0.25 && e.type === 'pointerup') { feel('snap'); storm({ [key]: way }, null, { seed, from, stopped }); } else { run.playing = played; button(); } }
   };
   canvas.addEventListener('pointerup', done); canvas.addEventListener('pointercancel', done);
   return before;

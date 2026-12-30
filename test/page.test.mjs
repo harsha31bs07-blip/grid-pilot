@@ -82,3 +82,25 @@ test('from a town back to a power station: the way follows the power and never t
   for (let i = 0; i < grid.buses.length; i += 7) { const w = ways.back(i, full); assert.equal(new Set(w.places).size, w.places.length); assert.equal(w.places.length, w.lines.length + 1); found += !!w.station; assert.doesNotMatch(ways.tell(w, true), /undefined|NaN/); }
   assert.ok(found / (grid.buses.length / 7) > 0.5, `${found}`); assert.equal(named('PANIPAT TPS'), 'Panipat');
 });
+test('the switch does at once what the phone has not reached yet, and the guard gets the true picture', () => {
+  const day = E.day(1), off = (t) => E.moment(1, 1, t).dark; E.clear(1); E.plan(1, 0); E.send(1, 0, day.first, 30);
+  const early = off(day.first + 10), full = early * 3, most = off(day.last); assert.ok(Math.abs(most - full * 0.9) < 10); // 27 of 30 minutes
+  E.hurry(1, day.last); assert.ok(Math.abs(off(day.first + 10) - early) < 10); assert.ok(Math.abs(off(day.last) - full) < 10); // nothing changes before, all is done after
+  const p = E.plan(1, 1); E.send(1, 1, day.last, 0); assert.ok(E.holds(1, 1)); assert.ok(p.before[1] > 1); E.hurry(1, day.last); assert.ok(E.holds(1, 1));
+});
+test('by hand the same ten percent count as for the AI, and nobody is told "the same" who did better', () => {
+  E.day(1); E.clear(1); const { f, ok } = byHand([['Uttar Pradesh', 0.09], ['Punjab', 0.2], ['Rajasthan', 0.03], ['Haryana', 0.2]]); assert.ok(ok); assert.equal(new Desk(G).send(f).sent, false); // so the page asks the desk
+  const less = byHand([['Punjab', 0.05], ['Haryana', 0.2], ['Delhi', 0.2]]), ai = E.plan(1, 2); assert.ok(less.ok && less.p.mw < ai.mw); assert.equal(R.spare, 0.05); // the AI keeps five percent in reserve, a human need not
+});
+test('small cuts keep their true share on the sheet', () => { E.day(1); const { p } = byHand([['Himachal Pradesh', 0.0020833]]), use = Object.fromEntries(E.states(1)), [s, mw] = p.states[0]; assert.equal(((100 * mw) / use[s]).toFixed(1), '0.2'); });
+test('a line that had tripped before the last reading is not drawn as if it were there', () => { const day = E.day(1), gone = day.ties.filter((t) => t.last === null); assert.ok(gone.length); const { full } = E.moment(1, 0, day.last); for (const t of gone) assert.ok(full[t.line] < -9); });
+test('in 2012 no light comes from a solar park, and the south is another grid', () => {
+  const grid = JSON.parse(file('india.json')), day = E.day(1), ways = new Ways(grid); ways.lines(day.lines, day.limits); const full = E.moment(1, 0, 0).full;
+  for (let i = 0; i < grid.buses.length; i++) { const w = ways.back(i, full, true); if (w.station) assert.ok(['coal', 'gas', 'hydro', 'nuclear', 'biomass', 'oil'].includes(w.station[1]), w.station[1]); if (['Telangana', 'Kerala'].includes(grid.buses[i][4])) assert.match(ways.tell(w, true), /a grid of its own/); }
+});
+test('the last card has words for every way a day can go', () => {
+  for (const d of [0, 1]) for (const mode of ['advice', 'switch', 'you']) for (const ok of [true, false]) for (const gone of [true, false]) for (const orders of [[], [0], [0, 1]]) for (const stopped of [true, false]) {
+    const last = orders.length || (d && !gone && mode === 'advice') ? { mw: 473 } : undefined; if (!ok && !last && !gone && !stopped && mode !== 'you') continue; // this cannot happen
+    const text = say.end({ ok, mode, stopped, late: gone && !stopped, orders, last, seen: { normal: 1.1, after: 0.9 }, day: E.day(d), d }).join(' '); assert.doesNotMatch(text, /undefined|NaN/);
+  }
+});

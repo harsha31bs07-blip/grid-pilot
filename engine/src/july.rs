@@ -258,6 +258,7 @@ impl Day {
             if self.flow.on[x.line] && (minute < self.trip || served[self.flow.a[x.line]].min(served[self.flow.b[x.line]]) > 0.5) { full[x.line] = x.first + (x.last.unwrap_or(x.first) - x.first) * k + self.change(when, t, &now); }
         }
         for (f, l) in full.iter_mut().zip(&self.limit) { *f /= l; } // with its sign: from a to b, or back
+        if when == LAST { for t in self.ties.iter().filter(|t| t.last.is_none()) { full[t.line] = LOST; } } // tripped before the last reading
         if dark { for t in self.ties.iter().filter(|t| t.name == "Bina-Gwalior") { full[t.line] = LOST; } } // the line that tripped
         for i in 0..self.flow.m { self.flow.set(i, true); }
         self.people.iter().zip(served).map(|(p, s)| p * (1.0 - *s)).sum()

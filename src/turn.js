@@ -4,6 +4,7 @@ import { feel } from './sound.js';
 import { hold } from './press.js';
 import { count, words } from './story.js';
 import { CAP, VERDICT } from './guard.js';
+import { Desk } from './desk.js';
 
 export const PLACE = 0.2; // no place gives more than a fifth, the same rule as for the AI
 const PULL = 96; // px of cord for that fifth
@@ -43,9 +44,9 @@ export class Turn {
       const c = (s.cord = el('div', undefined, 'cord')); c.tabIndex = 0; c.setAttribute('role', 'slider'); c.setAttribute('aria-label', `Power taken off ${s.name}`); c.setAttribute('aria-valuemin', 0); c.setAttribute('aria-valuemax', 20);
       s.text = el('b', s.name); s.sub = el('small', ''); s.rope = el('i'); s.knob = el('em');
       const label = el('span'); label.append(s.text, s.sub); c.append(label, s.rope, s.knob); this.cords.append(c);
-      c.addEventListener('pointerdown', (e) => { e.preventDefault(); c.setPointerCapture(e.pointerId); this.grab(s, e.clientY); });
-      c.addEventListener('pointermove', (e) => { if (c.hasPointerCapture(e.pointerId)) this.pull(e.clientY); });
-      c.addEventListener('pointerup', () => this.drop()); c.addEventListener('pointercancel', () => this.drop());
+      c.addEventListener('pointerdown', (e) => { e.preventDefault(); c.setPointerCapture(e.pointerId); this.grab(s, e.clientY, e.pointerId); });
+      c.addEventListener('pointermove', (e) => this.pull(e.clientY, e.pointerId));
+      c.addEventListener('pointerup', (e) => this.drop(e.pointerId)); c.addEventListener('pointercancel', (e) => this.drop(e.pointerId));
       c.addEventListener('pointerenter', () => { this.hover = s; }); c.addEventListener('pointerleave', () => { this.hover = null; });
       c.addEventListener('keydown', (e) => {
         const step = { ArrowDown: 0.01, ArrowRight: 0.01, ArrowUp: -0.01, ArrowLeft: -0.01, PageDown: 0.05, PageUp: -0.05 }[e.key];
@@ -57,7 +58,7 @@ export class Turn {
     this.gauge = el('div', undefined, 'gauge'); this.gauge.setAttribute('aria-hidden', 'true'); this.fill = el('i'); this.gauge.append(this.fill, el('span', '100%'));
     this.verdict = el('p', '', 'verdict'); this.verdict.setAttribute('role', 'status'); this.sum = el('p', '', 'dim');
     this.open = hold('Hold to open the switches', () => this.finish(true)); this.open.disabled = true;
-    const quit = el('button', 'Leave'); quit.type = 'button'; quit.onclick = leave;
+    const quit = el('button', 'Leave'); quit.type = 'button'; quit.onclick = () => { this.over = true; leave(); };
     const row = el('div', undefined, 'row'); row.append(this.open, quit); this.panel.append(this.verdict, this.gauge, this.sum, row);
     this.panel.hidden = true; box.replaceChildren(this.cords, this.panel);
   }
@@ -66,17 +67,18 @@ export class Turn {
   ready() { if (this.panel.hidden) this.cords.querySelector('.cord')?.focus({ preventScroll: true }); this.panel.hidden = false; }
   /** The clock begins with the first pull. */
   start() { this.ready(); if (!this.going) { this.going = true; this.begun = performance.now(); } }
-  grab(s, y) { if (this.over) return; this.start(); this.held = { s, y, share: s.share, tick: 0 }; s.cord.classList.add('held'); feel('press'); }
-  pull(y) {
+  /** One finger, one state: a second finger has to wait. */
+  grab(s, y, finger) { if (this.over || this.held) return; this.start(); this.held = { s, y, finger, share: s.share, tick: 0 }; s.cord.classList.add('held'); feel('press'); }
+  pull(y, finger) {
     const h = this.held;
-    if (!h) return;
+    if (!h || h.finger !== finger) return;
     const want = h.share + ((y - h.y) / PULL) * PLACE;
     h.s.slack = want > PLACE ? Math.min(16, ((want - PLACE) / PLACE) * PULL * 0.2) : 0; // the end of the cord
     this.give(h.s, want);
     const tick = Math.round(h.s.share * 100);
     if (tick !== h.tick) { h.tick = tick; feel('tick'); }
   }
-  drop() { const h = this.held; if (!h) return; this.held = null; h.s.slack = 0; h.s.cord.classList.remove('held'); this.dirty = true; }
+  drop(finger) { const h = this.held; if (!h || h.finger !== finger) return; this.held = null; h.s.slack = 0; h.s.cord.classList.remove('held'); this.dirty = true; }
   give(s, share) { const to = Math.min(PLACE, Math.max(0, share)); if (Math.abs(to - s.share) < 1e-4 && !s.slack) return; s.share = to; this.dirty = true; }
   /** The state under a point of the map, for a finger that lands beside a cord. */
   under(point) { return this.states.find((s) => (this.land[s.name] ?? []).some((ring) => inside(ring, point))) ?? null; }
@@ -85,11 +87,11 @@ export class Turn {
     const { E, G, states } = this;
     this.dirty = false;
     const plan = (this.plan = E.hand(DAY, states.map((s) => [s.name, s.share]))), facts = (this.facts = E.facts(DAY, HAND, plan)), verdict = G.check(facts), worst = (this.worst = tight(facts));
-    const was = this.ok; this.ok = verdict[0] === VERDICT.ok; if (this.ok && !was && this.going) feel('yes');
+    const was = this.ok; this.ok = verdict[0] === VERDICT.ok && new Desk(G).send(facts).sent; /* the desk counts whole percents, as it does for the AI */ if (this.ok && !was && this.going) feel('yes');
     this.moment = E.moment(DAY, 1, this.day.last); this.map.show(1, this.moment.served, this.moment.full); this.map.sides[1].planned = true;
     const line = place(plan.lines[worst.line]), lost = worst.lost >= 0 ? place(plan.lines[worst.lost]) : '', full = Math.round(worst.full * 100), same = lost === line;
     this.hot = worst.full <= 1.0005 ? null : { line: this.day.ties[plan.ties[worst.line]].line, lost: worst.lost >= 0 ? this.day.ties[plan.ties[worst.lost]].line : -1, text: `${full}%` };
-    this.verdict.textContent = verdict[0] === VERDICT.cap ? `The guard says no: ${(plan.share * 100).toFixed(1)}% of the north would be off. It allows ${CAP}%.` : this.ok ? 'The guard says yes. The grid can lose any one line.' : `The guard says no: ${line} would be at ${full}%${lost ? ` if ${same ? 'its twin' : lost} fails` : ''}.`;
+    this.verdict.textContent = verdict[0] === VERDICT.cap || (verdict[0] === VERDICT.ok && !this.ok) ? `The guard says no: more than ${CAP}% of the north would be off.` : this.ok ? 'The guard says yes. The grid can lose any one line.' : `The guard says no: ${line} would be at ${full}%${lost ? ` if ${same ? 'its twin' : lost} fails` : ''}.`;
     this.verdict.className = `verdict ${this.ok ? 'yes' : 'no'}`;
     this.fill.style.transform = `scaleX(${Math.min(1, worst.full / 2.2)})`; this.gauge.className = `gauge ${worst.full <= 1.0005 ? 'yes' : 'no'}`;
     this.sum.textContent = plan.mw < 1 ? 'Nothing is off yet.' : `${count(plan.mw)} MW off, ${(plan.share * 100).toFixed(1)}% of the north. ${words(this.moment.dark)} people in the dark by turns.`;

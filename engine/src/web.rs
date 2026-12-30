@@ -2,7 +2,7 @@
 use crate::{json::Json, july::*};
 use std::{cell::RefCell, fmt::Write};
 
-struct World { india: Json, days: Vec<Day>, orders: Vec<[Option<Order>; 4]>, sides: [Vec<(f64, f64, usize)>; 2], state: Vec<String>, served: Vec<f64>, full: Vec<f64>, facts: Vec<f64>, text: String }
+struct World { india: Json, days: Vec<Day>, orders: Vec<[Option<Order>; 4]>, sides: [Vec<Sent>; 2], state: Vec<String>, served: Vec<f64>, full: Vec<f64>, facts: Vec<f64>, text: String }
 thread_local!(static WORLD: RefCell<Option<World>> = const { RefCell::new(None) });
 fn with<T>(f: impl FnOnce(&mut World) -> T) -> T { WORLD.with(|w| f(w.borrow_mut().as_mut().expect("load first"))) }
 
@@ -105,7 +105,7 @@ impl World {
         let t = &mut self.text;
         t.clear();
         write!(t, "{{\"mw\":{},\"all\":{},\"share\":{},\"over\":{},\"before\":[{},{}],\"now\":[{},{}],\"agra\":{:.0},\"states\":[", o.cut.mw(), all.mw(), all.mw() / day.north, o.over, before.0, before.1, now.0, now.1, read[agra].unwrap_or(0.0)).unwrap();
-        for (i, (s, x)) in states.iter().filter(|s| s.1 > 1.0).enumerate() { write!(t, "{}[\"{s}\",{x:.0}]", if i > 0 { "," } else { "" }).unwrap(); }
+        for (i, (s, x)) in states.iter().filter(|s| s.1 > 1.0).enumerate() { write!(t, "{}[\"{s}\",{x:.2}]", if i > 0 { "," } else { "" }).unwrap(); }
         write!(t, "],\"lines\":[").unwrap();
         for (i, &x) in o.ties.iter().enumerate() { write!(t, "{}\"{} {}\"", if i > 0 { "," } else { "" }, day.ties[x].name, day.ties[x].circuit).unwrap(); }
         write!(t, "],\"ties\":{:?},\"places\":[", o.ties).unwrap();
@@ -130,18 +130,31 @@ pub extern "C" fn facts_at() -> *const f64 { with(|w| w.facts.as_ptr()) }
 pub extern "C" fn clear(side: usize) { with(|w| w.sides[side].clear()) }
 /// Order k is carried out on a side from this minute on, and takes so many minutes until it is done.
 #[no_mangle]
-pub extern "C" fn send(side: usize, k: usize, minute: f64, takes: f64) { with(|w| w.sides[side].push((minute, takes, k))) }
+pub extern "C" fn send(side: usize, k: usize, minute: f64, takes: f64) { with(|w| w.sides[side].push((minute, takes, k, 1.0))) }
+/// Everything on a side that is still under way at this minute is done at once. An order that is half done becomes two: what is done, as slowly as it was, and the rest.
+#[no_mangle]
+pub extern "C" fn hurry(side: usize, minute: f64) { with(|w| {
+    let all = std::mem::take(&mut w.sides[side]);
+    for (start, takes, k, part) in all {
+        if start + takes <= minute { w.sides[side].push((start, takes, k, part)); continue; }
+        let done = ((minute - start) / takes).max(0.0);
+        if done > 0.0 { w.sides[side].push((start, minute - start, k, part * done)); }
+        w.sides[side].push((minute.max(start), 0.0, k, part * (1.0 - done)));
+    }
+}) }
 
-fn cuts<'a>(orders: &'a [Option<Order>; 4], side: &[(f64, f64, usize)]) -> Vec<(f64, f64, &'a Cut)> { side.iter().filter_map(|s| orders[s.2].as_ref().map(|o| (s.0, s.1, &o.cut))).collect() }
+type Sent = (f64, f64, usize, f64); // the minute, how long it takes, which order, which part of it
+fn cuts(orders: &[Option<Order>; 4], side: &[Sent]) -> Vec<(f64, f64, Cut)> { side.iter().filter_map(|s| orders[s.2].as_ref().map(|o| (s.0, s.1, o.cut.part(s.3)))).collect() }
+fn refs(all: &[(f64, f64, Cut)]) -> Vec<(f64, f64, &Cut)> { all.iter().map(|s| (s.0, s.1, &s.2)).collect() }
 /// Could the grid of this side lose a line at the moment of the trip?
 #[no_mangle]
-pub extern "C" fn holds(d: usize, side: usize) -> u32 { with(|w| w.days[d].holds(&cuts(&w.orders[d], &w.sides[side])) as u32) }
+pub extern "C" fn holds(d: usize, side: usize) -> u32 { with(|w| w.days[d].holds(&refs(&cuts(&w.orders[d], &w.sides[side]))) as u32) }
 /// That moment, looked at afterwards with the last readings: how full the fullest line is (of its normal limit; after a loss, of what it stands for a short time),
 /// and what the line from Bina carried and would carry on this side.
 #[no_mangle]
 pub extern "C" fn seen(d: usize, side: usize) { with(|w| {
     let day = &w.days[d];
-    let c = day.sent(&cuts(&w.orders[d], &w.sides[side]));
+    let c = day.sent(&refs(&cuts(&w.orders[d], &w.sides[side])));
     let (x, t) = (day.worst(LAST, &day.read(LAST), &c), day.ties.iter().position(|t| t.name == "Bina-Gwalior").unwrap_or(0));
     let bina = day.ties[t].last.unwrap_or(0.0);
     w.text.clear();
@@ -152,7 +165,7 @@ pub extern "C" fn seen(d: usize, side: usize) { with(|w| {
 pub extern "C" fn moment(d: usize, side: usize, minute: f64) -> f64 { with(|w| {
     let c = cuts(&w.orders[d], &w.sides[side]);
     let m = w.days[d].flow.m;
-    w.days[d].moment(&c, minute, &mut w.served, &mut w.full[..m])
+    w.days[d].moment(&refs(&c), minute, &mut w.served, &mut w.full[..m])
 }) }
 #[no_mangle]
 pub extern "C" fn served_at() -> *const f64 { with(|w| w.served.as_ptr()) }

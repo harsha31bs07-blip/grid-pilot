@@ -12,7 +12,7 @@ export function hold(text, go, cls = 'yes', seconds = 1) {
     fill.style.transition = 'none'; fill.style.transform = 'scaleX(0)'; fill.getBoundingClientRect(); // from empty, every time
     fill.style.transition = `transform ${seconds}s linear`; fill.style.transform = 'scaleX(1)';
     button.classList.add('held'); feel('press');
-    timer = setTimeout(() => { timer = 0; button.classList.remove('held'); feel('yes'); go(); }, seconds * 1000);
+    timer = setTimeout(() => { timer = 0; button.classList.remove('held'); if (!button.isConnected || button.disabled) return; feel('yes'); go(); } /* a button that is gone decides nothing */, seconds * 1000);
   };
   const cancel = (short = true) => {
     if (!timer) return;

@@ -19,6 +19,8 @@ export async function engine(files) {
     facts(d, k, { homes, total, already }) { return facts({ homes, total, already }, (i) => e.facts(d, k, i), e.facts_at); },
     clear: (side) => e.clear(side),
     send: (side, k, minute, takes) => e.send(side, k, minute, takes),
+    /** Everything that a phone call has not reached by this minute happens at once. */
+    hurry: (side, minute) => e.hurry(side, minute),
     holds: (d, side) => !!e.holds(d, side),
     /** The moment of the trip, looked at afterwards: how full the fullest line is (normal; after the loss of another), and the line from Bina without and with the cuts. */
     seen(d, side) { e.seen(d, side); return text(); },

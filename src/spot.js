@@ -11,17 +11,22 @@ export class Spot {
     for (const t of this.towns) { const [u, v, ok] = this.map.place(t[2], t[3], pane); if (!ok) continue; const far = Math.hypot(u - x, v - y) - Math.min(9, t[4] / 8e5); if (far < least) { least = far; best = t; } }
     return best;
   }
+  /** past: a day of 2012. full: how full every line is, with its sign. */
   open(town, pane, full, past, only) {
     const box = $('#spot'), [main] = [...town[5]].sort((a, b) => b[1] - a[1])[0];
-    this.now = { town, side: pane.side, way: this.ways.back(main, full), power: null };
+    this.now = { town, side: pane.side, main, past, way: this.ways.back(main, full, past), power: null };
     this.line = el('p'); const b = el('button', 'Count only this place'); b.type = 'button'; b.onclick = () => { this.close(); only(town); };
-    box.replaceChildren(el('h3', town[0]), el('small', `${town[1]}, ${count(Math.round(town[4] / 1000) * 1000)} people`), this.line, el('p', this.ways.tell(this.now.way, past), 'dim'), b);
+    box.replaceChildren(el('h3', town[0]), el('small', `${town[1]}, ${count(Math.round(town[4] / 1000) * 1000)} people`), this.line, (this.text = el('p', this.ways.tell(this.now.way, past), 'dim')), b);
     box.hidden = false;
   }
   close() { this.now = null; $('#spot').hidden = true; }
   power() { const { town, side } = this.now, lit = this.map.sides[side].shown; return town[5].reduce((s, [i, k]) => s + k * lit[i], 0); }
   /** Every picture: the box stays beside its town. */
-  paint(c, seconds) {
+  paint(c, seconds, full) {
+    if (full && full !== this.now.full) { // the power may take another way by now; without power the last way stays, as the one that is missing
+      const { main, past } = this.now, way = this.ways.back(main, full, past); this.now.full = full;
+      if ((way.lines.length || way.station) && way.places.join() !== this.now.way.places.join()) { this.now.way = way; this.text.textContent = this.ways.tell(way, past); }
+    }
     const { town, side, way } = this.now, pane = this.map.panes.find((p) => p.side === side);
     if (!pane) return this.close();
     const power = Math.round(this.power() * 100), box = $('#spot'), at = (p) => this.map.place(p[0], p[1], pane), [x, y, ok] = at([town[2], town[3]]), W = innerWidth, H = innerHeight;

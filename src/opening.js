@@ -1,5 +1,5 @@
 // The first eight seconds: the same evening twice. The blackout runs over the left half, the right half stays lit, then the line between them moves.
-import { $, calm, cap } from './page.js';
+import { $, cap } from './page.js';
 const LENGTH = 8, DARK = 1.2, ease = (a, b, t) => { const k = cap((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 
 export class Opening {
@@ -9,7 +9,6 @@ export class Opening {
     for (const s of [0, 1]) map.show(s, before.served, before.full, true);
     document.body.dataset.state = 'opening'; goes(0.5);
     this.skip = () => this.end(); addEventListener('pointerdown', this.skip); addEventListener('keydown', this.skip);
-    if (calm.matches) this.end();
   }
   step(dt) {
     this.t += dt;
