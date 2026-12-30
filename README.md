@@ -6,6 +6,8 @@ On 30 July the AI only gives advice, half an hour before the blackout, and in ou
 
 An AI should not get that switch without a check. So a second, separate program works out every order again, and only its yes lets an order out. You can try to trick it.
 
+And you can take the AI's place. It is 12:57 on 31 July 2012, the line trips in three minutes: pull the states down with your finger until the guard says yes, then see how much less the AI needs.
+
 | Million people without power at the worst moment | What happened | AI as adviser | AI at the switch |
 | --- | --- | --- | --- |
 | 30 July 2012 | 436 | 26 | 26 |
@@ -15,10 +17,13 @@ People are counted as they live there today. "What happened" comes from the two 
 
 ## More to try
 
-- **Draw your own storm.** Draw a line across India with your finger. A cyclone follows it over today's grid, towers fall, and overloaded lines fail one after another. On the other side the AI moves power between stations and cuts by turns, and the guard checks each order. Everything is worked out while the storm moves.
+- **Touch the map.** Drag it, pinch it, tap a town: has it power, and which lines lead back to a power station? Slide the time. Pull the switch over to the AI, or back, at any moment.
+- **Take the order with you** as a sheet for the control room, to print or as a table: how much, in which state, by when, and what the guard worked out for the fullest lines.
+- **Draw your own storm.** Draw a line across India with your finger. A cyclone follows it over today's grid, towers fall, and overloaded lines fail one after another. Then take its path and bend it. On the other side the AI moves power between stations and cuts by turns, and the guard checks each order. Everything is worked out while the storm moves.
 - **Real cyclones** on today's grid: Fani, Amphan, Yaas and Michaung.
 - **India now.** The live wind forecast for the next three days, and what it can do to the lines.
 - **Your town or state**, in every replay.
+- **Sound**, if you turn it on: the hum of the grid, quieter on the side where lights go out. Everything also works with a keyboard, and calmer if your system asks for less motion.
 
 ## How it works
 
@@ -61,4 +66,4 @@ It was built with Claude Code by one student.
 - Lines, substations, power stations: © OpenStreetMap contributors (ODbL). Power stations and demand: Central Electricity Authority.
 - Cyclones: IBTrACS v04r01, from the best tracks of the India Meteorological Department and others. Wind forecast: Open-Meteo (CC BY 4.0).
 - People: WorldPop (CC BY 4.0). Towns: GeoNames (CC BY 4.0). Borders: DataMeet (CC BY 4.0). Neighbours: Natural Earth.
-- Font: Anek Latin (OFL).
+- Font: Anek Latin (OFL). The switch sounds were rendered with earshot from public-domain recordings; the hum is worked out in the browser.
