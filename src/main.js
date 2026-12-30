@@ -56,7 +56,8 @@ function last() {
   run.last = p;
   if (mode === 'advice') ask(LATER, p, say.late(p, day)); else order(LATER, p, say.more(p, day));
 }
-const minute = (k) => (k ? run.day.last : run.day.first);
+/** When an order goes out: at the reading that it is made from, or later if the switch came later. */
+const minute = (k) => Math.max(k ? run.day.last : run.day.first, k ? run.far : 0);
 function go(k, p, takes, who) { E.send(1, k, minute(k), takes); run.orders.push(k); run.sent.push({ plan: p, facts: E.facts(run.d, k, p), minute: minute(k), takes, who }); run.no = false; }
 /** The adviser: a human holds the button, the guard checks it as well, and then somebody has to make the phone calls. */
 function ask(k, p, text) {
@@ -117,13 +118,16 @@ function turned(ai) {
   if (!run || run.ended) return;
   run.stopped = !ai; if (ai) run.desk.give(); else run.desk.stop();
   if (run.kind === 'storm') return card(...(ai ? ['The AI is at the switch again', 'The guard checks every order.'] : ['You took the switch back', 'From now on the AI only watches.']));
-  if (ai) {
+  let rest = false;
+  if (ai && run.ok === undefined) { // once the line has tripped, no switch changes what happened
     $('.right strong').textContent = 'AI at the switch'; run.handed ||= run.mode === 'advice'; run.mode = 'switch';
     E.hurry(1, run.far); // what the phone has not reached yet, the switch does at once
-    for (const s of run.sent) if (s.minute + s.takes > run.far) { s.takes = Math.max(0, run.far - s.minute); s.who += ` The switch did the rest at ${clock(run.far)}.`; }
+    for (const s of run.sent) if (s.minute + s.takes > run.far) { rest = true; s.takes = Math.max(0, run.far - s.minute); s.who += ` The switch did the rest at ${clock(run.far)}.`; }
     curves();
   }
   if (ai && run.asking) { const { k, p } = run.asking; run.asking = null; run.playing = true; order(k, p, k ? say.more(p, run.day) : say.own(p, run.day)); }
+  else if (ai && run.ok === undefined && run.next > 0 && run.events[run.next]?.go === trip && !run.orders.some((k) => k !== 0)) last(); // the last reading is already in
+  else if (rest) { card('The switch does the rest', 'What the phone had not reached yet goes off now.'); wait(3); }
   else if (!ai && run.hold && !run.spark) play();
 }
 
@@ -180,7 +184,8 @@ function storm(way, name = null, bend = null) {
   const next = new StormRun(E, G, way, name, bend?.seed ?? 1 + Math.floor(Math.random() * 1e6), bend?.from);
   if (!next.steps) return drawing();
   run = next; run.t = 0; run.dirty = true; state('run'); lever.set(!bend?.stopped);
-  if (bend?.stopped) { run.stopped = true; run.desk.stop(); } // what a human took back stays with the human $('#lever').hidden = false;
+  if (bend?.stopped) { run.stopped = true; run.desk.stop(); }
+  $('#lever').hidden = false;
   $('#title').textContent = name ? `Cyclone ${name}, today’s grid` : bend?.from ? `Cyclone ${bend.from}, moved by you` : 'Your storm, today’s grid';
   $('.left strong').textContent = 'Nobody at the switch'; $('.right strong').textContent = 'AI at the switch'; $('#clock span').textContent = 'after the start'; $('#find').value = '';
   if (bend) card('The storm takes your way', 'Everything else is the same as before, also the luck.'); else card('Bend its way', 'Take the dotted line and pull it somewhere else. The storm starts again and follows.');
@@ -347,19 +352,21 @@ function trick() { E.plan(1, 0); const p = E.plan(1, LATER); guardPage($('#guard
 // ---- the finger on the map
 /** Things that take the finger before the map itself moves: drawing a storm, bending its way, pulling on a state. */
 function hands(canvas) {
-  const at = (e, pane = map.panes[0]) => map.under(e.clientX, e.clientY, pane); let on = null;
+  const at = (e, pane = map.panes[0]) => map.under(e.clientX, e.clientY, pane); let on = null, finger = null;
   const near = (e) => { // the way of the storm under the finger
     if (run?.kind !== 'storm' || run.ended) return null;
     for (const pane of map.panes) { const way = run.way.line ?? run.way.points; let best = 26, i = -1; way.forEach((p, k) => { const [x, y] = map.place(p[0], p[1], pane), far = Math.hypot(x - e.clientX, y - e.clientY); if (far < best && e.clientX >= pane.x * innerWidth && e.clientX <= (pane.x + pane.w) * innerWidth && e.clientY >= pane.y * innerHeight && e.clientY <= (pane.y + pane.h) * innerHeight) { best = far; i = k; } }); if (i >= 0) return { way, i, pane }; }
     return null;
   };
   const before = (e) => {
+    if (on) return true; // one finger at a time
     if (line) { on = 'draw'; line = [at(e)]; }
     else if (turn) { const s = turn.under(at(e)); if (!s) return true; on = 'cord'; card(); turn.grab(s, e.clientY, e.pointerId); }
     else { const n = near(e); if (!n) return false; on = 'bend'; bent = { ...n, played: run.playing, from: at(e, n.pane), old: n.way, way: n.way }; run.playing = false; feel('press'); }
-    canvas.setPointerCapture(e.pointerId); return true;
+    finger = e.pointerId; canvas.setPointerCapture(finger); return true;
   };
   canvas.addEventListener('pointermove', (e) => {
+    if (on && e.pointerId !== finger) return;
     if (on === 'draw') { const p = at(e), q = line.at(-1); if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.12) line.push(p); }
     else if (on === 'cord') turn?.pull(e.clientY, e.pointerId);
     else if (on === 'bend') { // the way follows the finger, less and less towards its ends
@@ -368,6 +375,7 @@ function hands(canvas) {
     } else if (!e.buttons && e.pointerType === 'mouse') { const s = turn?.under(at(e)); if (turn) turn.hover = s; canvas.style.cursor = turn ? (s ? 'ns-resize' : '') : near(e) ? 'move' : ''; }
   });
   const done = (e) => {
+    if (on && e.pointerId !== finger) return;
     const was = on; on = null;
     if (was === 'draw') { let far = 0; for (let i = 1; i < line.length; i++) far += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]); if (far > LONG && e.type === 'pointerup') storm({ line }); else line = []; }
     else if (was === 'cord') turn?.drop(e.pointerId);

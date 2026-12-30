@@ -14,16 +14,17 @@ export class Spot {
   /** past: a day of 2012. full: how full every line is, with its sign. */
   open(town, pane, full, past, only) {
     const box = $('#spot'), [main] = [...town[5]].sort((a, b) => b[1] - a[1])[0];
-    this.now = { town, side: pane.side, main, past, way: this.ways.back(main, full, past), power: null };
+    this.now = { town, side: pane.side, main, past, way: null, power: null }; const lit = this.power('goal') > 0.03; this.now.way = lit ? this.ways.back(main, full, past) : { places: [main], lines: [], station: null };
     this.line = el('p'); const b = el('button', 'Count only this place'); b.type = 'button'; b.onclick = () => { this.close(); only(town); };
     box.replaceChildren(el('h3', town[0]), el('small', `${town[1]}, ${count(Math.round(town[4] / 1000) * 1000)} people`), this.line, (this.text = el('p', this.ways.tell(this.now.way, past), 'dim')), b);
     box.hidden = false;
   }
   close() { this.now = null; $('#spot').hidden = true; }
-  power() { const { town, side } = this.now, lit = this.map.sides[side].shown; return town[5].reduce((s, [i, k]) => s + k * lit[i], 0); }
+  /** The share of the homes with power: as the lights are now, or as they will be when they have stopped fading. */
+  power(which = 'shown') { const { town, side } = this.now, lit = this.map.sides[side][which]; return town[5].reduce((s, [i, k]) => s + k * lit[i], 0); }
   /** Every picture: the box stays beside its town. */
   paint(c, seconds, full) {
-    if (full && full !== this.now.full) { // the power may take another way by now; without power the last way stays, as the one that is missing
+    if (full && full !== this.now.full && this.power('goal') > 0.03) { // the power may take another way by now; without power the last way stays, as the one that is missing
       const { main, past } = this.now, way = this.ways.back(main, full, past); this.now.full = full;
       if ((way.lines.length || way.station) && way.places.join() !== this.now.way.places.join()) { this.now.way = way; this.text.textContent = this.ways.tell(way, past); }
     }

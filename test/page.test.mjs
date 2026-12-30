@@ -104,3 +104,4 @@ test('the last card has words for every way a day can go', () => {
     const text = say.end({ ok, mode, stopped, late: gone && !stopped, orders, last, seen: { normal: 1.1, after: 0.9 }, day: E.day(d), d }).join(' '); assert.doesNotMatch(text, /undefined|NaN/);
   }
 });
+test('exactly ten percent is allowed, for the AI and for a human', () => { const states = (E.day(1), E.states(1).map((s) => s[0])); for (const share of [0.1, 0.05 + 0.05, 0.03 + 0.07]) assert.ok(new Desk(G).send(byHand(states.map((s) => [s, share])).f).sent); });

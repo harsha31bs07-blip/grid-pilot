@@ -19,7 +19,7 @@ export class Desk {
   send(facts, yes = false) {
     const off = Math.ceil((facts.already * CAP) / facts.total - 1e-6); while (open(this.state).used > off) this.act(DO.over); // what is on again counts no more
     const before = open(this.state).used, mw = facts.order.slice(0, facts.homes).reduce((s, x) => s + x, 0);
-    this.act(DO.reading); this.act(DO.propose + Math.max(1, Math.ceil((mw * CAP) / facts.total)));
+    this.act(DO.reading); this.act(DO.propose + Math.max(1, Math.ceil((mw * CAP) / facts.total - 1e-6)));
     const start = performance.now(), [verdict] = this.g.check(facts), ms = took(start);
     this.act(verdict === VERDICT.ok ? DO.pass : DO.fail); if (yes) this.act(DO.yes); this.act(DO.send);
     return { sent: open(this.state).used > before, off: Math.round(((facts.already + mw) * CAP) / facts.total), ms };
