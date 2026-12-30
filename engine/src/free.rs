@@ -56,10 +56,12 @@ impl Trouble {
     }
     /// A storm that begins at the next full hour. The one before it is over then.
     pub fn storm(&self, d: &mut Damage, step: usize, line: &[(f64, f64)]) {
-        let hour = step.div_ceil(6) + 1;
-        let way = Storm::drawn(line, WIND, SPEED, 120);
+        let mut way = Storm::drawn(line, WIND, SPEED, 120);
         let calm = Eye { wind: 0.01, go: (0.0, 0.0), ..way.hours[0] };
-        d.storm = Storm { hours: std::iter::repeat_n(calm, hour).chain(way.hours).collect() };
+        // One calm hour for interpolation, however long the game has run.
+        way.start = step.div_ceil(6);
+        way.hours.insert(0, calm);
+        d.storm = way;
     }
     /// Before each step: the heat goes on, repaired stations may start again.
     pub fn tick(&mut self, g: &mut Grid, step: usize) {
@@ -121,6 +123,52 @@ mod tests {
             let more = g.need.iter().sum::<f64>() / before - 1.0;
             assert!((more - (0.04 * k as f64).min(0.1)).abs() < 1e-9);
         }
+    }
+    #[test]
+    fn repeated_heat_stops_at_half_as_much_again() {
+        let mut g = grid();
+        let mut t = Trouble::new(&g);
+        let normal = g.need.clone();
+        for step in 0..30 {
+            t.heat(&g, (79.0, 23.0), 5000.0, 0.2);
+            t.tick(&mut g, step);
+            for (&now, &before) in g.need.iter().zip(&normal) {
+                assert!(now <= before * 1.5);
+                if step >= 12 {
+                    assert_eq!(now, before * 1.5);
+                }
+            }
+        }
+    }
+    #[test]
+    fn every_damaged_line_is_off_even_when_protection_opens_different_lines() {
+        let mut g = grid();
+        let (mut d, mut sides, mut t) = (quiet(&g, 5), [World::new(&g), World::new(&g)], Trouble::new(&g));
+        t.storm(&mut d, 0, &[(86.0, 19.0), (84.0, 24.0)]);
+        let mut different = false;
+        for step in 0..60 {
+            if step == 12 {
+                t.lines(&mut d, step, &[5, 6], 2.0);
+            }
+            d.forget_before(step);
+            t.tick(&mut g, step);
+            for (i, w) in sides.iter_mut().enumerate() {
+                w.open(&mut g, &mut d);
+                let order = if i == 1 { w.order(&mut g).filter(Order::passes) } else { None };
+                if let Some(o) = &order {
+                    w.obey(o);
+                }
+                w.close(&mut g, &d, order.is_some());
+            }
+            let now = sides[0].minute();
+            for l in 0..d.trip.len() {
+                if d.trip[l] <= now && now < d.back[l] {
+                    assert!(sides.iter().all(|w| !w.on[l]), "line {l} at {now}");
+                }
+            }
+            different |= sides[0].on != sides[1].on;
+        }
+        assert!(different);
     }
     #[test]
     fn a_failed_station_gives_nothing_until_it_is_repaired() {

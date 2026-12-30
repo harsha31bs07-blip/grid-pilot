@@ -19,6 +19,7 @@ pub struct Eye {
 }
 /// One position per hour.
 pub struct Storm {
+    pub start: usize,
     pub hours: Vec<Eye>,
 }
 
@@ -47,6 +48,7 @@ impl Storm {
             }
         };
         Storm {
+            start: 0,
             hours: points
                 .iter()
                 .enumerate()
@@ -85,12 +87,16 @@ impl Storm {
     /// The eye at a minute. After the last position the wind dies down within hours.
     pub fn at(&self, minute: f64) -> Eye {
         let h = (minute / 60.0).max(0.0);
-        let (i, n) = (h as usize, self.hours.len());
-        if i + 1 >= n {
-            let e = self.hours[n - 1];
-            return Eye { wind: e.wind * (-(h - (n - 1) as f64) / 4.0).exp(), go: (0.0, 0.0), ..e };
+        let (hour, n) = (h as usize, self.hours.len());
+        if hour < self.start {
+            return self.hours[0];
         }
-        let (a, b, k) = (self.hours[i], self.hours[i + 1], h - i as f64);
+        let i = hour - self.start;
+        if i >= n - 1 {
+            let e = self.hours[n - 1];
+            return Eye { wind: e.wind * (-(h - (self.start + n - 1) as f64) / 4.0).exp(), go: (0.0, 0.0), ..e };
+        }
+        let (a, b, k) = (self.hours[i], self.hours[i + 1], h - hour as f64);
         let mix = |x: f64, y: f64| x + (y - x) * k;
         Eye {
             lon: mix(a.lon, b.lon),

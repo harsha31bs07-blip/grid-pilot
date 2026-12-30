@@ -133,6 +133,7 @@ pub struct Damage {
     pub back: Vec<f64>,
     pub fallen: Vec<bool>,
     pub steps: usize,
+    start: usize,
     poles: Vec<Vec<f32>>,
     luck: Vec<(f64, f64)>,
 }
@@ -147,21 +148,31 @@ impl Damage {
             back: vec![f64::INFINITY; m],
             fallen: vec![false; m],
             steps,
+            start: 0,
             poles: Vec::with_capacity(steps + 1),
             luck,
         };
         d.until(g, 0);
         d
     }
+    /// Free play only needs the last reading once both sides have seen it.
+    pub fn forget_before(&mut self, step: usize) {
+        let keep = step.min(self.steps);
+        self.poles.drain(..keep - self.start);
+        self.start = keep;
+    }
+    fn poles_at(&self, step: usize) -> &[f32] {
+        &self.poles[(step - self.start).min(self.poles.len() - 1)]
+    }
     /// Share of the homes at a place that the storm itself has cut off.
     pub fn lost(&self, step: usize, place: usize) -> f64 {
-        self.poles[step.min(self.poles.len() - 1)][place] as f64
+        self.poles_at(step)[place] as f64
     }
     /// Work the damage out up to this step.
     pub fn until(&mut self, g: &Grid, step: usize) {
         let m = g.limit.len();
-        while self.poles.len() <= step.min(self.steps) {
-            let t = self.poles.len() as f64 * STEP;
+        while self.start + self.poles.len() <= step.min(self.steps) {
+            let t = (self.start + self.poles.len()) as f64 * STEP;
             let eye = self.storm.at(t);
             let Damage { trip, back, fallen, luck, .. } = self;
             let mut lost: Vec<f32> = self.poles.last().cloned().unwrap_or_else(|| vec![0.0; g.n]);
@@ -399,7 +410,7 @@ impl World {
 
     /// Balance every area, find the flows, let the protection open what is far too full, until nothing more happens.
     fn settle(&mut self, g: &mut Grid, d: &Damage) {
-        let poles = &d.poles[self.step.min(d.steps)];
+        let poles = d.poles_at(self.step);
         for _ in 0..80 {
             for i in 0..self.on.len() {
                 let on = self.on[i] && !self.dark[g.flow.a[i]] && !self.dark[g.flow.b[i]];
@@ -643,7 +654,7 @@ impl World {
     }
     /// People without power now: (in all, cut off by local poles, by turns on purpose).
     pub fn people(&self, g: &Grid, d: &Damage) -> (f64, f64, f64) {
-        let poles = &d.poles[self.step.min(d.steps)];
+        let poles = d.poles_at(self.step);
         (0..g.n).fold((0.0, 0.0, 0.0), |s, i| {
             let (p, l) = (g.people[i], poles[i] as f64);
             (

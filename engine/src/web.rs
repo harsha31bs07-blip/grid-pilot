@@ -340,9 +340,12 @@ pub unsafe extern "C" fn storm(a: *mut u8, n: usize, seed: u32) -> usize {
     let line: Vec<(f64, f64)> = j.get("line").list().iter().map(|p| (p.at(0).num(), p.at(1).num())).collect();
     let points: Vec<[f64; 4]> =
         j.get("points").list().iter().map(|p| [p.at(0).num(), p.at(1).num(), p.at(2).num(), p.at(3).num()]).collect();
-    if line.iter().any(|p| !p.0.is_finite() || !p.1.is_finite())
-        || points.iter().flatten().any(|x| !x.is_finite())
+    if line.is_empty() == points.is_empty()
         || line.len() + points.len() < 2
+        || line.iter().any(|&(x, y)| !place(x, y))
+        || points.iter().any(|&[x, y, wind, ring]| {
+            !place(x, y) || !wind.is_finite() || wind < 0.0 || !ring.is_finite() || ring < 0.0
+        })
     {
         return 0;
     }
@@ -378,6 +381,16 @@ fn fresh(damage: impl FnOnce(&Grid) -> Damage) -> usize {
 pub extern "C" fn free_play(seed: u32) {
     fresh(|g| quiet(g, seed as u64));
 }
+
+fn place(lon: f64, lat: f64) -> bool {
+    lon.abs() <= 180.0 && lat.abs() <= 90.0
+}
+
+fn index(x: &Json, count: usize) -> bool {
+    let k = x.num();
+    k >= 0.0 && k < count as f64 && k.fract() == 0.0
+}
+
 /// Something breaks: {"lines":[..],"hours":h}, {"station":k,"hours":h}, {"heat":[lon,lat,km,share]} or {"storm":[[lon,lat],..]}. 1: done, 0: not readable.
 /// # Safety
 /// The place comes from `give` with the same length, and is given back here.
@@ -390,23 +403,29 @@ pub unsafe extern "C" fn trouble(a: *mut u8, n: usize) -> u32 {
         return 0;
     };
     let hours = j.get("hours").num();
+    let lines = j.get("lines").list();
+    let station = j.get("station");
+    if j.map().iter().filter(|(k, _)| matches!(k.as_str(), "lines" | "station" | "heat" | "storm")).count() != 1 {
+        return 0;
+    }
     let line: Vec<(f64, f64)> = j.get("storm").list().iter().map(|p| (p.at(0).num(), p.at(1).num())).collect();
     live(|l, d| {
         let Live { grid, sides, trouble, .. } = l;
         let step = sides[0].step;
         let heat = j.get("heat").list();
-        if !j.get("lines").list().is_empty() && hours > 0.0 {
-            let lines: Vec<usize> = j.get("lines").list().iter().map(|x| x.int()).collect();
-            if lines.iter().any(|&l| l >= d.trip.len()) {
-                return 0;
-            }
+        let duration = hours > 0.0 && hours * 60.0 / today::STEP <= (usize::MAX - step) as f64;
+        if duration && !lines.is_empty() && lines.iter().all(|x| index(x, d.trip.len())) {
+            let lines: Vec<usize> = lines.iter().map(Json::int).collect();
             trouble.lines(d, step, &lines, hours);
-        } else if heat.len() == 4 {
+        } else if heat.len() == 4
+            && place(heat[0].num(), heat[1].num())
+            && heat[2..].iter().all(|x| x.num().is_finite() && x.num() >= 0.0)
+        {
             trouble.heat(grid, (heat[0].num(), heat[1].num()), heat[2].num(), heat[3].num());
-        } else if line.len() > 1 && line.iter().all(|p| p.0.is_finite() && p.1.is_finite()) {
+        } else if line.len() > 1 && line.iter().all(|&(x, y)| place(x, y)) {
             trouble.storm(d, step, &line);
-        } else if hours > 0.0 && j.get("station").int() < grid.stations.len() {
-            trouble.station(grid, sides, step, j.get("station").int(), hours);
+        } else if duration && index(station, grid.stations.len()) {
+            trouble.station(grid, sides, step, station.int(), hours);
         } else {
             return 0;
         }
@@ -416,7 +435,10 @@ pub unsafe extern "C" fn trouble(a: *mut u8, n: usize) -> u32 {
 /// Before both sides move on by ten minutes: the heat grows, repaired stations may start again.
 #[no_mangle]
 pub extern "C" fn trouble_tick() {
-    live(|l, _| l.trouble.tick(&mut l.grid, l.sides[0].step))
+    live(|l, d| {
+        d.forget_before(l.sides[0].step.min(l.sides[1].step));
+        l.trouble.tick(&mut l.grid, l.sides[0].step)
+    })
 }
 /// The lines of today's grid as pairs of places. Works before any storm.
 #[no_mangle]
@@ -554,7 +576,14 @@ pub unsafe extern "C" fn wind_now(a: *mut u8, n: usize) -> u32 {
         .iter()
         .map(|p| (p.at(0).num(), p.at(1).num(), p.at(2).list().iter().map(|x| x.num()).collect()))
         .collect();
-    if spots.len() < 4 || spots.iter().any(|s| s.2.is_empty() || s.2.len() != spots[0].2.len()) {
+    if spots.len() < 4
+        || spots.iter().any(|(x, y, gusts)| {
+            !place(*x, *y)
+                || gusts.is_empty()
+                || gusts.len() != spots[0].2.len()
+                || gusts.iter().any(|g| !g.is_finite() || *g < 0.0)
+        })
+    {
         return 0;
     }
     let mut grid = with(|w| Grid::new(&w.india));

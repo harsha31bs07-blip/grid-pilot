@@ -15,6 +15,8 @@ export const km = (a, b) =>
   Math.hypot((b[0] - a[0]) * 111.2 * Math.cos((((a[1] + b[1]) / 2) * Math.PI) / 180), (b[1] - a[1]) * 111.2);
 /** The lines with an end inside the circle that break. At least the nearest one does. */
 export function accident(grid, at, radius, seed) {
+  if (![at[0], at[1], radius].every(Number.isFinite) || radius < 0 || !Number.isSafeInteger(seed) || seed < 0)
+    throw new RangeError('Invalid accident');
   let best = 1e9,
     nearest = -1;
   const all = [];
