@@ -270,41 +270,48 @@ export class Free {
     }
     card(first.title, first.text, list);
   }
-  /** Four hours after the last trouble: what the AI was good for. */
+  /** Four hours after the last trouble: what the AI was good for. Counted like the 300 accidents: by all the hours that people spend in the dark. */
   verdict() {
     const windy = this.windy;
     this.told = true;
     this.windy = false;
-    const cut = (k) => this.hist[k].slice(this.since),
-      [A, B] = [cut(0), cut(1)],
-      worst = (list) => Math.max(...list.map((p) => p[0])),
-      [a, b] = [worst(A), worst(B)],
-      gap = A.map((p, i) => p[0] - B[i][0]),
-      most = gap.indexOf(Math.max(...gap)),
-      sum = gap.reduce((s, x) => s + x / 6e6, 0),
+    const [A, B] = [0, 1].map((k) => this.hist[k].slice(this.since).map((p) => p[0])),
+      [a, b] = [A, B].map((l) => Math.max(...l)),
+      [dark, light] = [A, B].map((l) => l.reduce((s, x) => s + x / 6e6, 0)), // million hours
       orders = this.orders - this.first,
-      n = orders === 1 ? 'one order' : `${count(orders)} orders`;
+      n = orders === 1 ? 'one order' : `${count(orders)} orders`,
+      quiet = a < 2e5 && b < 2e5,
+      hours = (x) => (x < 10 ? x.toFixed(1) : count(x));
     const title = this.stopped
       ? 'You had the switch'
-      : a < 2e5 && b < 2e5
+      : quiet
         ? 'The grid took it'
-        : sum > 1 && Math.max(...gap) > 1e5
-          ? `The AI kept the lights on for ${words(gap[most])}`
-          : sum < -1
+        : dark - light > 1
+          ? a - b > 5e5
+            ? `With the AI ${words(a - b)} fewer in the dark`
+            : `The AI saved ${hours(dark - light)} million hours in the dark`
+          : light - dark > 1
             ? 'You got it: the AI did worse'
             : 'The AI could not change much';
     const r = this.results,
-      text =
-        a < 2e5 && b < 2e5
-          ? orders
-            ? `Hardly anybody noticed. The AI gave ${n}, and the guard checked every one.`
-            : 'No line got too full. The AI had nothing to do but watch.'
-          : sum > 1 && gap[most] > 1e5
-            ? `When the difference was largest, ${words(A[most][0])} had no power without the AI, and ${words(B[most][0])} with it. It gave ${n}, and the guard checked every one.`
-            : `At the worst moment ${words(a)} had no power without the AI, and ${words(b)} with it. It gave ${n}, and the guard checked every one.`;
+      text = quiet
+        ? orders
+          ? `Hardly anybody noticed. The AI gave ${n}, and the guard checked every one.`
+          : 'No line got too full. The AI had nothing to do but watch.'
+        : `The AI gave ${n}, and the guard checked every one.`,
+      table = el('table', undefined, 'versus');
+    for (const x of [
+      ['', 'Nobody', 'AI'],
+      ['Dark at the worst moment', words(a), words(b)],
+      ['Hours in the dark, all people', `${hours(dark)} million`, `${hours(light)} million`],
+    ]) {
+      const tr = table.appendChild(el('tr'));
+      x.forEach((t, i) => tr.append(el(i && x[0] ? 'td' : 'th', t)));
+    }
     card(
       title,
-      text,
+      quiet ? text : '',
+      ...(quiet ? [] : [table, el('p', text, 'dim')]),
       el(
         'p',
         windy
@@ -334,7 +341,7 @@ export class Free {
   paint(c, seconds) {
     const { map, drag } = this,
       put = (p) => map.place(p[0], p[1]),
-      [left, right] = map.panes,
+      [, right] = map.panes,
       half = (pane, go) => {
         c.save();
         c.beginPath();
@@ -442,10 +449,13 @@ export class Free {
     }
     if (right)
       half(right, () => {
+        const drawn = [];
         for (const m of this.marks) {
           // where the AI moves power: up or down, and how much
-          const [x, y] = put(m.at),
-            k = Math.min(1, m.t / 0.25) * Math.min(1, (2.4 - m.t) / 0.7),
+          const [x, y] = put(m.at);
+          if (drawn.some(([u, v]) => Math.hypot(u - x, v - y) < 48)) continue; // one arrow for each part of the map
+          drawn.push([x, y]);
+          const k = Math.min(1, m.t / 0.25) * Math.min(1, (2.4 - m.t) / 0.7),
             up = m.mw > 0 ? -1 : 1;
           c.globalAlpha = k;
           c.beginPath();
@@ -467,7 +477,6 @@ export class Free {
           c.globalAlpha = 1;
         }
       });
-    void left;
   }
 }
 export { breaks };

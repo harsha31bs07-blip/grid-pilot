@@ -28,6 +28,11 @@ const SOURCES = [
     'Holland (1980) and Willoughby and others (2006)',
     'the wind around a cyclone; what it does to lines and poles was fitted to the reports on Michaung in 2023',
   ],
+  [
+    'NASA Black Marble',
+    'the night photo. We acknowledge the use of imagery provided by services from NASA’s Global Imagery Browse Services (GIBS), part of NASA’s Earth Science Data and Information System (ESDIS)',
+  ],
+  ['OpenFreeMap, © OpenMapTiles, data from OpenStreetMap', 'streets, water and small places when you come close'],
   ['Open-Meteo (CC BY 4.0)', 'the forecast in “India now”'],
 ];
 
@@ -35,11 +40,12 @@ export async function about(box) {
   box.showModal();
   const body = box.querySelector('.text');
   if (body.childElementCount) return;
-  const [r, S] = await Promise.all([
+  const [r, S, F] = await Promise.all([
       fetch('./results.json').then((x) => x.json()),
       fetch('./storm-results.json')
         .then((x) => (x.ok ? x.json() : null))
         .catch(() => null),
+      fetch('./free-results.json').then((x) => x.json()),
     ]),
     [a, b] = r.days,
     p = (t) => body.append(el('p', t)),
@@ -87,6 +93,19 @@ export async function about(box) {
   ]);
   p(
     `Wrong readings are the weak spot. In the runs that failed, the grid needed a second failure to break: with all lines in service, none was above ${Math.round(100 * Math.max(...r.stress.map((x) => x.fullest)))}% of what it stands for a short time. The AI stays ${Math.round(100 * r.spare)}% below every limit for this reason. We added that after a first test without it.`,
+  );
+
+  h('What if you break it yourself?');
+  p(
+    `We let chance choose ${F.cases} accidents: a circle around a town with a radius of 40 to 200 km, six of ten lines in it broken, about ${F.lines} lines each time, in half of the cases with heat over the country as well.`,
+  );
+  table([
+    [`${F.cases} random accidents, on average`, 'Nobody at the switch', 'AI at the switch'],
+    ['Million people dark at the worst moment', ...F.most.map((x) => x.toFixed(1))],
+    ['Million hours in the dark, all people together', ...F.hours.map((x) => count(x))],
+  ]);
+  p(
+    `Counted over all hours the AI did better in ${F.better} of them, worse in ${F.worse}, and in ${F.same} it made no difference to speak of. In its worst case ${F.worst} million more people were dark at the worst moment than without it. Where the lines themselves are gone, no switch helps; the AI can only keep the damage from spreading. We counted once and changed nothing afterwards.`,
   );
 
   if (S) {
