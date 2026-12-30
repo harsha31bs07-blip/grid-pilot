@@ -61,7 +61,7 @@ pub fn guard_next(v: u32, a: u32, rules: u32) -> u32 { pack(next(unpack(v), a, r
 
 priv fn verdict(code: u32, a: u64, b: u64) -> u32 { code | (a.to_u32() << 4) | (b.to_u32() << 20) }
 
-/// Does this order keep every line inside its limits, also after any one of them is lost? Works it out from the readings up.
+/// Does this order keep every line that it is told about inside its limits, also after any one of them is lost? Works it out from the readings up.
 /// The order's parts: first the homes that are cut, then the stations that give more, then those that give less.
 /// 0 yes, 1 not a number, 2 too much from one place, 3 too much in all, 4 cuts and stations do not match, 5 a line, 6 a line after a loss.
 @export("guard_check")
@@ -70,6 +70,8 @@ pub fn guard_check(flow: [f64], limit: [f64], after: [f64], effect: [f64], loss:
     let parts: u64 = order.len()
     let slack: f64 = 1.0005
     if limit.len() != lines || after.len() != lines || loss.len() != lines * lines || effect.len() != lines * parts || most.len() != parts { return verdict(1, 0, 0) }
+    if !(already >= 0.0) || !(total <= 1000000000.0) { return verdict(1, 0, 0) }
+    for l in 0..lines { if !(limit[l] >= 0.0) || !(limit[l] <= 1000000000.0) || !(after[l] >= 0.0) || !(after[l] <= 1000000000.0) { return verdict(1, l, 0) } }
     let cut: f64 = 0.0
     let more: f64 = 0.0
     let down: f64 = 0.0
@@ -78,7 +80,7 @@ pub fn guard_check(flow: [f64], limit: [f64], after: [f64], effect: [f64], loss:
     for k in 0..parts {
         let x: f64 = order[k]
         if !(x >= 0.0) || !(x < 1000000.0) { return verdict(1, k, 0) }
-        if x > most[k] * slack + 0.000001 { return verdict(2, k, 0) }
+        if !(x <= most[k] * slack + 0.000001) { return verdict(2, k, 0) }
         if k < first { cut += x } else { if k < second { more += x } else { down += x } }
     }
     if !(cut + already <= total * slack) { return verdict(3, 0, 0) }

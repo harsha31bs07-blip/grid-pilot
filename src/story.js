@@ -13,18 +13,19 @@ export const DAYS = [
 
 export const say = {
   ask: (p, day) => [`Cut ${Math.round(p.share * 100)}% of the north’s power, by turns`, `At ${clock(day.first)} the line from Gwalior to Agra carries ${count(p.agra)} MW. Our limit is 691. The AI wants the north to take ${count(p.mw)} MW less, now.`],
-  late: (p, day) => [`${clock(day.last)}: it is not enough`, `The load has grown. The AI now wants ${count(p.mw)} MW more. By phone that takes 30 minutes.`],
+  late: (p, day) => [`${clock(day.last)}: it is not enough`, `The load has grown. ${p.before[1] > 1 ? 'The grid could no longer lose a line.' : `It could still lose any one line, but one is at ${Math.round(p.before[0] * 100)}% of its normal limit.`} The AI now wants ${count(p.mw)} MW more.`],
+  phone: (day) => ['On the phone', `A cut by phone takes 30 minutes. It will be done at ${clock(day.last + 30)}.`],
   own: (p, day) => [`The AI cuts ${Math.round(p.share * 100)}% itself`, `The line from Gwalior to Agra carries ${count(p.agra)} MW. Our limit is 691. The AI takes ${count(p.mw)} MW off the north, by turns.`],
   more: (p, day) => [`${clock(day.last)}: ${count(p.mw)} MW more`, 'The load has grown. No phone call this time: the switches open at once.'],
-  refused: () => ['The guard said no', 'You took the switch back. The AI’s order stays on paper.'],
-  trip: (ok, p, day, d, mode) => ok ? [mode === 'switch' ? `${clock(day.trip)}: the grid holds` : `${clock(day.trip)}: the line from Bina trips`, `What happened: ${DAYS[d].dark} With the AI, in our simulation, that line carries ${count(p.bina[1])} MW instead of ${count(p.bina[0])}, and only the planned cuts are dark (green on the map).`]
+  refused: (stopped) => ['The guard said no', `${stopped ? 'You took the switch back. ' : ''}The AI’s order stays on paper.`],
+  trip: (ok, seen, day, d, mode) => ok ? [mode === 'switch' ? `${clock(day.trip)}: the grid holds` : `${clock(day.trip)}: the line from Bina trips`, `What happened: ${DAYS[d].dark} With the AI, in our simulation, that line carries ${count(seen.bina[1])} MW instead of ${count(seen.bina[0])}, and only the planned cuts are dark (green on the map).`]
     : [`${clock(day.trip)}: too late`, `As in the reports, ${DAYS[d].dark} The grid could no longer lose a line.`],
   /** The last card: what it shows, then what it leaves out. */
-  end({ ok, no, stopped, mode, first, last, day, d, small }) {
+  end({ ok, no, declined, stopped, orders = [], mode, last, seen, day, d, small }) {
     const [left, right] = small ? ['Above', 'Below'] : ['Left', 'Right'], real = `${left}: what happened, from the two official reports.`, phone = mode === 'switch' ? 'the cuts work at once and last six hours' : 'a cut by phone takes 30 minutes and lasts six hours';
-    const text = no ? 'So it went as it did in 2012.' : stopped ? 'The AI’s last order never went out.' : !ok ? `At ${clock(day.first)} the cut looked like enough, but the load kept growing. At ${clock(day.last)} the AI knew what was missing: ${count(last.mw)} MW. By phone that takes 30 minutes. The line had ${day.trip - day.last === 3 ? 'three' : day.trip - day.last}.`
-      : mode === 'switch' ? `${real} ${right}: our simulation with the AI at the switch. After the second cut the grid could have lost any one line. No later reading exists to check that against.`
-      : `${real} ${right}: our simulation. The AI knew only the readings of ${clock(day.first)}. Checked against those of ${clock(day.last)}, the grid could have lost any one line, and no other would have gone over ${Math.round(first.later * 100)}% of our limit.`;
+    const text = no ? 'So it went as it did in 2012.' : stopped ? ['No order of the AI went out.', 'One order had gone out before that, the next one stayed on paper.', 'Both orders had already gone out before that.'][orders.length] : declined && !ok ? `At ${clock(day.last)} the AI wanted ${count(last.mw)} MW more. It would have come too late in any case: a cut by phone takes 30 minutes.` : !ok ? `At ${clock(day.first)} the cut looked like enough, but the load kept growing. At ${clock(day.last)} the AI knew what was missing, ${count(last.mw)} MW, and you said yes at once. By phone that takes 30 minutes. The line had ${day.trip - day.last === 3 ? 'three' : day.trip - day.last}.`
+      : mode === 'switch' ? `${real} ${right}: our simulation with the AI at the switch. After the second cut the grid could have lost any one line.${d ? ' No later reading exists to check that against.' : ''}`
+      : `${real} ${right}: our simulation. The AI knew only the readings of ${clock(day.first)}. Checked against those of ${clock(day.last)}, the grid could have lost any one line, and no other would have gone over ${Math.round(seen.after * 100)}% of what we allow for a short time.${seen.normal > 1 ? ` One line was still at ${Math.round(seen.normal * 100)}% of its normal limit.` : ''}`;
     return [text, `It checks how much each line carries, not the voltage or the frequency. Our limits, and that ${phone}, are assumptions. People are counted as they live there today. Small areas that kept power, such as ${DAYS[d].kept}, are shown dark.`];
   },
 };

@@ -2,7 +2,7 @@
 // This is the plain JavaScript version. guard/guard.blood is the same guard in Blood; a test compares the two on every state and action.
 //
 // Part 1, the desk: who may do what, and when. A finite machine, so that every state it can ever be in can be tried.
-// Part 2, the check: does this order keep every line inside its limits, also after any one of them is lost?
+// Part 2, the check: does this order keep every line that is watched inside its limits, also after any one of them is lost?
 
 export const CAP = 10;       // percent of the region's demand that may be off at the same time, over all orders together (our choice)
 export const STEPS = ['watch', 'advise', 'act'];
@@ -78,11 +78,14 @@ export const VERDICT = { ok: 0, number: 1, place: 2, cap: 3, balance: 4, line: 5
  * total: MW that may be cut in all, over this order and what is already off. Returns [verdict, line, lost line].
  */
 export function check({ flow, limit, after, effect, loss, order, most, homes, up = 0, total, already = 0 }) {
-  const L = flow.length, K = order.length, SLACK = 1.0005; let cut = 0, more = 0, down = 0;
+  const L = flow.length, K = order.length, SLACK = 1.0005, fine = (x) => x >= 0 && x <= 1e9; let cut = 0, more = 0, down = 0;
+  if (limit.length !== L || after.length !== L || loss.length !== L * L || effect.length !== L * K || most.length !== K) return [VERDICT.number, 0, 0];
+  if (!(already >= 0) || !(total <= 1e9)) return [VERDICT.number, 0, 0];
+  for (let l = 0; l < L; l++) if (!fine(limit[l]) || !fine(after[l])) return [VERDICT.number, l, 0];
   for (let k = 0; k < K; k++) {
     const x = order[k];
     if (!(x >= 0) || !(x < 1e6)) return [VERDICT.number, k, 0];
-    if (x > most[k] * SLACK + 1e-6) return [VERDICT.place, k, 0];
+    if (!(x <= most[k] * SLACK + 1e-6)) return [VERDICT.place, k, 0];
     if (k < homes) cut += x; else if (k < homes + up) more += x; else down += x;
   }
   if (!(cut + already <= total * SLACK)) return [VERDICT.cap, 0, 0];

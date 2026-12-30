@@ -39,7 +39,7 @@ export class StormRun {
     const act = this.orders ? `The AI gave ${count(this.orders)} orders and moved ${count(Math.round(this.moved / 10) * 10)} MW between power stations.` : 'The AI had nothing to do.';
     const text = kind === 'calm' ? `${it} cut off ${m(own)} by itself: poles and wires in towns and villages. No switch helps against that. The big lines held on both sides. ${act}`
       : `${it} itself has cut off ${m(own)} by now, on both sides. With nobody at the switch, overloaded lines failed one after another, and ${m(left)} more went dark. With the AI it is ${m(right)} more. ${act}`;
-    const when = { better: 'This is the moment with the largest difference. ', worse: 'This is the moment with the largest difference. That happens in about one of ten drawn storms. ', same: '', calm: '' }[kind];
+    const when = { better: 'This is the moment with the largest difference. ', worse: 'This is the moment with the largest difference. That happens in about one of seventeen drawn storms. ', same: '', calm: '' }[kind];
     return [title, text, `${when}${this.name ? 'The way and the strength of the storm are real, the grid is that of 21 May 2026.' : 'Your storm stays as strong as Fani was at the coast in 2019; a real one gets weaker over land.'} Which towers fall is luck, the same on both sides. The left side has only automatic protection; people in a control room would do better.`];
   }
   note() { const o = this.last; return o && ['The AI at work', `Order ${this.orders}: a line was at ${Math.round(o.full * 100)}% of its limit. ${o.moved >= 1 ? `Power stations move ${count(o.moved)} MW${o.cut >= 1 ? `, homes give ${count(o.cut)} MW by turns` : ''}.` : `Homes give ${count(Math.max(1, o.cut))} MW by turns.`} The guard said yes in ${o.ms} ms.`]; }

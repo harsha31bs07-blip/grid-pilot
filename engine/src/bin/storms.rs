@@ -5,17 +5,18 @@ use engine::{json::Json, storm::*, today::*};
 use std::fmt::Write;
 #[derive(Clone, Copy, Default)]
 struct Side { most: f64, spread: f64, hours: f64, overload: usize, cut: f64, orders: usize, refused: usize }
-fn play(g: &mut Grid, d: &mut Damage, ai: bool) -> Side {
-    let (mut w, mut s) = (World::new(g), Side::default());
-    while w.step < d.steps {
+/// Without and with the AI, step by step beside each other as on the page: nobody knows what the storm does later.
+fn play(g: &mut Grid, d: &mut Damage) -> [Side; 2] {
+    let (mut worlds, mut sides) = ([World::new(g), World::new(g)], [Side::default(); 2]);
+    while worlds[1].step < d.steps { for ai in [false, true] {
+        let (w, s) = (&mut worlds[ai as usize], &mut sides[ai as usize]);
         w.open(g, d);
         let mut acted = false;
         if ai { if let Some(o) = w.order(g) { if o.passes() { w.obey(&o); acted = true; s.orders += 1; } else { s.refused += 1; } } }
         w.close(g, d, acted);
-        let p = w.people(g, d); s.most = s.most.max(p.0 / 1e6); s.spread = s.spread.max((p.0 - p.1) / 1e6); s.cut = s.cut.max(p.2 / 1e6); s.hours += (p.0 - p.1) / 6e6;
-    }
-    s.overload = w.overload;
-    s
+        let p = w.people(g, d); s.most = s.most.max(p.0 / 1e6); s.spread = s.spread.max((p.0 - p.1) / 1e6); s.cut = s.cut.max(p.2 / 1e6); s.hours += (p.0 - p.1) / 6e6; s.overload = w.overload;
+    } }
+    sides
 }
 const DRAWN: usize = 999;
 fn main() {
@@ -35,7 +36,7 @@ fn main() {
                 Storm::drawn(&[(69.0 + 20.0 * r.roll(), 10.0 + 22.0 * r.roll()), (69.0 + 20.0 * r.roll(), 10.0 + 22.0 * r.roll())], WIND, SPEED, 48)
             } else { let points: Vec<[f64; 4]> = storms.at(s).get("points").list().iter().map(|p| [p.at(0).num(), p.at(1).num(), p.at(2).num(), p.at(3).num()]).collect(); Storm::new(&points) };
             let mut d = Damage::new(&g, way, ((first + k) * 1000 + s) as u64, 6);
-            let a = play(&mut g, &mut d, false); let b = play(&mut g, &mut d, true); out.push((s, k, a, b));
+            let [a, b] = play(&mut g, &mut d); out.push((s, k, a, b));
         }
         out }) }).collect::<Vec<_>>().into_iter().flat_map(|h| h.join().unwrap()).collect());
     rows.sort_by_key(|r| (r.0, r.1));

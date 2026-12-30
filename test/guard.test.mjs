@@ -29,8 +29,8 @@ test('Blood and JavaScript agree on every state, every action and every set of r
   console.log('compared', n);
   const e = explore(wasm.desk); assert.deepEqual(e, explore());
 });
-for (const [d, day] of ['2012-07-30', '2012-07-31'].entries()) test(`${day}: the guard passes the AI's orders and stops spoiled ones, in both versions`, () => {
-  E.day(d); const first = E.plan(d, 0), orders = [E.facts(d, 0, first)]; if (first.later > 1) orders.push(E.facts(d, 1, E.plan(d, 1)));
+let sums = 0; for (const [d, day] of ['2012-07-30', '2012-07-31'].entries()) test(`${day}: the guard passes the AI's orders and stops spoiled ones, in both versions`, () => {
+  E.day(d); const first = E.plan(d, 0), orders = [E.facts(d, 0, first)]; const second = E.plan(d, 1); assert.ok(Math.max(...second.before) > 1); orders.push(E.facts(d, 1, second));
   const both = (f) => { const a = check(f), b = wasm.check(f); assert.deepEqual(b, a); return a[0]; }, spoil = (f, how) => { const g = { ...f, order: f.order.slice(), flow: f.flow.slice() }; how(g); return both(g); };
   for (const f of orders) {
     const big = f.order.indexOf(Math.max(...f.order.slice(0, f.homes)));
@@ -41,6 +41,10 @@ for (const [d, day] of ['2012-07-30', '2012-07-31'].entries()) test(`${day}: the
     assert.equal(spoil(f, (g) => { g.order[big] = -5; }), VERDICT.number);
     assert.equal(spoil(f, (g) => { g.total = 100; }), VERDICT.cap);
     assert.equal(spoil(f, (g) => { g.order = g.order.map((x, k) => (k < g.homes ? x : x * 0.5)); }), VERDICT.balance);
-    let r = 7; for (let i = 0; i < 300; i++) spoil(f, (g) => { g.order = g.order.map((x, k) => { r = (r * 48271) % 2147483647; return Math.min(g.most[k], x * (0.7 + (0.6 * r) / 2147483647)); }); g.flow = g.flow.map((x) => x * (0.9 + 0.2 * ((r = (r * 48271) % 2147483647) / 2147483647))); });
+    let r = 7; for (let i = 0; i < 2500; i++, sums++) spoil(f, (g) => { g.order = g.order.map((x, k) => { r = (r * 48271) % 2147483647; return Math.min(g.most[k], x * (0.7 + (0.6 * r) / 2147483647)); }); g.flow = g.flow.map((x) => x * (0.9 + 0.2 * ((r = (r * 48271) % 2147483647) / 2147483647))); });
   }
+});
+test('the arithmetic was compared as often as the page says, and spoiled lists get a no from both', () => {
+  assert.equal(sums, 10000); const good = { flow: [90], limit: [100], after: [120], effect: [1, -1], loss: [0], order: [5, 5], most: [9, 9], homes: 1, total: 100, already: 0 }, both = (f) => { const a = check(f); assert.deepEqual(wasm.check(f), a); return a[0]; }; assert.equal(both(good), VERDICT.ok);
+  for (const [k, v] of [['most', []], ['most', [NaN, 9]], ['limit', [NaN]], ['limit', [Infinity]], ['limit', [100, 100]], ['after', [-1]], ['after', []], ['loss', []], ['effect', [1]], ['flow', [NaN]], ['effect', [NaN, 1]], ['total', Infinity], ['total', NaN], ['already', -5], ['already', NaN]]) assert.notEqual(both({ ...good, [k]: v }), VERDICT.ok, `${k}: ${v}`);
 });

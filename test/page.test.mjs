@@ -9,13 +9,13 @@ import { DAYS, people, say, words } from '../src/story.js';
 const file = (f) => readFileSync(new URL('../public/' + f, import.meta.url)), E = await engine(['engine.wasm', 'india.json', 'july.json'].map(file)), R = JSON.parse(file('results.json')), G = await blood(file('guard.wasm'));
 /** One day as the page plays it; returns the most people without power on both sides, in millions. */
 function play(d, mode, stopAfterFirst = false) {
-  const day = E.day(d), room = mode === 'switch' ? new Desk(G) : null; E.clear(0); E.clear(1);
-  const order = (k, minute) => { const p = E.plan(d, k); if (k && p.before <= 1) return p; const go = !room || room.send(E.facts(d, k, p)).sent; if (go) E.send(1, k, minute, room ? 0 : 30); return { ...p, go }; };
+  const day = E.day(d), human = mode === 'advice', room = new Desk(G, human ? 1 : 2); E.clear(0); E.clear(1);
+  const order = (k, minute) => { const p = E.plan(d, k); if (k && Math.max(...p.before) <= 1) return p; const facts = E.facts(d, k, p); if (human) assert.equal(room.send(facts).sent, false); const go = room.send(facts, human).sent; if (go) E.send(1, k, minute, human ? 30 : 0); return { ...p, go }; };
   const first = order(0, day.first); if (stopAfterFirst) room.stop(); const last = order(1, day.last), most = [0, 1].map((s) => { let m = 0; for (let t = 10; t <= day.hours * 60; t += 10) m = Math.max(m, E.moment(d, s, day.start + t).dark); return Math.round(m / 1e6); });
-  return { most, holds: E.holds(d, 1), first, last, day };
+  return { most, holds: E.holds(d, 1), seen: E.seen(d, 1), first, last, day };
 }
 test('the page plays the same numbers that the results page shows', () => {
-  for (const d of [0, 1]) for (const [i, mode] of ['advice', 'switch'].entries()) { const r = play(d, mode), want = R.days[d]; assert.deepEqual(r.most, [want.people[0], want.people[i + 1]]); assert.equal(Math.round(r.first.mw), want.mw); assert.equal(Math.round(100 * r.first.later), want.later); }
+  for (const d of [0, 1]) for (const [i, mode] of ['advice', 'switch'].entries()) { const r = play(d, mode), want = R.days[d]; assert.deepEqual(r.most, [want.people[0], want.people[i + 1]]); assert.equal(Math.round(r.first.mw), want.mw); assert.deepEqual([r.last.before[1], r.last.before[0]].map((x) => Math.round(100 * x)), [want.later, want.normal]); assert.equal(Math.round(r.last.mw), want.more); if (mode === 'switch') assert.deepEqual([r.seen.after, r.seen.normal].map((x) => Math.round(100 * x)), [want.worst, want.full]); }
 });
 test('by phone the second day is lost, with the switch it holds, and one word from a human takes the switch back', () => {
   assert.equal(play(1, 'advice').holds, false); assert.equal(play(1, 'switch').holds, true);
@@ -31,8 +31,8 @@ test('no place loses more than a fifth of its power to the AI, and the power sta
 test('the guard in JavaScript, the reserve, says the same', () => { E.plan(1, 0); const p = E.plan(1, 1), f = E.facts(1, 1, p); assert.ok(new Desk({ desk, check }).send(f).sent); assert.ok(new Desk(G).send(f).sent); });
 test('what the texts say about storms is what the test of the storms found', () => {
   const S = JSON.parse(file('storm-results.json')), readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8'), storm = readFileSync(new URL('../src/storm.js', import.meta.url), 'utf8');
-  assert.equal(Math.round(S.drawn.runs / S.drawn.worse), 10); assert.match(storm, /one of ten drawn storms/);
-  for (const x of [`${S.storms.length} cyclones`, `${S.real.runs} runs`, `${S.drawn.runs} storms`, `${S.drawn.spread[0]} million without against ${S.drawn.spread[1]} million with the AI`, `better in ${S.drawn.better} of them and worse in ${S.drawn.worse}`, `left ${-S.real.far[1]} million more`, `${-S.drawn.far[1]} million more people were dark`]) assert.ok(readme.includes(x), x);
+  assert.equal(Math.round(S.drawn.runs / S.drawn.worse), 17); assert.match(storm, /one of seventeen drawn storms/);
+  for (const x of [`${S.storms.length} cyclones`, `${S.real.runs} runs`, `${S.drawn.runs} storms`, `${S.drawn.spread[0]} million without against ${S.drawn.spread[1]} million with the AI`, `better in ${S.drawn.better} of them and worse in ${S.drawn.worse}`, `left ${-S.real.far[1]} million more`, `${(-S.drawn.far[1]).toFixed(1)} million more people were dark`]) assert.ok(readme.includes(x), x);
   for (const d of R.days) for (const x of d.people) assert.ok(readme.includes(String(x))); for (const [stuck, error] of [[0, 0.03], [0, 0.05]]) assert.ok(readme.includes(String(R.stress.find((x) => x.stuck === stuck && x.error === error).safe)));
 });
 test('numbers in words', () => {
@@ -41,7 +41,7 @@ test('numbers in words', () => {
 test('we never claim more than a simulation', () => {
   const root = new URL('../', import.meta.url), all = [...readdirSync(new URL('src/', root)).map((f) => 'src/' + f), 'index.html', 'README.md'].map((f) => [f, readFileSync(new URL(f, root), 'utf8')]);
   for (const [f, text] of all) for (const no of [/would have (saved|prevented|stopped)/i, /runs India.s (power )?grid/i, /\bfirst (ever|in the world|AI)\b/i, /guarantee/i, /provably safe/i]) assert.ok(!no.test(text), `${f}: ${no}`);
-  for (const d of [0, 1]) { const r = play(d, 'advice'), text = say.end({ ok: r.holds, mode: 'advice', first: r.first, last: r.last, day: r.day, d }).join(' '); if (r.holds) assert.match(text, /our simulation/); assert.match(text, /assumptions/); assert.doesNotMatch(text, /NaN|undefined/); }
+  for (const d of [0, 1]) { const r = play(d, 'advice'), text = say.end({ ok: r.holds, mode: 'advice', seen: r.seen, last: r.last, day: r.day, d }).join(' '); if (r.holds) assert.match(text, /our simulation/); assert.match(text, /assumptions/); assert.doesNotMatch(text, /NaN|undefined/); }
   assert.equal(DAYS.length, 2);
 });
 test('a drawn storm: the same damage on both sides, the guard checks every order, and the numbers fit together', () => {

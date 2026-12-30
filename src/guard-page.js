@@ -81,13 +81,13 @@ export function guardPage(dialog, g) {
   boxes.onchange = () => show(search(g, [...boxes.querySelectorAll(':checked')].map((b) => b.value)));
   show(all);
   body.append(
-    el('p', 'The AI never touches a switch itself. Every order goes through a small, separate program. It does not trust the AI: it works out every line again and says yes or no.' + (g.size ? ` The whole program is ${g.size} KB.` : '')),
+    el('p', 'The AI never touches a switch itself. Every order goes through a small, separate program. It does not trust the AI: it works out again what every watched line will carry, and says yes or no.' + (g.size ? ` The whole program is ${g.size} KB.` : '')),
     el('h3', 'Try to trick it'),
     el('p', `This is the AI’s order of 31 July 2012, 12:57: ${Math.round(g.facts.mw / 10) * 10} MW less for the north. Spoil it, then send it.`),
     buttons, answer, el('h3', 'Take one rule away'),
     el('p', `Your browser has just tried every situation the guard can get into: ${states} situations, ${moves} moves. With all five rules nothing goes wrong. Switch one off:`),
     boxes, result, el('h3', 'How it is built'),
-    el('p', `The guard is written in Blood, a language that is only a few weeks old. Before it is built, Blood’s model checker walks through the same ${states} situations. We also wrote the guard a second time in JavaScript and compared the two 6.4 million times: no difference. The search covers who may do what. The sums of the check are tested, not proven.`),
+    el('p', `The guard is written in Blood, a language that is only a few weeks old. Before it is built, Blood’s model checker walks through the same ${states} situations. We also wrote the guard a second time in JavaScript and compared the two: the rules in all 6.4 million combinations, the arithmetic on 10,000 orders spoiled at random. No difference. The search covers who may do what. The sums of the check are tested, not proven.`),
     el('p', 'Blood is an early test version. For a real control room the guard would have to be built again with mature tools.', 'dim'),
   );
 }

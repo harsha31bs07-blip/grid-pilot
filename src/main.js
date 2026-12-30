@@ -16,16 +16,18 @@ let E, G, map, grid, towns, run = null, share = 0.5, focus = null, line = null, 
 function open(d, mode) {
   const day = E.day(d);
   E.clear(0); E.clear(1); line = null;
-  run = { d, mode, day, t: day.start, far: day.start, playing: true, ended: false, hold: 0, orders: [], next: 0, desk: mode === 'switch' ? new Desk(G) : null, no: false, stopped: false, dirty: true };
+  run = { d, mode, day, t: day.start, far: day.start, playing: true, ended: false, hold: 0, orders: [], next: 0, desk: new Desk(G, mode === 'switch' ? 2 : 1), no: false, declined: false, stopped: false, dirty: true };
   run.events = [...DAYS[d].news.map(([t, title, text]) => ({ t, go: () => card(title, text) })), { t: day.first, go: first }, { t: day.last, go: last }, { t: day.trip, go: trip }];
   document.body.dataset.state = 'run'; document.body.classList.remove('ended', 'lost');
   $('#title').textContent = `Blackout, ${DAYS[d].name}`; $('.left strong').textContent = 'What happened'; $('#clock span').textContent = 'Indian time'; $('.right strong').textContent = mode === 'switch' ? 'AI at the switch' : 'AI as adviser'; $('#stop').hidden = mode !== 'switch'; $('#stop').disabled = false; $('#find').value = ''; focus = null;
   map.lines(day.lines, day.ties.map((t) => t.line)); card(); curves(); split(phone.matches ? 0.42 : 0.5); fly(calm.matches ? 0 : 2.4); button(); labels(true);
 }
 // ---- a storm of your own
+/** Today's lines on the map instead of those of 2012. */
+function today() { const pairs = E.today(); map.lines(pairs, pairs.filter((_, i) => i % 2).map((_, i) => i)); return pairs.length / 2; }
 function empty() { // today's grid, whole
   run = null; focus = null; line = null; wind = null; document.body.dataset.state = 'draw'; document.body.classList.remove('ended', 'lost'); $('#title').textContent = 'The grid of 21 May 2026';
-  const pairs = E.today(), all = { served: new Float32Array(map.n).fill(1), full: new Float32Array(pairs.length / 2).fill(0.3) }; map.lines(pairs, pairs.filter((_, i) => i % 2).map((_, i) => i)); for (const s of [0, 1]) { map.show(s, all.served, all.full); map.sides[s].planned = false; }
+  const all = { served: new Float32Array(map.n).fill(1), full: new Float32Array(today()).fill(0.3) }; for (const s of [0, 1]) { map.show(s, all.served, all.full); map.sides[s].planned = false; }
   split(0); map.look(phone.matches ? { x: 82.3, y: 17, far: 80, tilt: 0.15 } : { x: 84.5, y: 22.4, far: 56, tilt: 0.2 }, calm.matches ? 0 : 1.6);
 }
 async function now() {
@@ -37,12 +39,13 @@ async function now() {
 function drawing() {
   empty(); line = []; labels(true);
   const row = el('div', undefined, 'real'), back = el('button', 'Back'); storms ??= file('storms.json', 'json');
-  for (const [name, year] of REAL) { const b = el('button', `${name} ${year}`); b.onclick = async () => { const s = (await storms).find((x) => x.name === name && x.year === year); if (s) storm({ points: s.points }, name); }; row.append(b); }
+  const mine = line; // a slow answer must not replace what was opened in the meantime
+  for (const [name, year] of REAL) { const b = el('button', `${name} ${year}`); b.onclick = async () => { const s = (await storms.catch(() => { storms = null; return []; })).find((x) => x.name === name && x.year === year); if (s && line === mine) storm({ points: s.points }, name); }; row.append(b); }
   back.onclick = home; row.append(back);
   card('Draw a line across India', 'A cyclone will follow it: as strong as Fani was at the coast in 2019, and it does not get weaker over land. Or take a real one:', row);
 }
 function storm(way, name = null) {
-  line = null; wind = null; run = new StormRun(E, G, way, name, 1 + Math.floor(Math.random() * 1e6)); if (!run.steps) return drawing();
+  line = null; wind = null; focus = null; today(); run = new StormRun(E, G, way, name, 1 + Math.floor(Math.random() * 1e6)); if (!run.steps) return drawing();
   run.t = 0; run.dirty = true; run.served = [];
   document.body.dataset.state = 'run'; document.body.classList.remove('ended', 'lost'); $('#title').textContent = name ? `Cyclone ${name}, today’s grid` : 'Your storm, today’s grid'; $('.left strong').textContent = 'Nobody at the switch'; $('.right strong').textContent = 'AI at the switch'; $('#clock span').textContent = 'after the start'; $('#stop').hidden = false; $('#stop').disabled = false; $('#find').value = '';
   card(); $('#line').innerHTML = '<path class="mark" d="M0,58H1000"/><path class="a"/><path class="b"/><path class="now"/>'; split(phone.matches ? 0.42 : 0.46); fly(calm.matches ? 0 : 1.2); button();
@@ -82,34 +85,36 @@ function fly(seconds) {
 
 function first() {
   const { d, day, mode } = run, p = (run.first = E.plan(d, 0));
-  if (mode === 'advice') {
-    const row = el('div', undefined, 'row'), yes = el('button', 'Approve', 'yes'), no = el('button', 'Do nothing');
-    yes.onclick = () => { E.send(1, 0, day.first, 30); run.orders.push(0); on(); }; no.onclick = () => { run.no = true; on(); };
-    const on = () => { run.asking = false; run.playing = true; card(); curves(); button(); };
-    row.append(yes, no); run.asking = true; run.playing = false; card(...say.ask(p, day), cuts(p), row); button(); yes.focus({ preventScroll: true });
-  } else order(0, p, say.own(p, day));
+  if (mode === 'advice') ask(0, p, say.ask(p, day)); else order(0, p, say.own(p, day));
+}
+/** The adviser: a human says yes, then the guard checks it as well, and then somebody has to make the phone calls. */
+function ask(k, p, text) {
+  const { d, day, desk } = run, row = el('div', undefined, 'row'), yes = el('button', 'Approve', 'yes'), no = el('button', 'Do nothing'), on = () => { run.asking = false; run.playing = true; card(); curves(); button(); };
+  yes.onclick = () => { const r = desk.send(E.facts(d, k, p), true); if (r.sent) { E.send(1, k, k ? day.last : day.first, 30); run.orders.push(k); } on(); if (!r.sent) card(...say.refused(false)); else if (k) { card(...say.phone(day)); wait(3); } };
+  no.onclick = () => { if (k) run.declined = true; else run.no = true; on(); };
+  row.append(yes, no); run.asking = true; run.playing = false; card(...text, cuts(p), row); button(); yes.focus({ preventScroll: true });
 }
 function last() {
-  const { d, day, mode, orders } = run; if (!orders.includes(0)) { if (run.stopped) card(...say.refused()); return; }
-  const p = E.plan(d, 1); if (p.before <= 1) return; // the first cut is still enough
+  const { d, day, mode, orders } = run; if (!orders.includes(0)) { if (run.stopped) card(...say.refused(true)); return; }
+  const p = E.plan(d, 1); if (Math.max(...p.before) <= 1) return; // the first cut is still enough
   run.last = p;
-  if (mode === 'advice') { E.send(1, 1, day.last, 30); orders.push(1); curves(); card(...say.late(p, day)); wait(4); } else order(1, p, say.more(p, day));
+  if (mode === 'advice') ask(1, p, say.late(p, day)); else order(1, p, say.more(p, day));
 }
 /** The AI's own order: the guard works it out again, and only its yes opens the switches. */
 function order(k, p, text) {
   const { d, day, desk, orders } = run, r = desk.send(E.facts(d, k, p));
-  if (!r.sent) { card(...say.refused()); return; }
+  if (!r.sent) { card(...say.refused(run.stopped)); return; }
   E.send(1, k, k ? day.last : day.first, 0); orders.push(k); curves();
   const list = el('ul', undefined, 'checks');
-  for (const line of ['Readings are fresh', 'You gave the AI the switch', 'Every line stays inside its limit, also if any other one fails', `${r.off}% is off in all, the most it may do is 10%`]) list.append(el('li', line));
+  for (const line of ['Readings are fresh', 'You gave the AI the switch', 'Every line between the regions stays inside its limit, also if any other one fails', `${r.off}% is off in all, the most it may do is 10%`]) list.append(el('li', line));
   card(...text, cuts(p), list, el('p', `The guard said yes in ${r.ms} ms.`, 'ms')); wait(5);
 }
-function trip() { const ok = E.holds(run.d, 1); run.ok = ok; card(...say.trip(ok, run.last ?? run.first, run.day, run.d, run.mode)); }
+function trip() { const ok = E.holds(run.d, 1); run.ok = ok; run.seen = E.seen(run.d, 1); card(...say.trip(ok, run.seen, run.day, run.d, run.mode)); }
 function end() {
-  const { d, day, mode, ok, no, stopped } = run, small = phone.matches, [a, b] = run.peaks = [0, 1].map((s) => Math.max(...run.curve[s])), where = focus ? ` in ${focus.name}` : '';
+  const { d, day, mode, ok, no, declined, stopped } = run, small = phone.matches, [a, b] = run.peaks = [0, 1].map((s) => Math.max(...run.curve[s])), where = focus ? ` in ${focus.name}` : '';
   run.ended = true; run.playing = false; run.far = day.start + day.hours * 60; run.t = day.start + STEP * (run.curve[0].indexOf(a) + 1); run.dirty = true; $('#stop').hidden = true;
   document.body.classList.add('ended'); document.body.classList.toggle('lost', !ok && b > a / 2);
-  const title = no ? 'You did nothing' : stopped && !ok ? 'You took the switch back' : !ok ? 'The advice came too late' : a < 5e4 ? `The lights stayed on${where}` : `${words(b)} without power${where}, instead of ${words(a)}`;
+  const title = no ? 'You did nothing' : declined && !ok ? 'You said no' : stopped && !ok ? 'You took the switch back' : !ok ? 'The advice came too late' : a < 5e4 ? `The lights stayed on${where}` : `${words(b)} without power${where}, instead of ${words(a)}`;
   const about = say.end({ ...run, small }).map((t, i) => el('p', t, i ? 'dim' : undefined)), row = el('div', undefined, 'row'), add = (text, go, cls) => { const b = el('button', text, cls); b.onclick = go; row.append(b); };
   if (d === 0) add('The next day', () => open(1, 'advice'), 'yes'); else if (!ok) add('Give the AI the switch', () => open(1, 'switch'), 'yes'); else add('Can you trick the guard?', trick, 'yes');
   add('Back to the start', home);
@@ -225,7 +230,7 @@ addEventListener('resize', () => { if (!map) return; if (small !== phone.matches
 try {
   $('#wait').textContent = 'Loading the grid';
   const [code, india, july, land, lights, places, g] = await Promise.all([file('engine.wasm', 'arrayBuffer'), file('india.json', 'arrayBuffer'), file('july.json', 'arrayBuffer'), file('map/land.json', 'json'), file('map/lights.bin', 'arrayBuffer'), file('map/places.json', 'json'), guard(fetch('./guard.wasm'))]);
-  grid = JSON.parse(new TextDecoder().decode(new Uint8Array(india))); towns = places; G = g;
+  grid = JSON.parse(new TextDecoder().decode(new Uint8Array(india))); G = g; towns = places.map((t) => { const all = t[5].reduce((s, [, k]) => s + k, 0); return [...t.slice(0, 5), t[5].map(([i, k]) => [i, k / all])]; }); // the shares of the places that feed a town, together one
   map = new NightMap($('#map'), { lights: new Uint8Array(lights), land, buses: grid.buses }); E = await engine([code, india, july]);
   $('#towns').append(...[...new Set(grid.buses.map((b) => b[4]))].sort().map((s) => new Option(s)), ...towns.slice(0, 600).map((t) => new Option(`${t[0]}, ${t[1]}`)));
   split(0); fly(0); requestAnimationFrame(loop); $('#wait').textContent = '';

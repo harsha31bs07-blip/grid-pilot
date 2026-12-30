@@ -9,17 +9,17 @@ export async function guard(fetched) {
 export const took = (start) => Math.max(0.1, performance.now() - start).toFixed(1);
 
 export class Desk {
-  /** A human has handed over the switch: two steps up from watching. */
-  constructor(g) { this.g = g; this.state = START; this.act(DO.raise); this.act(DO.raise); }
+  /** level 1: the AI is an adviser, every order needs a yes. 2: a human has handed over the switch. */
+  constructor(g, level = 2) { this.g = g; this.state = START; for (let i = 0; i < level; i++) this.act(DO.raise); }
   act(a) { this.state = this.g.desk(this.state, a); }
   stop() { this.act(DO.stop); }
-  /** One order, on fresh readings: proposed, checked line by line, and only then sent. off: percent of the north that is off after it. */
-  send(facts) {
+  /** One order, on fresh readings: proposed, checked line by line, and only then sent. yes: a human approved it. off: percent of the north that is off after it. */
+  send(facts, yes = false) {
     const off = Math.ceil((facts.already * CAP) / facts.total - 1e-6); while (open(this.state).used > off) this.act(DO.over); // what is on again counts no more
     const before = open(this.state).used, mw = facts.order.slice(0, facts.homes).reduce((s, x) => s + x, 0);
     this.act(DO.reading); this.act(DO.propose + Math.max(1, Math.ceil((mw * CAP) / facts.total)));
     const start = performance.now(), [verdict] = this.g.check(facts), ms = took(start);
-    this.act(verdict === VERDICT.ok ? DO.pass : DO.fail); this.act(DO.send);
+    this.act(verdict === VERDICT.ok ? DO.pass : DO.fail); if (yes) this.act(DO.yes); this.act(DO.send);
     return { sent: open(this.state).used > before, off: Math.round(((facts.already + mw) * CAP) / facts.total), ms };
   }
 }

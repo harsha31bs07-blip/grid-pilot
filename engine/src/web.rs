@@ -49,18 +49,18 @@ pub extern "C" fn day(d: usize) { with(|w| {
 pub extern "C" fn plan(d: usize, k: usize) { with(|w| {
     let day = &w.days[d];
     let done = if k == 1 { w.orders[d][0].as_ref().expect("the first order comes first").cut.clone() } else { day.none() };
-    let read = if k == 1 { day.last() } else { day.first() };
-    let before = day.worst(&read, &done);
-    let o = day.order(&read, &done, SPARE, &[]).expect("the plan has an answer");
+    let read = day.read(k);
+    let before = day.worst(k, &read, &done);
+    let o = day.order(k, &read, &done, SPARE, &[]).expect("the plan has an answer");
     let all = done.add(&o.cut);
-    let (now, later) = (day.worst(&read, &all), day.worst(&day.last(), &all));
+    let now = day.worst(k, &read, &all);
     let mut states: Vec<(&str, f64)> = vec![];
     for (h, x) in day.homes.iter().zip(&o.cut.homes) { let s = w.state[h.0].as_str(); match states.iter_mut().find(|q| q.0 == s) { Some(q) => q.1 += x, None => states.push((s, *x)) } }
     states.sort_by(|a, b| b.1.total_cmp(&a.1));
     let line = |name: &str| day.ties.iter().position(|t| t.name == name).unwrap_or(0);
-    let (agra, bina) = (line("Gwalior-Agra"), line("Bina-Gwalior"));
+    let agra = line("Gwalior-Agra");
     w.text.clear();
-    write!(w.text, "{{\"mw\":{},\"all\":{},\"share\":{},\"over\":{},\"before\":{},\"now\":{},\"later\":{},\"agra\":{:.0},\"bina\":[{:.0},{:.0}],\"states\":[", o.cut.mw(), all.mw(), all.mw() / day.north, o.over, before.1, now.1, later.1, read[agra].unwrap_or(0.0), day.ties[bina].last.unwrap_or(0.0), day.later(bina, &all).unwrap_or(0.0)).unwrap();
+    write!(w.text, "{{\"mw\":{},\"all\":{},\"share\":{},\"over\":{},\"before\":[{},{}],\"now\":[{},{}],\"agra\":{:.0},\"states\":[", o.cut.mw(), all.mw(), all.mw() / day.north, o.over, before.0, before.1, now.0, now.1, read[agra].unwrap_or(0.0)).unwrap();
     for (i, (s, x)) in states.iter().filter(|s| s.1 > 1.0).enumerate() { write!(w.text, "{}[\"{s}\",{x:.0}]", if i > 0 { "," } else { "" }).unwrap(); }
     write!(w.text, "],\"lines\":[").unwrap();
     for (i, &t) in o.ties.iter().enumerate() { write!(w.text, "{}\"{} {}\"", if i > 0 { "," } else { "" }, day.ties[t].name, day.ties[t].circuit).unwrap(); }
@@ -89,6 +89,17 @@ fn cuts<'a>(orders: &'a [Option<Order>; 2], side: &[(f64, f64, usize)]) -> Vec<(
 /// Could the grid of this side lose a line at the moment of the trip?
 #[no_mangle]
 pub extern "C" fn holds(d: usize, side: usize) -> u32 { with(|w| w.days[d].holds(&cuts(&w.orders[d], &w.sides[side])) as u32) }
+/// That moment, looked at afterwards with the last readings: how full the fullest line is (of its normal limit; after a loss, of what it stands for a short time),
+/// and what the line from Bina carried and would carry on this side.
+#[no_mangle]
+pub extern "C" fn seen(d: usize, side: usize) { with(|w| {
+    let day = &w.days[d];
+    let c = day.sent(&cuts(&w.orders[d], &w.sides[side]));
+    let (x, t) = (day.worst(LAST, &day.read(LAST), &c), day.ties.iter().position(|t| t.name == "Bina-Gwalior").unwrap_or(0));
+    let bina = day.ties[t].last.unwrap_or(0.0);
+    w.text.clear();
+    write!(w.text, "{{\"normal\":{},\"after\":{},\"bina\":[{:.0},{:.0}]}}", x.0, x.1, bina, bina + day.change(LAST, t, &c)).unwrap();
+}) }
 /// The grid of one side at a minute: how many people have no power. served (per place) and full (per line) show the rest.
 #[no_mangle]
 pub extern "C" fn moment(d: usize, side: usize, minute: f64) -> f64 { with(|w| {

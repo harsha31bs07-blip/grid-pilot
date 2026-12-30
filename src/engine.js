@@ -16,6 +16,8 @@ export async function engine(files) {
     clear: (side) => e.clear(side),
     send: (side, k, minute, takes) => e.send(side, k, minute, takes),
     holds: (d, side) => !!e.holds(d, side),
+    /** The moment of the trip, looked at afterwards: how full the fullest line is (normal; after the loss of another), and the line from Bina without and with the cuts. */
+    seen(d, side) { e.seen(d, side); return text(); },
     /** One side at one minute: people without power, and views of the engine's lists (valid until the next call). */
     moment(d, side, minute) { const dark = e.moment(d, side, minute); return { dark, served: numbers(e.served_at(), places), full: numbers(e.full_at(), lines) }; },
     /** The lines of today's grid, as pairs of places. */

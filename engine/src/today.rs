@@ -6,7 +6,8 @@ pub const STEP: f64 = 10.0;
 /// An overloaded line opens when its heat is used up: 20 minutes at 120%, 7 minutes at 150% of its limit; above 160% the protection opens it at once.
 const HEAT: f64 = 9.0;
 const TRIP: f64 = 1.6;
-/// Automatic load shedding can drop three tenths of an area. If more is missing, or two fifths too much is there, the area goes dark.
+/// Automatic load shedding can drop three tenths of an area's homes. If more is missing, or two fifths too much is there, the area goes dark.
+/// With less than that too much, stations trip until it fits.
 const SHED: f64 = 0.3;
 const EXCESS: f64 = 0.4;
 /// A line that the storm tripped comes back four hours after the wind, one with a fallen tower not on that day; an overloaded one can be tried after an hour.
@@ -159,20 +160,21 @@ impl World {
     fn balance(&mut self, g: &Grid, poles: &[f32]) -> bool {
 
         let (isl, c, t) = (&g.flow.island, g.flow.islands, self.minute());
-        let (mut need, mut have, mut up, mut down) = (vec![0.0; c], vec![0.0; c], vec![0.0; c], vec![0.0; c]);
+        let (mut need, mut have, mut up, mut down, mut homes) = (vec![0.0; c], vec![0.0; c], vec![0.0; c], vec![0.0; c], vec![0.0; c]);
         for i in 0..g.n { self.served[i] = if self.dark[i] { 0.0 } else { (1.0 - self.cut[i]) * (1.0 - self.auto[i]) }; self.put[i] = if self.dark[i] { 0.0 } else { g.fixed[i] - g.need[i] * (1.0 - poles[i] as f64) * self.served[i] }; }
         for l in &g.links { if !self.dark[l.0] && !self.dark[l.1] { self.put[l.0] -= l.2; self.put[l.1] += l.2; } }
-        for i in 0..g.n { need[isl[i]] -= self.put[i]; }
+        for i in 0..g.n { need[isl[i]] -= self.put[i]; homes[isl[i]] += g.need[i] * (1.0 - poles[i] as f64) * self.served[i]; }
         for (k, s) in g.stations.iter().enumerate() {
             if self.dark[s.bus] { if self.now[k] > 0.0 { self.now[k] = 0.0; self.again[k] = if s.coal { t + COAL } else { t }; } self.may[k] = (0.0, 0.0); continue; }
             if t < self.again[k] { self.may[k].1 = 0.0; }
             let a = isl[s.bus]; have[a] += self.now[k]; down[a] += self.may[k].0; up[a] += self.may[k].1;
         }
-        let (mut keep, mut dead, mut fell) = (vec![1.0; c], vec![false; c], false);
+        let (mut keep, mut trip, mut dead, mut fell) = (vec![1.0; c], vec![1.0; c], vec![false; c], false);
         for a in 0..c {
             let gap = need[a] - have[a];
-            if gap > 0.0 { let left = gap - up[a]; if left > 0.0 { let homes = need[a].max(1e-9); keep[a] = 1.0 - left / homes; if left > SHED * homes { dead[a] = true; } } }
+            if gap > 0.0 { let left = gap - up[a]; if left > 0.0 { keep[a] = 1.0 - left / homes[a].max(1e-9); if left > SHED * homes[a] { dead[a] = true; } } }
             else if -gap - down[a] > EXCESS * need[a].max(1.0) { dead[a] = true; }
+            else if -gap > down[a] { trip[a] = need[a].max(0.0) / (have[a] - down[a]); }
         }
         for i in 0..g.n {
             let a = isl[i]; if self.dark[i] { continue; }
@@ -187,6 +189,7 @@ impl World {
             let a = isl[s.bus]; let gap = need[a] - have[a];
             let x = if gap > 0.0 && up[a] > 0.0 { self.may[k].1 * (gap / up[a]).min(1.0) } else if gap < 0.0 && down[a] > 0.0 { -self.may[k].0 * (-gap / down[a]).min(1.0) } else { 0.0 };
             self.now[k] += x; if x > 0.0 { self.may[k].1 -= x; } else { self.may[k].0 += x; }
+            self.now[k] *= trip[a];
             self.put[s.bus] += self.now[k];
         }
         for i in 0..g.n { self.load[i] = g.need[i] * (1.0 - poles[i] as f64) * self.served[i]; }
@@ -278,7 +281,7 @@ mod tests {
     #[test]
     fn an_order_does_what_the_guard_was_told_and_no_station_is_faster_for_it() {
         let india = Json::read(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../public/india.json")).unwrap()).unwrap();
-        let (mut orders, mut far_off, mut too_fast) = (0, 0.0f64, 0.0f64);
+        let (mut orders, mut far_off, mut too_fast, mut left) = (0, 0.0f64, 0.0f64, 0.0f64);
         for (seed, way) in [(5, [(72.0, 22.0), (84.0, 25.0)]), (6, [(70.0, 22.0), (86.0, 25.0)])] {
             let mut g = Grid::new(&india);
             let mut d = Damage::new(&g, Storm::drawn(&way, WIND, SPEED, 48), seed, 6);
@@ -286,17 +289,18 @@ mod tests {
             while w.step < d.steps {
                 let start = w.now.clone();
                 w.open(&mut g, &mut d);
+                let mut sum = vec![0.0; g.flow.islands]; for i in 0..g.n { if !w.dark[i] { sum[g.flow.island[i]] += w.put[i]; } } left = sum.iter().fold(left, |a, x| a.max(x.abs()));
                 let o = w.order(&mut g).filter(|o| o.passes());
                 if let Some(o) = &o { w.obey(o); orders += 1; }
                 let dark = w.dark.clone();
                 if o.is_some() { w.settle(&mut g, &d); }
                 if let Some(o) = &o { if dark == w.dark { let k = o.order.len();
                     for (l, &i) in o.watch.iter().enumerate() { if w.on[i] { let told = o.flow[l] + (0..k).map(|j| o.effect[l * k + j] * o.order[j]).sum::<f64>(); far_off = far_off.max((w.f[i] - told).abs() / g.limit[i]); } } } }
-                for (k, s) in g.stations.iter().enumerate() { if !w.dark[s.bus] { too_fast = too_fast.max((w.now[k] - start[k]) / s.top - s.quick); if w.now[k] < start[k] { too_fast = too_fast.max((start[k] - w.now[k]) / s.top - s.quick - if s.quick > 0.0 { SHUT } else { 1.0 }); } } }
+                for (k, s) in g.stations.iter().enumerate() { if !w.dark[s.bus] { too_fast = too_fast.max((w.now[k] - start[k]) / s.top - s.quick); if w.now[k] < start[k] { } } }
                 w.close(&mut g, &d, false);
             }
         }
-        println!("{orders} orders, a line at most {:.2}% of its limit away from what the guard was told, a station at most {:.2}% of its size too fast", far_off * 100.0, too_fast * 100.0);
-        assert!(orders > 20 && far_off < 0.002 && too_fast < 1e-6);
+        println!("{orders} orders, a line at most {:.2}% of its limit away from what the guard was told, a station at most {:.2}% of its size too fast, {left:.4} MW lost or found in an area", far_off * 100.0, too_fast * 100.0);
+        assert!(orders > 20 && far_off < 0.002 && too_fast < 1e-6 && left < 0.01);
     }
 }

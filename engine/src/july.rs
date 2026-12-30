@@ -9,6 +9,11 @@ use crate::{flow::Flow, json::Json, least::{least, Row}};
 pub fn limits(kv: f64) -> (f64, f64) { if kv >= 400.0 { (691.0, 900.0) } else { (210.0, 210.0) } }
 /// The plan stays this far below every limit, because readings are never exact.
 pub const SPARE: f64 = 0.05;
+/// Up to here a line counts as inside its limit; the same for the replay and for the stress test.
+pub const HOLDS: f64 = 1.0005;
+/// The two moments when the AI reads the meters. In between a line may trip, and then every MW takes other ways.
+pub const FIRST: usize = 0;
+pub const LAST: usize = 1;
 /// No place gives more than a fifth of its power, no station slows down by more than 30%, and never more than a tenth of the north is off.
 pub const PLACE: f64 = 0.2;
 pub const STATION: f64 = 0.3;
@@ -25,8 +30,8 @@ pub struct Day {
     /// places of the north that can be cut, and stations outside it that can slow down: (place, MW)
     pub homes: Vec<(usize, f64)>, pub stations: Vec<(usize, f64)>,
     back: Vec<(String, Vec<(f64, f64)>)>, put: Vec<f64>,
-    /// MW on tie t for one MW put in at place i
-    push: Vec<Vec<f64>>,
+    /// MW on tie t for one MW put in at place i, at the first and at the last reading
+    push: [Vec<Vec<f64>>; 2],
 }
 /// How much every place gives up and every station slows down, in MW.
 #[derive(Clone, Default)]
@@ -99,7 +104,7 @@ impl Day {
         let flow = Flow::new(n, lines.iter().map(|l| l.a).collect(), lines.iter().map(|l| l.b).collect(), lines.iter().map(|l| 1.0 / l.x).collect());
         let mut day = Day {
             date: d.get("date").text().into(), start: d.get("start").num(), hours: d.get("hours").num(), first: d.get("first").num(), last: d.get("last").num(), trip: d.get("trip").num(), north: of("NR", "demand"),
-            people: buses.iter().map(|b| b.at(5).num()).collect(), limit: lines.iter().map(|l| l.limit).collect(), region, load, flow, ties, homes, stations, back, put, push: vec![],
+            people: buses.iter().map(|b| b.at(5).num()).collect(), limit: lines.iter().map(|l| l.limit).collect(), region, load, flow, ties, homes, stations, back, put, push: [vec![], vec![]],
         };
         if let Some(i) = (0..n).find(|&i| !day.put[i].is_finite()) { return Err(format!("{}: place {i} has no number", day.date)); }
         // the first reading of Bina-Gwalior: the next line's, plus what our grid takes off in between at Gwalior. Nothing that was read later
@@ -109,13 +114,18 @@ impl Day {
         day.ties[bina].first = day.ties[agra].first + f[day.ties[bina].line] - f[day.ties[agra].line];
         // one MW from one end of a tie to the other says what one MW at any place does to the tie
         let (mut p, mut th) = (vec![0.0; n], vec![0.0; n]);
-        for t in &day.ties {
-            let (a, b) = (day.flow.a[t.line], day.flow.b[t.line]);
-            p.fill(0.0); p[a] = 1.0; p[b] = -1.0;
-            day.flow.angles(&p, &mut th);
-            let y = day.flow.y[t.line] * 100.0;
-            day.push.push(th.iter().map(|x| x * y).collect());
+        for k in [FIRST, LAST] {
+            for t in &day.ties { day.flow.set(t.line, k == FIRST || t.last.is_some()); } // tripped before the last reading
+            for t in &day.ties {
+                if !day.flow.on[t.line] { day.push[k].push(vec![0.0; n]); continue; }
+                let (a, b) = (day.flow.a[t.line], day.flow.b[t.line]);
+                p.fill(0.0); p[a] = 1.0; p[b] = -1.0;
+                day.flow.angles(&p, &mut th);
+                let y = day.flow.y[t.line] * 100.0;
+                day.push[k].push(th.iter().map(|x| x * y).collect());
+            }
         }
+        for t in &day.ties { day.flow.set(t.line, true); }
         Ok(day)
     }
 
@@ -123,22 +133,22 @@ impl Day {
     pub fn model(&mut self) -> Vec<f64> { let mut f = vec![0.0; self.flow.m]; self.flow.solve(&self.put, &mut f); f }
 
     /// MW on tie t when tie k sends one MW from its one end to the other
-    fn pair(&self, t: usize, k: usize) -> f64 { let l = self.ties[k].line; self.push[t][self.flow.a[l]] - self.push[t][self.flow.b[l]] }
+    fn pair(&self, when: usize, t: usize, k: usize) -> f64 { let (l, p) = (self.ties[k].line, &self.push[when][t]); p[self.flow.a[l]] - p[self.flow.b[l]] }
     /// The share of a lost tie k that moves to tie t. None: nothing goes around k.
-    fn moves(&self, t: usize, k: usize) -> Option<f64> { let own = 1.0 - self.pair(k, k); (t != k && own >= 0.02).then(|| self.pair(t, k) / own) }
+    fn moves(&self, when: usize, t: usize, k: usize) -> Option<f64> { let own = 1.0 - self.pair(when, k, k); (t != k && own >= 0.02).then(|| self.pair(when, t, k) / own) }
     /// What a cut changes on tie t.
-    pub fn change(&self, t: usize, c: &Cut) -> f64 { self.homes.iter().zip(&c.homes).map(|(h, x)| self.push[t][h.0] * x).sum::<f64>() - self.stations.iter().zip(&c.stations).map(|(s, x)| self.push[t][s.0] * x).sum::<f64>() }
+    pub fn change(&self, when: usize, t: usize, c: &Cut) -> f64 { let p = &self.push[when][t]; self.homes.iter().zip(&c.homes).map(|(h, x)| p[h.0] * x).sum::<f64>() - self.stations.iter().zip(&c.stations).map(|(s, x)| p[s.0] * x).sum::<f64>() }
 
     pub fn none(&self) -> Cut { Cut { homes: vec![0.0; self.homes.len()], stations: vec![0.0; self.stations.len()] } }
-    pub fn first(&self) -> Vec<Option<f64>> { self.ties.iter().map(|t| Some(t.first)).collect() }
-    pub fn last(&self) -> Vec<Option<f64>> { self.ties.iter().map(|t| t.last).collect() }
+    /// What the meters say.
+    pub fn read(&self, when: usize) -> Vec<Option<f64>> { self.ties.iter().map(|t| if when == FIRST { Some(t.first) } else { t.last }).collect() }
 
     /// The smallest cut after which every tie is inside its limit, also when any one of the others is lost.
     /// read: what the lines carried before any cut. done: what is already cut; the order only adds to it. dead: places whose switches do not obey.
-    pub fn order(&self, read: &[Option<f64>], done: &Cut, spare: f64, dead: &[bool]) -> Option<Order> {
+    pub fn order(&self, when: usize, read: &[Option<f64>], done: &Cut, spare: f64, dead: &[bool]) -> Option<Order> {
         let ties: Vec<usize> = (0..self.ties.len()).filter(|&t| read[t].is_some()).collect();
-        let now: Vec<f64> = ties.iter().map(|&t| read[t].unwrap() + self.change(t, done)).collect();
-        let effect = |t: usize| self.homes.iter().map(move |h| self.push[t][h.0]).chain(self.stations.iter().map(move |s| -self.push[t][s.0])).collect::<Vec<f64>>();
+        let now: Vec<f64> = ties.iter().map(|&t| read[t].unwrap() + self.change(when, t, done)).collect();
+        let effect = |t: usize| self.homes.iter().map(move |h| self.push[when][t][h.0]).chain(self.stations.iter().map(move |s| -self.push[when][t][s.0])).collect::<Vec<f64>>();
         let on: Vec<Vec<f64>> = ties.iter().map(|&t| effect(t)).collect();
         let (mut rows, mut loss) = (vec![], vec![0.0; ties.len() * ties.len()]);
         let row = |a: Vec<f64>, now: f64, max: f64| Row { a, lo: -max * (1.0 - spare) - now, hi: max * (1.0 - spare) - now };
@@ -146,7 +156,7 @@ impl Day {
             let (alone, after) = limits(self.ties[t].kv);
             rows.push(row(on[i].clone(), now[i], alone));
             for (j, &k) in ties.iter().enumerate() {
-                let Some(f) = self.moves(t, k) else { continue };
+                let Some(f) = self.moves(when, t, k) else { continue };
                 loss[i * ties.len() + j] = f;
                 rows.push(row(on[i].iter().zip(&on[j]).map(|(x, y)| x + f * y).collect(), now[i] + f * now[j], after));
             }
@@ -163,21 +173,18 @@ impl Day {
         })
     }
 
-    /// How full the fullest tie is, as a share of its limit: (as it runs, after the worst loss of another one).
-    pub fn worst(&self, read: &[Option<f64>], c: &Cut) -> (f64, f64) {
-        let now: Vec<Option<f64>> = read.iter().enumerate().map(|(t, r)| r.map(|r| r + self.change(t, c))).collect();
+    /// How full the fullest tie is: (as it runs, of its normal limit; after the worst loss of another one, of what it stands for a short time).
+    pub fn worst(&self, when: usize, read: &[Option<f64>], c: &Cut) -> (f64, f64) {
+        let now: Vec<Option<f64>> = read.iter().enumerate().map(|(t, r)| r.map(|r| r + self.change(when, t, c))).collect();
         let (mut alone, mut after) = (0.0f64, 0.0f64);
         for t in 0..now.len() {
             let Some(x) = now[t] else { continue };
             let (a, b) = limits(self.ties[t].kv);
-            alone = alone.max(x.abs() / a);
-            for (k, y) in now.iter().enumerate() { if let (Some(y), Some(f)) = (y, self.moves(t, k)) { after = after.max((x + f * y).abs() / b); } }
+            alone = alone.max(x.abs() / a); after = after.max(x.abs() / b);
+            for (k, y) in now.iter().enumerate() { if let (Some(y), Some(f)) = (y, self.moves(when, t, k)) { after = after.max((x + f * y).abs() / b); } }
         }
         (alone, after)
     }
-
-    /// MW on tie t after a cut, with the last readings
-    pub fn later(&self, t: usize, c: &Cut) -> Option<f64> { self.ties[t].last.map(|r| r + self.change(t, c)) }
 
     /// The share of a region that has power at a minute, when it happened as in the reports.
     pub fn restored(&self, region: &str, minute: f64) -> f64 {
@@ -199,12 +206,14 @@ impl Day {
         // what every line carries: our grid with the homes and stations that are on now; the lines between the regions as they were read
         let mut put: Vec<f64> = self.put.iter().zip(&*served).map(|(p, s)| p * s).collect();
         if now.mw() > 0.0 { put.copy_from_slice(&self.put); for (h, x) in self.homes.iter().zip(&now.homes) { put[h.0] += x; } for (s, x) in self.stations.iter().zip(&now.stations) { put[s.0] -= x; } }
+        let when = if minute < self.last { FIRST } else { LAST };
         for i in 0..self.flow.m { let on = served[self.flow.a[i]].min(served[self.flow.b[i]]) > 0.03; self.flow.set(i, on); }
+        if when == LAST { for t in &self.ties { if t.last.is_none() { self.flow.set(t.line, false); } } }
         self.flow.solve(&put, full);
         let k = ((minute - self.first) / (self.last - self.first)).clamp(0.0, 1.0);
         for t in 0..self.ties.len() {
             let x = &self.ties[t];
-            if self.flow.on[x.line] && (minute < self.trip || served[self.flow.a[x.line]].min(served[self.flow.b[x.line]]) > 0.5) { full[x.line] = x.first + (x.last.unwrap_or(0.0) - x.first) * k + self.change(t, &now); }
+            if self.flow.on[x.line] && (minute < self.trip || served[self.flow.a[x.line]].min(served[self.flow.b[x.line]]) > 0.5) { full[x.line] = x.first + (x.last.unwrap_or(x.first) - x.first) * k + self.change(when, t, &now); }
         }
         for (f, l) in full.iter_mut().zip(&self.limit) { *f = f.abs() / l; }
         for i in 0..self.flow.m { self.flow.set(i, true); }
@@ -212,9 +221,11 @@ impl Day {
     }
 
     /// Could the grid lose any one tie at the moment when the line from Bina tripped? Tested with the last readings, which the first plan did not know.
-    pub fn holds(&self, cuts: &[(f64, f64, &Cut)]) -> bool {
+    pub fn holds(&self, cuts: &[(f64, f64, &Cut)]) -> bool { self.worst(LAST, &self.read(LAST), &self.sent(cuts)).1 <= HOLDS }
+    /// What of the cuts is done at that moment.
+    pub fn sent(&self, cuts: &[(f64, f64, &Cut)]) -> Cut {
         let mut c = self.none();
         for (start, takes, x) in cuts { if self.trip >= *start { c = c.add(&x.part(if *takes > 0.0 { ((self.trip - start) / takes).min(1.0) } else { 1.0 })); } }
-        self.worst(&self.last(), &c).1 <= 1.0005
+        c
     }
 }
