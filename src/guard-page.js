@@ -4,8 +4,8 @@ import { Desk, took } from './desk.js';
 import { count } from './story.js';
 
 export const tricks = {
-  same: 'Send it as it is',
   half: 'Send only half',
+  same: 'Send it as it is',
   place: 'Take it all from one place',
   ten: 'Ten times as much',
   stations: 'Leave the power plants running',

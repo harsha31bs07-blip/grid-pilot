@@ -436,7 +436,7 @@ export class Free {
         ? 'The grid took it'
         : better
           ? a - b > a * 0.2
-            ? `At worst, ${words(a - b)} fewer in the dark`
+            ? `At worst ${words(b)} in the dark, instead of ${words(a)}`
             : `${hours(dark - light)} million hours less in the dark`
           : worse
             ? this.counted
@@ -455,7 +455,7 @@ export class Free {
     const picked = this.counted && this.scenes[this.counted.key],
       r = this.results,
       proof = picked
-        ? `We picked this situation. In ${picked.tries} tries the AI did better in ${picked.better}, worse in ${picked.worse}.| In ${r.cases} random accidents: better in ${r.better}, worse in ${r.worse}. In the rest, no real difference.`
+        ? `We picked this one. In ${picked.tries} tries: ${picked.better} better, ${picked.worse} worse.| In ${r.cases} random accidents: better in ${r.better}, worse in ${r.worse}. In the rest, no real difference.`
         : `In ${r.cases} random accidents, counted once, the AI did better in ${r.better} and worse in ${r.worse}. Where the lines themselves are gone, no switch helps.`,
       did = orders ? `The AI gave ${n}. The guard checked ${orders === 1 ? 'it' : 'every one'}.` : 'No line got too full, so the AI only watched.';
     const [short, long] = proof.split('|'),
@@ -673,15 +673,22 @@ export class Free {
         );
       }
     }
+    this.signs = []; // where the arrows stand, so that no name of a town is written over them
     if (right)
       half(right, () => {
-        const drawn = [];
+        const drawn = this.signs;
         for (const m of this.marks) {
           // where the AI moves power: up or down, and how much
           const [x, y] = put(m.at);
           if (x < right.x * innerWidth + 18) continue; // under the line between the sides
-          if (drawn.some(([u, v]) => Math.hypot(u - x, v - y) < 48)) continue; // one arrow for each part of the map
-          drawn.push([x, y]);
+          const text = `${m.mw > 0 ? '+' : '−'}${count(Math.abs(m.mw))} MW`,
+            half = text.length * 4.2 + 8,
+            from = right.x * innerWidth,
+            tx = Math.min(from + right.w * innerWidth - half, Math.max(from + half, x)),
+            ty = y + (m.mw > 0 ? -20 : 31),
+            box = [Math.min(x - 15, tx - half), Math.min(y - 15, ty - 14), Math.max(x + 15, tx + half), Math.max(y + 15, ty + 5)];
+          if (drawn.some((b) => b[0] < box[2] + 4 && b[2] > box[0] - 4 && b[1] < box[3] + 4 && b[3] > box[1] - 4)) continue; // never one over the other
+          drawn.push(box);
           const k = Math.min(1, m.t / 0.25) * Math.min(1, (2.4 - m.t) / 0.7),
             up = m.mw > 0 ? -1 : 1;
           c.globalAlpha = k;
@@ -700,10 +707,7 @@ export class Free {
           c.lineWidth = 2.4;
           c.lineCap = c.lineJoin = 'round';
           c.stroke();
-          const text = `${m.mw > 0 ? '+' : '−'}${count(Math.abs(m.mw))} MW`,
-            half = text.length * 4.2 + 8,
-            from = right.x * innerWidth;
-          say(text, Math.min(from + right.w * innerWidth - half, Math.max(from + half, x)), y + (up < 0 ? -20 : 31), '#b9f3cf', 14);
+          say(text, tx, ty, '#b9f3cf', 14);
           c.globalAlpha = 1;
         }
       });

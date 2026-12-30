@@ -149,7 +149,7 @@ export async function about(box) {
   if (S) {
     h('Does the switch help in a storm?');
     p(
-      `In real cyclones, hardly. We sent ${S.storms.length} cyclones of the years 1999 to 2026 over today’s grid, ${S.real.runs} runs in all. Poles and wires in towns and villages fail, and no switch helps against that. The big lines mostly hold by themselves: beyond the storm’s own damage ${S.real.spread[0]} million people went dark at the worst moment on average without the AI, and ${S.real.spread[0] === S.real.spread[1] ? 'as many' : `${S.real.spread[1]} million`} with it. In the worst of these runs the AI left ${-S.real.far[1]} million more in the dark, in the best ${S.real.far[0]} million fewer.`,
+      `In real cyclones, hardly. We sent ${S.storms.length} cyclones of the years 1999 to 2026 over the grid of 21 May 2026, ${S.real.runs} runs in all. Poles and wires in towns and villages fail, and no switch helps against that. The big lines mostly hold by themselves: beyond the storm’s own damage ${S.real.spread[0]} million people went dark at the worst moment on average without the AI, and ${S.real.spread[0] === S.real.spread[1] ? 'as many' : `${S.real.spread[1]} million`} with it. In the worst of these runs the AI left ${-S.real.far[1]} million more in the dark, in the best ${S.real.far[0]} million fewer.`,
     );
     p(
       `In storms as you can draw them, a lot. They stay as strong as Fani was at the coast, right across the country, and take so many lines that the rest overload one after another.`,

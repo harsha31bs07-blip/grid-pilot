@@ -640,10 +640,10 @@ function storm(way, name = null, bend = null) {
   }
   $('#lever').hidden = false;
   $('#title').textContent = name
-    ? `Cyclone ${name}, today’s grid`
+    ? `${name}, on the grid of May 2026`
     : bend?.from
       ? `Cyclone ${bend.from}, moved by you`
-      : 'Your storm, today’s grid';
+      : 'Your storm, grid of May 2026';
   sides('Nobody at the switch', 'AI at the switch');
   $('#clock span').textContent = 'after the start';
   $('#find').value = '';
@@ -670,13 +670,15 @@ function stormShow(at) {
   run.at = at;
   $('#clock b').textContent = run.time(at);
   run.full = [];
+  const [p, q] = [0, 1].map((s) => run.people[s][at][0]),
+    fine = run.ended && !focus && Math.min(p, q) > 9.95e6 && Math.abs(p - q) > 5e4 && Math.abs(p - q) < 1e7; // close together: one more digit, so that the difference adds up
   [$('.left'), $('.right')].forEach((box, s) => {
     const f = run.frame(s, at);
     map.show(s, f.served, f.full);
     map.sides[s].planned = false;
     run.full[s] = f.full;
     const [n, unit, own] = focus ? people(inPlace(f.served)) : shares(run.people[s][at]);
-    box.children[1].textContent = n;
+    box.children[1].textContent = fine ? (run.people[s][at][0] / 1e6).toFixed(1) : n;
     box.children[2].textContent = own ? `${unit}\n${own}` : unit;
   });
   const top = Math.max(5e6, ...run.people[0].map((p) => p[0]), ...run.people[1].map((p) => p[0])),
@@ -921,7 +923,9 @@ function fly(seconds, auto = false) {
 }
 function cuts(p) {
   const ul = el('ul', undefined, 'cuts');
-  for (const [name, mw] of p.states.filter((s) => s[1] > 20).slice(0, 4)) {
+  const some = p.states.filter((s) => s[1] > 20).slice(0, phone.matches ? 3 : 4),
+    rest = p.mw - some.reduce((sum, s) => sum + s[1], 0);
+  for (const [name, mw] of rest > 20 ? [...some, ['other states', rest]] : some) {
     const li = el('li');
     li.append(el('b', count(mw)), `MW in ${name}`);
     ul.append(li);
@@ -942,7 +946,7 @@ const button = () => {
   $('#play').setAttribute('aria-label', text);
 };
 const names = (at = false) =>
-  labels(map, towns, { now: at, focus, hide: !!wind || !!opening || !!turn || !(run || line) || map.libre.getZoom() > 8.9 });
+  labels(map, towns, { now: at, focus, signs: run?.signs, hide: !!wind || !!opening || !!turn || !(run || line) || map.libre.getZoom() > 8.9 });
 
 // ---- people
 /** What people call a substation: the biggest town that hangs on it. */

@@ -1,10 +1,10 @@
 // The names of the towns on the map: the biggest that fit, never over each other or under a card.
 import { $, el, phone } from './page.js';
 const pool = [],
-  IN_THE_WAY = 'header, #panel, #search, #zoom, #sides span, #divider i, #credit, .cord';
+  IN_THE_WAY = 'header, #panel, #search, #zoom, #sides span, #divider i, #credit, #legend, .cord';
 let looked = 0;
 
-export function labels(map, towns, { now = false, focus = null, hide = false } = {}) {
+export function labels(map, towns, { now = false, focus = null, hide = false, signs = [] } = {}) {
   if (hide) {
     for (const p of pool) p.hidden = true;
     return;
@@ -19,7 +19,8 @@ export function labels(map, towns, { now = false, focus = null, hide = false } =
       const r = e.getBoundingClientRect();
       return [r.left, r.top, r.right, r.bottom];
     })
-    .filter((r) => r[2] > r[0]);
+    .filter((r) => r[2] > r[0])
+    .concat(signs);
   let k = 0;
   if (focus?.town) {
     // the town that was looked for: over its middle, whatever else is there

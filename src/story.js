@@ -51,7 +51,7 @@ export const DAYS = [
 export const say = {
   ask: (p, day) => [
     `Cut ${Math.round(p.share * 100)}% of the north’s power, by turns`,
-    `At ${clock(day.first)} the line from Gwalior to Agra carries ${count(p.agra)} MW. Our limit is 691 MW. The AI wants the north to take ${count(p.mw)} MW less, now.`,
+    `At ${clock(day.first)} the line from Gwalior to Agra carries ${count(p.agra)} MW. Our limit is 691 MW. The AI wants the north to take ${count(p.mw)} MW less. By phone that takes 30 minutes.`,
   ],
   late: (p, day) => [
     `${clock(day.last)}: ${p.before[1] > 1 ? 'it is not enough' : 'one line is still too full'}`,

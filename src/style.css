@@ -466,6 +466,7 @@ body:not([data-kind='free']) #fresh,
   font-size: 14px;
   line-height: 1.25;
   white-space: pre-line;
+  text-wrap: balance;
 }
 .score.left :is(b, strong),
 .lost .score.right :is(b, strong) {
@@ -967,8 +968,9 @@ footer {
 .cord em::before {
   content: '';
   position: absolute;
-  left: 11px;
-  top: 14px;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
   width: 12px;
   height: 6px;
   border: solid var(--ink);
@@ -1523,6 +1525,9 @@ dd {
   .told #panel {
     max-height: 66vh;
   }
+  #panel:has(.checks) {
+    max-height: 63vh;
+  }
   .told #line {
     margin: 2px 0 4px;
   }
@@ -1666,9 +1671,6 @@ dd {
   .log li:nth-child(n + 3) {
     display: none;
   }
-  #card:has(.checks) .cuts li:nth-child(n + 3) {
-    display: none;
-  }
   .row,
   .real {
     margin-top: 12px;
@@ -1771,6 +1773,16 @@ dd {
     height: 36px;
     left: 4px;
     margin-top: -18px;
+  }
+  /* the handle keeps clear of what the screen is about */
+  [data-state='run'].asking #divider i {
+    top: calc((100% - var(--low, 0px)) * 0.5);
+  }
+  [data-state='run'].told #divider i {
+    top: calc((100% - var(--low, 0px)) * 0.4);
+  }
+  [data-state='run'][data-kind='storm'] #divider i {
+    top: calc((100% - var(--low, 0px)) * 0.84);
   }
   #divider i::before,
   #divider i::after {
@@ -1909,4 +1921,10 @@ dd {
 
 .small {
   text-wrap: balance;
+}
+/* a very short phone: the line that says how often the AI does worse is worth more than the curve */
+@media (max-width: 760px) and (max-height: 670px) {
+  .told #panel:has(.moments) #line {
+    display: none;
+  }
 }
