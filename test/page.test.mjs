@@ -31,8 +31,8 @@ test('no place loses more than a fifth of its power to the AI, and the power sta
 test('the guard in JavaScript, the reserve, says the same', () => { E.plan(1, 0); const p = E.plan(1, 1), f = E.facts(1, 1, p); assert.ok(new Desk({ desk, check }).send(f).sent); assert.ok(new Desk(G).send(f).sent); });
 test('what the texts say about storms is what the test of the storms found', () => {
   const S = JSON.parse(file('storm-results.json')), readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8'), storm = readFileSync(new URL('../src/storm.js', import.meta.url), 'utf8');
-  assert.equal(Math.round(S.drawn.runs / S.drawn.worse), 13); assert.match(storm, /one of thirteen drawn storms/);
-  for (const x of [`${S.storms.length} cyclones`, `${S.real.runs} runs`, `${S.drawn.runs} storms`, `${S.drawn.spread[0].toFixed(1)} against ${S.drawn.spread[1].toFixed(1)} million`, `better in ${S.drawn.better} of them and worse in ${S.drawn.worse}`]) assert.ok(readme.includes(x), x);
+  assert.equal(Math.round(S.drawn.runs / S.drawn.worse), 10); assert.match(storm, /one of ten drawn storms/);
+  for (const x of [`${S.storms.length} cyclones`, `${S.real.runs} runs`, `${S.drawn.runs} storms`, `${S.drawn.spread[0]} million without against ${S.drawn.spread[1]} million with the AI`, `better in ${S.drawn.better} of them and worse in ${S.drawn.worse}`, `left ${-S.real.far[1]} million more`, `${-S.drawn.far[1]} million more people were dark`]) assert.ok(readme.includes(x), x);
   for (const d of R.days) for (const x of d.people) assert.ok(readme.includes(String(x))); for (const [stuck, error] of [[0, 0.03], [0, 0.05]]) assert.ok(readme.includes(String(R.stress.find((x) => x.stuck === stuck && x.error === error).safe)));
 });
 test('numbers in words', () => {

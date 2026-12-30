@@ -55,7 +55,7 @@ fn main() {
         let (better, worse) = (r.iter().filter(|x| gap(x) > 0.1).count(), r.iter().filter(|x| gap(x) < -0.1).count());
         let mut far: Vec<f64> = r.iter().map(|x| x.2.spread - x.3.spread).collect(); far.sort_by(f64::total_cmp);
         println!("{name}: more than ten million spared at the worst moment: {}, more than ten million worse: {} | best {:.1}, worst {:.1}, orders {:.1}, refused {:.1}, cut {:.1} M", far.iter().filter(|x| **x > 10.0).count(), far.iter().filter(|x| **x < -10.0).count(), far[far.len() - 1], far[0], mean(&r, &|x| x.3.orders as f64), mean(&r, &|x| x.3.refused as f64), mean(&r, &|x| x.3.cut));
-        format!("\"{name}\":{{\"runs\":{},\"better\":{better},\"worse\":{worse},\"most\":[{:.1},{:.1}],\"hours\":[{:.1},{:.1}],\"spread\":[{:.1},{:.1}],\"overload\":[{:.1},{:.1}]}}", r.len(), mean(&r, &|x| x.2.most), mean(&r, &|x| x.3.most), mean(&r, &|x| x.2.hours), mean(&r, &|x| x.3.hours), mean(&r, &|x| x.2.spread), mean(&r, &|x| x.3.spread), mean(&r, &|x| x.2.overload as f64), mean(&r, &|x| x.3.overload as f64))
+        format!("\"{name}\":{{\"runs\":{},\"better\":{better},\"worse\":{worse},\"far\":[{:.1},{:.1}],\"most\":[{:.1},{:.1}],\"hours\":[{:.1},{:.1}],\"spread\":[{:.1},{:.1}],\"overload\":[{:.1},{:.1}]}}", r.len(), far[far.len() - 1], far[0], mean(&r, &|x| x.2.most), mean(&r, &|x| x.3.most), mean(&r, &|x| x.2.hours), mean(&r, &|x| x.3.hours), mean(&r, &|x| x.2.spread), mean(&r, &|x| x.3.spread), mean(&r, &|x| x.2.overload as f64), mean(&r, &|x| x.3.overload as f64))
     };
     let (real, by_hand) = (sum("real", rows.iter().filter(|r| r.0 != DRAWN).collect()), sum("drawn", rows.iter().filter(|r| r.0 == DRAWN).collect()));
     println!("{real}\n{by_hand}");

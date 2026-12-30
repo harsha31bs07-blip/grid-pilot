@@ -32,10 +32,10 @@ export async function about(box) {
 
   if (S) {
     h('Does the switch help in a storm?');
-    p(`In real cyclones, hardly. We sent ${S.storms.length} cyclones of the years 1999 to 2026 over today’s grid, ${S.real.runs} runs in all. Poles and wires in towns and villages fail, and no switch helps against that. The big lines mostly hold by themselves: beyond the storm’s own damage ${S.real.spread[0]} million people went dark at the worst moment on average without the AI, and ${S.real.spread[0] === S.real.spread[1] ? 'as many' : `${S.real.spread[1]} million`} with it.`);
+    p(`In real cyclones, hardly. We sent ${S.storms.length} cyclones of the years 1999 to 2026 over today’s grid, ${S.real.runs} runs in all. Poles and wires in towns and villages fail, and no switch helps against that. The big lines mostly hold by themselves: beyond the storm’s own damage ${S.real.spread[0]} million people went dark at the worst moment on average without the AI, and ${S.real.spread[0] === S.real.spread[1] ? 'as many' : `${S.real.spread[1]} million`} with it. In the worst of these runs the AI left ${-S.real.far[1]} million more in the dark, in the best ${S.real.far[0]} million fewer.`);
     p(`In storms as you can draw them, a lot. They stay as strong as Fani was at the coast, right across the country, and take so many lines that the rest overload one after another.`);
     table([[`${count(S.drawn.runs)} storms drawn at random, on average`, 'Nobody at the switch', 'AI at the switch'], ['Million people dark beyond the storm’s own damage, at the worst moment', ...S.drawn.spread], ['Lines that opened because they were too full', ...S.drawn.overload.map((x) => Math.round(x))]]);
-    p(`Counted over all hours the AI did better in ${S.drawn.better} of these storms and worse in ${S.drawn.worse}. The side without the AI has only its automatic protection; people in a control room would do better than that.`);
+    p(`Counted over all hours the AI did better in ${S.drawn.better} of these storms and worse in ${S.drawn.worse}. At its best it kept ${Math.round(S.drawn.far[0])} million more people out of the dark at the worst moment, at its worst ${Math.round(-S.drawn.far[1])} million fewer. The side without the AI has only its automatic protection; people in a control room would do better than that.`);
   }
 
   h('Why would anyone give an AI the switch?');

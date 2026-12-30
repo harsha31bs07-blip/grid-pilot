@@ -18,6 +18,7 @@ const PICK: f64 = 0.25;
 const COAL: f64 = 360.0;
 /// The AI keeps lines at 97% of their limit, takes at most a fifth of a place, and a tenth of everything.
 const KEEP: f64 = 0.97;
+const FIRST: f64 = 40.0;
 /// In an emergency the automatic control throws off this share of a station more than it can go down in normal running.
 const SHUT: f64 = 0.25;
 const PLACE: f64 = 0.2;
@@ -209,11 +210,14 @@ impl World {
         let mut watch: Vec<usize> = (0..self.on.len()).filter(|&i| self.on[i] && full(&self.f, i) > 0.9 && g.flow.island[g.flow.a[i]] == area).collect();
         let (mut effect, mut seen, mut x): (Vec<Vec<f64>>, usize, Vec<f64>) = (vec![], 0, vec![]);
         let (mut p, mut th, mut then) = (vec![0.0; g.n], vec![0.0; g.n], vec![0.0; self.f.len()]);
+        let feel = |l: usize, flow: &mut Flow, p: &mut [f64], th: &mut [f64], stations: &[Station]| -> Vec<f64> { p.fill(0.0); p[flow.a[l]] = 1.0; p[flow.b[l]] = -1.0; flow.angles(p, th); let y = flow.y[l] * 100.0;
+            homes.iter().map(|&i| th[i] * y).chain(run.iter().map(|&k| th[stations[k].bus] * y)).chain(run.iter().map(|&k| -th[stations[k].bus] * y)).collect() };
         for _ in 0..5 {
-            for &l in &watch[seen..] { p.fill(0.0); p[g.flow.a[l]] = 1.0; p[g.flow.b[l]] = -1.0; g.flow.angles(&p, &mut th); let y = g.flow.y[l] * 100.0;
-                effect.push(homes.iter().map(|&i| th[i] * y).chain(run.iter().map(|&k| th[g.stations[k].bus] * y)).chain(run.iter().map(|&k| -th[g.stations[k].bus] * y)).collect()); }
+            for &l in &watch[seen..] { effect.push(feel(l, &mut g.flow, &mut p, &mut th, &g.stations)); }
             seen = watch.len();
-            let rows: Vec<Row> = watch.iter().zip(&effect).map(|(&l, e)| Row { a: e.clone(), lo: -KEEP * g.limit[l] - self.f[l], hi: KEEP * g.limit[l] - self.f[l] }).collect();
+            // Every line back under its limit. If ten minutes are not enough for that: as far as it goes, but no line may get fuller than it is, which weighs FIRST times as much.
+            let row = |l: usize, e: &[f64], most: f64, k: f64| Row { a: e.iter().map(|x| x * k).collect(), lo: (-most - self.f[l]) * k, hi: (most - self.f[l]) * k };
+            let rows: Vec<Row> = watch.iter().zip(&effect).map(|(&l, e)| row(l, e, KEEP * g.limit[l], 1.0)).chain(watch.iter().zip(&effect).map(|(&l, e)| row(l, e, g.limit[l].max(self.f[l].abs()), FIRST))).collect();
             x = least(&cost, &most, &balance, &rows)?.x;
             // does it push another line over its limit?
             p.copy_from_slice(&self.put);
@@ -224,6 +228,7 @@ impl World {
             if more.is_empty() { break; }
             watch.extend(more);
         }
+        for &l in &watch[effect.len()..] { effect.push(feel(l, &mut g.flow, &mut p, &mut th, &g.stations)); } // the guard sees every line that we know of
         let total: f64 = CAP * homes.iter().map(|&i| g.need[i]).sum::<f64>();
         Some(Order { cut: x[..h].to_vec(), turn: run.iter().enumerate().map(|(j, &k)| (k, x[h + j] - x[h + r + j])).filter(|t| t.1.abs() > 1e-6).collect(), flow: watch.iter().map(|&l| self.f[l]).collect(), limit: watch.iter().map(|&l| g.limit[l].max(self.f[l].abs())).collect(), up: r, effect: effect.concat(), order: x, most, already: homes.iter().map(|&i| self.load[i] * self.cut[i] / (1.0 - self.cut[i])).sum(), total, watch, homes })
     }
