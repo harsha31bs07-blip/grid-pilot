@@ -2,8 +2,8 @@
 pub mod flow;
 pub mod json;
 pub mod july;
+pub mod least;
 pub mod storm;
 pub mod today;
-pub mod least;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
