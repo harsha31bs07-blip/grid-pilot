@@ -18,6 +18,8 @@ const PICK: f64 = 0.25;
 const COAL: f64 = 360.0;
 /// The AI keeps lines at 97% of their limit, takes at most a fifth of a place, and a tenth of everything.
 const KEEP: f64 = 0.97;
+/// In an emergency the automatic control throws off this share of a station more than it can go down in normal running.
+const SHUT: f64 = 0.25;
 const PLACE: f64 = 0.2;
 pub const CAP: f64 = 0.1;
 
@@ -102,12 +104,12 @@ impl Order {
 /// One side of the picture.
 pub struct World {
     pub step: usize, pub on: Vec<bool>, heat: Vec<f64>, shut: Vec<f64>, storm: Vec<bool>, pub dark: Vec<bool>, since: Vec<f64>, auto: Vec<f64>, /** share cut on purpose, by turns */ pub cut: Vec<f64>,
-    now: Vec<f64>, again: Vec<f64>, put: Vec<f64>, pub f: Vec<f64>, pub served: Vec<f64>, pub ever: usize, pub overload: usize,
+    now: Vec<f64>, again: Vec<f64>, put: Vec<f64>, /** MW that each place takes now */ load: Vec<f64>, /** how far every station can still go down and up in this step, whoever asks */ may: Vec<(f64, f64)>, pub f: Vec<f64>, pub served: Vec<f64>, pub ever: usize, pub overload: usize,
 }
 impl World {
     pub fn new(g: &Grid) -> World {
         let (n, m) = (g.n, g.limit.len());
-        World { step: 0, on: vec![true; m], heat: vec![0.0; m], shut: vec![-1e9; m], storm: vec![false; m], dark: vec![false; n], since: vec![0.0; n], auto: vec![0.0; n], cut: vec![0.0; n], now: g.stations.iter().map(|s| s.mw).collect(), again: vec![-1.0; g.stations.len()], put: vec![0.0; n], f: vec![0.0; m], served: vec![1.0; n], ever: 0, overload: 0 }
+        World { step: 0, on: vec![true; m], heat: vec![0.0; m], shut: vec![-1e9; m], storm: vec![false; m], dark: vec![false; n], since: vec![0.0; n], auto: vec![0.0; n], cut: vec![0.0; n], now: g.stations.iter().map(|s| s.mw).collect(), again: vec![-1.0; g.stations.len()], put: vec![0.0; n], load: g.need.clone(), may: vec![(0.0, 0.0); g.stations.len()], f: vec![0.0; m], served: vec![1.0; n], ever: 0, overload: 0 }
     }
     pub fn minute(&self) -> f64 { self.step as f64 * STEP }
 
@@ -125,11 +127,12 @@ impl World {
         for i in 0..g.n { if !self.dark[i] { self.auto[i] = (self.auto[i] - PICK * STEP / 60.0).max(0.0); self.cut[i] = if self.cut[i] < 0.005 { 0.0 } else { self.cut[i] * 0.8 }; } }
         let wake: Vec<usize> = (0..self.on.len()).filter(|&i| self.on[i]).filter_map(|i| { let (a, b) = (g.flow.a[i], g.flow.b[i]); match (self.dark[a], self.dark[b]) { (true, false) => Some(a), (false, true) => Some(b), _ => None } }).filter(|&i| t - self.since[i] >= WAKE).collect();
         for i in wake { self.dark[i] = false; self.auto[i] = 1.0; self.cut[i] = 0.0; }
-        self.settle(g, d, true);
+        for ((s, x), m) in g.stations.iter().zip(&self.now).zip(&mut self.may) { *m = (((s.quick + if s.quick > 0.0 { SHUT } else { 1.0 }) * s.top).min(*x), (s.quick * s.top).min(s.top - x)); }
+        self.settle(g, d);
     }
     /// Heat counts only after the AI had its chance: it acts within a second, the wires need minutes.
     pub fn close(&mut self, g: &mut Grid, d: &Damage, acted: bool) {
-        if acted { self.settle(g, d, false); }
+        if acted { self.settle(g, d); }
         for i in 0..self.on.len() {
             let q = self.f[i].abs() / g.limit[i];
             self.heat[i] = (self.heat[i] + if q > 1.0 { q * q - 1.0 } else { -0.5 } * STEP).max(0.0);
@@ -139,14 +142,12 @@ impl World {
     fn lose(&mut self, i: usize) { self.on[i] = false; self.storm[i] = false; self.shut[i] = self.minute(); self.overload += 1; }
 
     /// Balance every area, find the flows, let the protection open what is far too full, until nothing more happens.
-    fn settle(&mut self, g: &mut Grid, d: &Damage, fresh: bool) {
+    fn settle(&mut self, g: &mut Grid, d: &Damage) {
         let poles = &d.poles[self.step.min(d.steps)];
-        let mut may: Vec<(f64, f64)> = vec![]; // how far every station can still go down and up in this step
-        for (s, x) in g.stations.iter().zip(&self.now) { may.push(if fresh { (((s.quick + if s.quick > 0.0 { 0.25 } else { 1.0 }) * s.top).min(*x), (s.quick * s.top).min(s.top - x)) } else { ((0.02 * s.top).min(*x), (0.02 * s.top).min(s.top - x)) }); }
         for _ in 0..80 {
             for i in 0..self.on.len() { let on = self.on[i] && !self.dark[g.flow.a[i]] && !self.dark[g.flow.b[i]]; g.flow.set(i, on); }
             g.flow.factor();
-            if self.balance(g, poles, &mut may) { continue; }
+            if self.balance(g, poles) { continue; }
             g.flow.solve(&self.put, &mut self.f);
             let far: Vec<usize> = (0..self.on.len()).filter(|&i| self.f[i].abs() > TRIP * g.limit[i]).collect();
             if far.is_empty() { break; }
@@ -154,16 +155,17 @@ impl World {
         }
     }
     /// True if an area went dark, so that the rest has to be balanced again.
-    fn balance(&mut self, g: &Grid, poles: &[f32], may: &mut [(f64, f64)]) -> bool {
+    fn balance(&mut self, g: &Grid, poles: &[f32]) -> bool {
+
         let (isl, c, t) = (&g.flow.island, g.flow.islands, self.minute());
         let (mut need, mut have, mut up, mut down) = (vec![0.0; c], vec![0.0; c], vec![0.0; c], vec![0.0; c]);
         for i in 0..g.n { self.served[i] = if self.dark[i] { 0.0 } else { (1.0 - self.cut[i]) * (1.0 - self.auto[i]) }; self.put[i] = if self.dark[i] { 0.0 } else { g.fixed[i] - g.need[i] * (1.0 - poles[i] as f64) * self.served[i] }; }
         for l in &g.links { if !self.dark[l.0] && !self.dark[l.1] { self.put[l.0] -= l.2; self.put[l.1] += l.2; } }
         for i in 0..g.n { need[isl[i]] -= self.put[i]; }
         for (k, s) in g.stations.iter().enumerate() {
-            if self.dark[s.bus] { if self.now[k] > 0.0 { self.now[k] = 0.0; self.again[k] = if s.coal { t + COAL } else { t }; } may[k] = (0.0, 0.0); continue; }
-            if t < self.again[k] { may[k].1 = 0.0; }
-            let a = isl[s.bus]; have[a] += self.now[k]; down[a] += may[k].0; up[a] += may[k].1;
+            if self.dark[s.bus] { if self.now[k] > 0.0 { self.now[k] = 0.0; self.again[k] = if s.coal { t + COAL } else { t }; } self.may[k] = (0.0, 0.0); continue; }
+            if t < self.again[k] { self.may[k].1 = 0.0; }
+            let a = isl[s.bus]; have[a] += self.now[k]; down[a] += self.may[k].0; up[a] += self.may[k].1;
         }
         let (mut keep, mut dead, mut fell) = (vec![1.0; c], vec![false; c], false);
         for a in 0..c {
@@ -182,10 +184,11 @@ impl World {
         for (k, s) in g.stations.iter().enumerate() {
             if self.dark[s.bus] { continue; }
             let a = isl[s.bus]; let gap = need[a] - have[a];
-            let x = if gap > 0.0 && up[a] > 0.0 { may[k].1 * (gap / up[a]).min(1.0) } else if gap < 0.0 && down[a] > 0.0 { -may[k].0 * (-gap / down[a]).min(1.0) } else { 0.0 };
-            self.now[k] += x; if x > 0.0 { may[k].1 -= x; } else { may[k].0 += x; }
+            let x = if gap > 0.0 && up[a] > 0.0 { self.may[k].1 * (gap / up[a]).min(1.0) } else if gap < 0.0 && down[a] > 0.0 { -self.may[k].0 * (-gap / down[a]).min(1.0) } else { 0.0 };
+            self.now[k] += x; if x > 0.0 { self.may[k].1 -= x; } else { self.may[k].0 += x; }
             self.put[s.bus] += self.now[k];
         }
+        for i in 0..g.n { self.load[i] = g.need[i] * (1.0 - poles[i] as f64) * self.served[i]; }
         false
     }
 
@@ -195,11 +198,12 @@ impl World {
         let worst = (0..self.on.len()).max_by(|&a, &b| full(&self.f, a).total_cmp(&full(&self.f, b)))?;
         if full(&self.f, worst) <= 1.0 { return None; }
         let area = g.flow.island[g.flow.a[worst]];
-        let homes: Vec<usize> = (0..g.n).filter(|&i| g.flow.island[i] == area && !self.dark[i] && g.need[i] * self.served[i] > 0.5).collect();
+        let homes: Vec<usize> = (0..g.n).filter(|&i| g.flow.island[i] == area && !self.dark[i] && self.load[i] > 0.5).collect();
         let run: Vec<usize> = (0..g.stations.len()).filter(|&k| { let s = &g.stations[k]; s.quick > 0.0 && !self.dark[s.bus] && g.flow.island[s.bus] == area && s.top > 5.0 }).collect();
         let (h, r) = (homes.len(), run.len());
-        let most: Vec<f64> = homes.iter().map(|&i| (g.need[i] * (PLACE - self.cut[i])).max(0.0).min(g.need[i] * self.served[i]))
-            .chain(run.iter().map(|&k| if self.minute() < self.again[k] { 0.0 } else { (g.stations[k].quick * g.stations[k].top).min(g.stations[k].top - self.now[k]).max(0.0) })).chain(run.iter().map(|&k| (g.stations[k].quick * g.stations[k].top).min(self.now[k]))).collect();
+        // a place gives at most a fifth of what it would take now; a station only what it has not yet moved in these ten minutes
+        let most: Vec<f64> = homes.iter().map(|&i| (self.load[i] * (1.0 - (1.0 - PLACE) / (1.0 - self.cut[i]))).max(0.0)).chain(run.iter().map(|&k| self.may[k].1.max(0.0)))
+            .chain(run.iter().map(|&k| (self.may[k].0 - SHUT * g.stations[k].top).max(0.0))).collect();
         let cost: Vec<f64> = (0..h + 2 * r).map(|j| if j < h { 1.0 } else { 0.01 }).collect();
         let balance: Vec<f64> = (0..h + 2 * r).map(|j| if j < h + r { 1.0 } else { -1.0 }).collect();
         let mut watch: Vec<usize> = (0..self.on.len()).filter(|&i| self.on[i] && full(&self.f, i) > 0.9 && g.flow.island[g.flow.a[i]] == area).collect();
@@ -221,11 +225,11 @@ impl World {
             watch.extend(more);
         }
         let total: f64 = CAP * homes.iter().map(|&i| g.need[i]).sum::<f64>();
-        Some(Order { cut: x[..h].to_vec(), turn: run.iter().enumerate().map(|(j, &k)| (k, x[h + j] - x[h + r + j])).filter(|t| t.1.abs() > 1e-6).collect(), flow: watch.iter().map(|&l| self.f[l]).collect(), limit: watch.iter().map(|&l| g.limit[l].max(self.f[l].abs())).collect(), up: r, effect: effect.concat(), order: x, most, already: homes.iter().map(|&i| g.need[i] * self.cut[i]).sum(), total, watch, homes })
+        Some(Order { cut: x[..h].to_vec(), turn: run.iter().enumerate().map(|(j, &k)| (k, x[h + j] - x[h + r + j])).filter(|t| t.1.abs() > 1e-6).collect(), flow: watch.iter().map(|&l| self.f[l]).collect(), limit: watch.iter().map(|&l| g.limit[l].max(self.f[l].abs())).collect(), up: r, effect: effect.concat(), order: x, most, already: homes.iter().map(|&i| self.load[i] * self.cut[i] / (1.0 - self.cut[i])).sum(), total, watch, homes })
     }
-    pub fn obey(&mut self, g: &Grid, o: &Order) {
-        for (&i, x) in o.homes.iter().zip(&o.cut) { if *x > 1e-6 { self.cut[i] = (self.cut[i] + x / g.need[i]).min(1.0); } }
-        for (k, x) in &o.turn { self.now[*k] += x; }
+    pub fn obey(&mut self, o: &Order) {
+        for (&i, x) in o.homes.iter().zip(&o.cut) { if *x > 1e-6 { self.cut[i] = 1.0 - (1.0 - self.cut[i]) * (1.0 - x / self.load[i]).max(0.0); } }
+        for &(k, x) in &o.turn { self.now[k] += x; if x > 0.0 { self.may[k].1 -= x; } else { self.may[k].0 += x; } }
     }
     /// People without power now: (in all, cut off by local poles, by turns on purpose).
     pub fn people(&self, g: &Grid, d: &Damage) -> (f64, f64, f64) {
@@ -260,4 +264,34 @@ pub fn outlook(g: &mut Grid, spots: &[(f64, f64, Vec<f64>)]) -> Outlook {
     g.flow.solve(&put, &mut whole);
     for i in windy { g.flow.set(i, false); g.flow.solve(&put, &mut f); if (0..m).any(|k| k != i && f[k].abs() > g.limit[k] && whole[k].abs() <= g.limit[k]) { out.tight += 1; } g.flow.set(i, true); }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Through whole storms: what the guard was told is what then happens on the lines, and a station never moves faster with the AI than without.
+    #[test]
+    fn an_order_does_what_the_guard_was_told_and_no_station_is_faster_for_it() {
+        let india = Json::read(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../public/india.json")).unwrap()).unwrap();
+        let (mut orders, mut far_off, mut too_fast) = (0, 0.0f64, 0.0f64);
+        for (seed, way) in [(5, [(72.0, 22.0), (84.0, 25.0)]), (6, [(70.0, 22.0), (86.0, 25.0)])] {
+            let mut g = Grid::new(&india);
+            let mut d = Damage::new(&g, Storm::drawn(&way, WIND, SPEED, 48), seed, 6);
+            let mut w = World::new(&g);
+            while w.step < d.steps {
+                let start = w.now.clone();
+                w.open(&mut g, &mut d);
+                let o = w.order(&mut g).filter(|o| o.passes());
+                if let Some(o) = &o { w.obey(o); orders += 1; }
+                let dark = w.dark.clone();
+                if o.is_some() { w.settle(&mut g, &d); }
+                if let Some(o) = &o { if dark == w.dark { let k = o.order.len();
+                    for (l, &i) in o.watch.iter().enumerate() { if w.on[i] { let told = o.flow[l] + (0..k).map(|j| o.effect[l * k + j] * o.order[j]).sum::<f64>(); far_off = far_off.max((w.f[i] - told).abs() / g.limit[i]); } } } }
+                for (k, s) in g.stations.iter().enumerate() { if !w.dark[s.bus] { too_fast = too_fast.max((w.now[k] - start[k]) / s.top - s.quick); if w.now[k] < start[k] { too_fast = too_fast.max((start[k] - w.now[k]) / s.top - s.quick - if s.quick > 0.0 { SHUT } else { 1.0 }); } } }
+                w.close(&mut g, &d, false);
+            }
+        }
+        println!("{orders} orders, a line at most {:.2}% of its limit away from what the guard was told, a station at most {:.2}% of its size too fast", far_off * 100.0, too_fast * 100.0);
+        assert!(orders > 20 && far_off < 0.002 && too_fast < 1e-6);
+    }
 }

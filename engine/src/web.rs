@@ -143,7 +143,7 @@ pub extern "C" fn storm_open(side: usize, ai: u32) -> u32 { live(|l, d| {
     1
 }) }
 #[no_mangle]
-pub extern "C" fn storm_close(side: usize, yes: u32) { live(|l, d| { let o = l.order.take(); if let (1, Some(o)) = (yes, &o) { l.sides[side].obey(&l.grid, o); } l.sides[side].close(&mut l.grid, d, yes == 1); }) }
+pub extern "C" fn storm_close(side: usize, yes: u32) { live(|l, d| { let o = l.order.take(); if let (1, Some(o)) = (yes, &o) { l.sides[side].obey(o); } l.sides[side].close(&mut l.grid, d, yes == 1); }) }
 #[no_mangle]
 pub extern "C" fn storm_text() -> *const u8 { live(|l, _| l.text.as_ptr()) }
 #[no_mangle]

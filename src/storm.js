@@ -35,6 +35,7 @@ export class StormRun {
   end({ kind, step }) {
     const [a, own] = this.people[0][step], [b] = this.people[1][step], left = Math.max(0, a - own), right = Math.max(0, b - own), m = (x) => (x < 5e4 ? 'nobody' : words(x)), it = this.name ? `Cyclone ${this.name}` : 'Your storm';
     const title = { calm: 'The grid held by itself', better: `The AI kept the lights on for ${words(a - b)}`, worse: 'This time the AI did worse', same: 'The AI could not change much' }[kind];
+    if (this.stopped) return ['You took the switch back', `${it} itself has cut off ${m(own)} by now, on both sides. On the left ${m(left)} more went dark, on the right ${m(right)}. Until you stopped it the AI had given ${this.orders === 1 ? 'one order' : `${count(this.orders)} orders`}, after that none.`, 'A few orders at the start can push such a storm either way. Only an AI that may go on until the end does better in most of them.'];
     const act = this.orders ? `The AI gave ${count(this.orders)} orders and moved ${count(Math.round(this.moved / 10) * 10)} MW between power stations.` : 'The AI had nothing to do.';
     const text = kind === 'calm' ? `${it} cut off ${m(own)} by itself: poles and wires in towns and villages. No switch helps against that. The big lines held on both sides. ${act}`
       : `${it} itself has cut off ${m(own)} by now, on both sides. With nobody at the switch, overloaded lines failed one after another, and ${m(left)} more went dark. With the AI it is ${m(right)} more. ${act}`;

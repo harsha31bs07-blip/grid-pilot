@@ -197,7 +197,7 @@ drag($('#line'), (e) => { const r = $('#line').getBoundingClientRect(); const q 
 $('#line').addEventListener('keydown', (e) => { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (k) { e.preventDefault(); seek(run.t + k * (run.kind === 'storm' ? 2 : 20)); } });
 function play() { if (run.asking) return; if (run.ended) return run.kind === 'storm' ? storm(run.way, run.name) : open(run.d, run.mode); if (run.hold) { run.hold = 0; run.playing = true; } else run.playing = !run.playing; button(); }
 $('#play').onclick = play;
-$('#card').addEventListener('click', (e) => { if (run.hold && !e.target.closest('button')) play(); });
+$('#card').addEventListener('click', (e) => { if (run?.hold && !e.target.closest('button')) play(); });
 addEventListener('keydown', (e) => { if (e.key === ' ' && run && !e.target.closest('button, input, dialog')) { e.preventDefault(); play(); } });
 $('#stop').onclick = () => { run.desk.stop(); run.stopped = true; $('#stop').disabled = true; if (run.kind === 'storm') card('You took the switch back', 'From now on the AI only watches.'); else if (run.hold) play(); };
 function trick() { E.plan(1, 0); const p = E.plan(1, 1); if (run?.kind !== 'storm' && run?.d === 1 && run.mode === 'advice') curves(); guardPage($('#guard'), { ...G, facts: { ...E.facts(1, 1, p), lines: p.lines, mw: p.mw } }); }

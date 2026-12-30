@@ -10,7 +10,7 @@ fn play(g: &mut Grid, d: &mut Damage, ai: bool) -> Side {
     while w.step < d.steps {
         w.open(g, d);
         let mut acted = false;
-        if ai { if let Some(o) = w.order(g) { if o.passes() { w.obey(g, &o); acted = true; s.orders += 1; } else { s.refused += 1; } } }
+        if ai { if let Some(o) = w.order(g) { if o.passes() { w.obey(&o); acted = true; s.orders += 1; } else { s.refused += 1; } } }
         w.close(g, d, acted);
         let p = w.people(g, d); s.most = s.most.max(p.0 / 1e6); s.spread = s.spread.max((p.0 - p.1) / 1e6); s.cut = s.cut.max(p.2 / 1e6); s.hours += (p.0 - p.1) / 6e6;
     }
