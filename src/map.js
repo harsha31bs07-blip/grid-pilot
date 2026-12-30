@@ -12,7 +12,7 @@ precision highp float; precision highp int; precision highp sampler2D;
 in vec2 at; in vec2 how; in uvec2 fed; uniform mat4 eye; uniform float scale, halo, planned; uniform sampler2D served; out vec4 c;
 float power(uint i) { return texelFetch(served, ivec2(int(i) % ${WIDE}, int(i) / ${WIDE}), 0).r; }
 void main() {
-  float v = mix(power(fed.x), power(fed.y), how.y), b = how.x, on = smoothstep(.05, .95, v);
+  float v = mix(power(fed.x), power(fed.y), how.y), b = how.x, on = pow(v, 2.4); // some homes off already shows
   gl_Position = eye * vec4((mix(66., 98., at.x) - 82.) * ${KX}, mix(6., 38., at.y) - 22., 0., 1.);
   float turn = planned * smoothstep(.004, .1, 1. - v); // where the AI switches off by turns
   vec3 lamp = mix(mix(vec3(1., .64, .28), vec3(1., .84, .58), b), vec3(.28, 1., .62), .9 * turn), ember = vec3(.93, .20, .08);
@@ -123,13 +123,20 @@ export class NightMap {
     const s = Math.sin(tilt), c = Math.cos(tilt), cx = (x - 82) * KX, cy = y - 22, near = 0.1, away = 400;
     const see = new Float32Array([f / wide, 0, 0, 0, 0, f, 0, 0, 0, 0, (away + near) / (near - away), -1, 0, 0, (2 * away * near) / (near - away), 0]);
     const turn = new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, -cx, -cy * c, -cy * s - back, 1]);
-    const m = times(see, turn), up = pane.up ?? 0; for (let i = 0; i < 4; i++) m[4 * i + 1] += up * m[4 * i + 3]; // moves the picture out from behind a card
+    const m = times(see, turn), up = pane.up ?? 0, aside = pane.aside ?? 0; for (let i = 0; i < 4; i++) { m[4 * i + 1] += up * m[4 * i + 3]; m[4 * i] += aside * m[4 * i + 3]; } // moves the picture out from behind a card
     return { m, scale: (h * f) / 2 };
   }
   /** Longitude and latitude to a point on the page, for the labels. */
   place(lon, lat, pane) {
     const { m } = this.eye(pane), x = (lon - 82) * KX, y = lat - 22, w = m[3] * x + m[7] * y + m[15], r = this.canvas.getBoundingClientRect();
     return [(pane.x + pane.w * (0.5 + (0.5 * (m[0] * x + m[4] * y + m[12])) / w)) * r.width, (pane.y + pane.h * (0.5 - (0.5 * (m[1] * x + m[5] * y + m[13])) / w)) * r.height, w > 0];
+  }
+
+  /** The point of the page back to longitude and latitude. */
+  under(px, py, pane) {
+    const { m } = this.eye(pane), r = this.canvas.getBoundingClientRect(), X = (((px - r.left) / r.width - pane.x) / pane.w - 0.5) * 2, Y = (0.5 - ((py - r.top) / r.height - pane.y) / pane.h) * 2;
+    const a = m[0] - X * m[3], b = m[4] - X * m[7], e = X * m[15] - m[12], c = m[1] - Y * m[3], d = m[5] - Y * m[7], f = Y * m[15] - m[13], D = a * d - b * c;
+    return [(e * d - b * f) / D / KX + 82, (a * f - e * c) / D + 22];
   }
 
   draw(seconds, dt) {

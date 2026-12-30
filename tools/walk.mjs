@@ -11,6 +11,13 @@ const card = (words, time = 25000) => p.waitForFunction((w) => document.querySel
 try {
   await p.goto('http://localhost:5202/'); await p.waitForFunction(() => document.querySelector('#wait').textContent === '', null, { timeout: 15000 }); await p.waitForTimeout(700);
   if (what === 'look') { await shot('start'); await p.evaluate(() => hand.open(1, 'switch')); await p.waitForTimeout(2600); await shot('before'); await p.evaluate(() => hand.skip()); await p.waitForTimeout(1600); await shot('end'); }
+  if (what === 'draw') {
+    await p.click('#draw'); await p.waitForTimeout(2300); await shot('empty'); const go = (x, y) => [x * +w, y * +h], way = +w < 700 ? [[0.1, 0.3], [0.3, 0.27], [0.5, 0.33], [0.75, 0.36]] : [[0.32, 0.5], [0.42, 0.36], [0.52, 0.34], [0.66, 0.42]];
+    await p.mouse.move(...go(...way[0])); await p.mouse.down(); for (const q of way.slice(1)) await p.mouse.move(...go(...q), { steps: 8 }); await shot('line'); await p.mouse.up();
+    await p.waitForTimeout(9000); await say('half'); await p.waitForFunction(() => document.body.classList.contains('ended'), null, { timeout: 60000 }); await p.waitForTimeout(1200); await say('end'); console.log(await p.evaluate(() => JSON.stringify({ orders: hand.run.orders, refused: hand.run.refused, steps: hand.run.steps })));
+  }
+  if (what === 'now') { await p.click('#now'); await p.waitForFunction(() => /calm|way|No forecast/.test(document.querySelector('#card h2').innerText), null, { timeout: 20000 }); await p.waitForTimeout(1800); console.log(await text('#card')); await shot(0); }
+  if (what === 'real') { await p.click('#draw'); await p.waitForTimeout(1500); await p.click('.real button'); await p.waitForTimeout(9000); await say('half'); await p.evaluate(() => hand.skip()); await p.waitForTimeout(1200); await say('end'); }
   if (what === 'days') { await shot('start'); await p.click('[data-day="0"]'); await card('Cut 7%'); await p.waitForTimeout(2500); await say('ask30'); await p.click('#card .yes'); await card('the line from Bina'); await say('trip30'); await ended(); await say('end30'); await p.click('#card .yes'); }
   if (what === 'stop') await p.click('[data-day="1"]');
   if (what === 'days' || what === 'stop') {

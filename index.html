@@ -11,13 +11,15 @@
   </head>
   <body data-state="intro">
     <canvas id="map" aria-label="Night map of India: every light is a place where people live"></canvas>
+    <canvas id="over" aria-hidden="true"></canvas>
     <div id="labels" aria-hidden="true"></div>
 
     <main id="intro">
       <h1>Hand on the Switch</h1>
       <p class="lead">In July 2012 the lights went out across north India, two days in a row. Our AI gets the same grid, half an hour before. In our simulation its advice saves one day. With its hand on the switch, it saves both.</p>
       <div class="days"><button type="button" data-day="0" class="go"><b>30 July 2012</b><span>The first blackout</span></button><button type="button" data-day="1"><b>31 July 2012</b><span>One day later</span></button></div>
-      <div class="more"><button type="button" id="trick">Can you trick the guard?</button><button type="button" id="how">How good is it?</button></div>
+      <button type="button" id="draw"><b>Draw your own storm</b><span>and see how far the blackout spreads</span></button>
+      <div class="more"><button type="button" id="now">India now</button><button type="button" id="trick">Can you trick the guard?</button><button type="button" id="how">How good is it?</button></div>
       <p class="small">A simulation of India’s power grid, built from public data and the two official reports. The engine is written in Rust, the guard in Blood, and everything you see is worked out in your browser right now.</p>
       <p id="wait" class="small" role="status"></p>
     </main>

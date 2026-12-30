@@ -8,11 +8,12 @@ const SOURCES = [
   ['Northern Regional Power Committee, agenda of 24 August 2023', 'automatic load shedding in Delhi'],
   ['OpenStreetMap contributors (ODbL)', 'lines, substations and power stations'], ['Central Electricity Authority', 'power stations and demand of the states'],
   ['WorldPop and GeoNames (CC BY 4.0)', 'where people live, and the towns'], ['DataMeet (CC BY 4.0) and Natural Earth', 'borders and coasts'],
+  ['IBTrACS v04r01, from the best tracks of the India Meteorological Department and others', 'the ways and the strength of real cyclones'], ['Holland (1980) and Willoughby and others (2006)', 'the wind around a cyclone; what it does to lines and poles was fitted to the reports on Michaung in 2023'], ['Open-Meteo (CC BY 4.0)', 'the forecast in “India now”'],
 ];
 
 export async function about(box) {
   box.showModal(); const body = box.querySelector('.text'); if (body.childElementCount) return;
-  const r = await fetch('./results.json').then((x) => x.json()), [a, b] = r.days, p = (t) => body.append(el('p', t)), h = (t) => body.append(el('h3', t));
+  const [r, S] = await Promise.all([fetch('./results.json').then((x) => x.json()), fetch('./storm-results.json').then((x) => (x.ok ? x.json() : null)).catch(() => null)]), [a, b] = r.days, p = (t) => body.append(el('p', t)), h = (t) => body.append(el('h3', t));
   const table = (rows) => { const t = el('table'); rows.forEach((row, i) => t.append(el('tr', ...row.map((x, k) => el(i && k ? 'td' : 'th', String(x)))))); body.append(t); };
   const list = (rows) => body.append(el('ul', ...rows.map((t) => el('li', t)))), per = (x) => (x === r.stress[0].runs ? `all ${count(x)}` : count(x)), find = (stuck, error) => r.stress.find((x) => x.stuck === stuck && x.error === error);
 
@@ -28,6 +29,14 @@ export async function about(box) {
   p(`We played 31 July ${count(r.stress.reduce((s, x) => s + x.runs, 0))} more times with trouble added. The AI measures again after each cut and cuts elsewhere if something is missing.`);
   table([[`In how many of ${count(deaf.runs)} runs the grid could still lose any one line`, 'Runs'], ['Three in ten places do not obey', per(deaf.safe)], ['Every reading is about 3% off', per(off.safe)], ['Two in ten do not obey, and readings are 3% off', per(both.safe)], ['Every reading is about 5% off', per(far.safe)]]);
   p(`Wrong readings are the weak spot. In the runs that failed, the grid needed a second failure to break: with all lines in service, none was above ${Math.round(100 * Math.max(...r.stress.map((x) => x.fullest)))}% of what it stands for a short time. The AI stays ${Math.round(100 * r.spare)}% below every limit for this reason. We added that after a first test without it.`);
+
+  if (S) {
+    h('Does the switch help in a storm?');
+    p(`In real cyclones, hardly. We sent ${S.storms.length} cyclones of the years 1999 to 2026 over today’s grid, ${S.real.runs} runs in all. Poles and wires in towns and villages fail, and no switch helps against that. The big lines mostly hold by themselves: beyond the storm’s own damage ${S.real.spread[0]} million people went dark at the worst moment on average without the AI, ${S.real.spread[1]} million with it.`);
+    p(`In storms as you can draw them, a lot. They stay as strong as Fani was at the coast, right across the country, and take so many lines that the rest overload one after another.`);
+    table([[`${count(S.drawn.runs)} storms drawn at random, on average`, 'Nobody at the switch', 'AI at the switch'], ['Million people dark beyond the storm’s own damage, at the worst moment', ...S.drawn.spread], ['Lines that opened because they were too full', ...S.drawn.overload.map((x) => Math.round(x))]]);
+    p(`Counted over all hours the AI did better in ${S.drawn.better} of these storms and worse in ${S.drawn.worse}. The side without the AI has only its automatic protection; people in a control room would do better than that.`);
+  }
 
   h('Why would anyone give an AI the switch?');
   p('India already wants the switch. After the blackouts an automatic cut-off was installed for the very lines from Gwalior to Agra that the AI watches here. The rules tell every state to build a scheme that sheds load by itself. In 2015 the regulator found that in most states it did not work or did not exist yet, and in August 2023 the one in Delhi was still not fully automatic.');
@@ -46,6 +55,7 @@ export async function about(box) {
   list(['Voltage and frequency. It checks how much each line carries. A real control room needs all three.', 'The real limits. The reports give some, the rest are set by the usual rule for long lines.', 'The dams, factories and trains that need power first. The AI spreads its cuts, at most half of a place at a time.', 'Badarpur, Narora, and parts of Delhi and Kolkata kept some power in 2012. We show them dark.', 'That 30 minutes for a phone call and six hours for a cut are our assumptions.']);
 
   h('How it is built');
-  p('The engine is written in Rust without any outside package: the power flow, the optimiser that finds the smallest cut, and the two days. The guard is written in Blood. Both run in your browser as WebAssembly. The map and the buttons are JavaScript.');
+  p('The AI is not a chatbot. It is a planner: it searches all possible cuts for the smallest one that keeps every line inside its limit, and it finds the same answer every time.');
+  p('The engine is written in Rust without any outside package: the power flow, the optimiser behind the AI, the two days and the storms. The guard is written in Blood. Both run in your browser as WebAssembly. The map and the buttons are JavaScript.');
   h('Sources'); body.append(el('dl', ...SOURCES.flatMap(([n, w]) => [el('dt', n), el('dd', w)])));
 }

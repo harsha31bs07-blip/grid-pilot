@@ -74,19 +74,19 @@ export const VERDICT = { ok: 0, number: 1, place: 2, cap: 3, balance: 4, line: 5
 /**
  * The check of one order, from the readings up. Everything is a flat list, so that both versions of the guard read the same memory.
  * flow[L] now, limit[L] and after[L] (when one other line is lost), effect[L*K] MW on each line per MW of each part of the order,
- * loss[L*L] share of a lost line (column) that moves to another (row), order[K] MW, most[K] MW; the first `homes` parts are cuts, the rest are stations going down.
+ * loss[L*L] share of a lost line (column) that moves to another (row), order[K] MW, most[K] MW; the first `homes` parts are cuts, the next `up` are stations that give more, the rest are stations that give less.
  * total: MW that may be cut in all, over this order and what is already off. Returns [verdict, line, lost line].
  */
-export function check({ flow, limit, after, effect, loss, order, most, homes, total, already = 0 }) {
-  const L = flow.length, K = order.length, SLACK = 1.0005; let cut = 0, down = 0;
+export function check({ flow, limit, after, effect, loss, order, most, homes, up = 0, total, already = 0 }) {
+  const L = flow.length, K = order.length, SLACK = 1.0005; let cut = 0, more = 0, down = 0;
   for (let k = 0; k < K; k++) {
     const x = order[k];
     if (!(x >= 0) || !(x < 1e6)) return [VERDICT.number, k, 0];
     if (x > most[k] * SLACK + 1e-6) return [VERDICT.place, k, 0];
-    if (k < homes) cut += x; else down += x;
+    if (k < homes) cut += x; else if (k < homes + up) more += x; else down += x;
   }
   if (!(cut + already <= total * SLACK)) return [VERDICT.cap, 0, 0];
-  if (!(Math.abs(cut - down) <= 0.5)) return [VERDICT.balance, 0, 0];
+  if (!(Math.abs(cut + more - down) <= 0.5)) return [VERDICT.balance, 0, 0];
   const f = new Float64Array(L);
   for (let l = 0; l < L; l++) { let v = flow[l]; for (let k = 0; k < K; k++) v += effect[l * K + k] * order[k]; f[l] = v; if (!(Math.abs(v) <= limit[l] * SLACK)) return [VERDICT.line, l, 0]; }
   for (let l = 0; l < L; l++) for (let o = 0; o < L; o++) if (o !== l && !(Math.abs(f[l] + loss[l * L + o] * f[o]) <= after[l] * SLACK)) return [VERDICT.loss, l, o];
@@ -102,7 +102,7 @@ export async function blood(bytes) {
       const held = [], give = (list) => { const n = Math.max(8, list.length * 8), at = e.blood_alloc(n, 16) >>> 0; if (!at) throw new Error('the guard has no memory left'); held.push([at, n]); return [at, list.length]; };
       const lists = [x.flow, x.limit, x.after, x.effect, x.loss, x.order, x.most], where = lists.map(give);
       lists.forEach((l, i) => new Float64Array(e.memory.buffer, where[i][0], l.length).set(l)); // after all of them: memory may have moved
-      const r = e.guard_check(...where.flat(), x.homes, x.total, x.already ?? 0) >>> 0; for (const [at, n] of held) e.blood_free(at, n);
+      const r = e.guard_check(...where.flat(), x.homes, x.up ?? 0, x.total, x.already ?? 0) >>> 0; for (const [at, n] of held) e.blood_free(at, n);
       return [r & 15, (r >>> 4) & 65535, r >>> 20];
     },
   };

@@ -38,3 +38,17 @@ test('we never claim more than a simulation', () => {
   for (const d of [0, 1]) { const r = play(d, 'advice'), text = say.end({ ok: r.holds, mode: 'advice', first: r.first, last: r.last, day: r.day, d }).join(' '); if (r.holds) assert.match(text, /our simulation/); assert.match(text, /assumptions/); assert.doesNotMatch(text, /NaN|undefined/); }
   assert.equal(DAYS.length, 2);
 });
+test('a drawn storm: the same damage on both sides, the guard checks every order, and the numbers fit together', () => {
+  const lines = E.today().length / 2, steps = E.storm({ line: [[72, 22], [77, 26], [84, 25]] }, 5), room = new Desk(G); let orders = 0, gap = 0;
+  for (let k = 0; k < steps; k++) {
+    const a = E.step(0, null), left = a.served.slice(), b = E.step(1, (o, f) => { orders++; assert.equal(f.flow.length ** 2, f.loss.length); assert.equal(f.order.length, f.most.length); assert.ok(o.cut >= 0); return room.send(f).sent; });
+    assert.equal(a.own, b.own); assert.equal(b.full.length, lines); assert.ok(a.dark >= a.own - 1 && b.dark >= b.own - 1); for (const v of left) assert.ok(v >= 0 && v <= 1); gap += a.dark - b.dark;
+  }
+  assert.ok(orders > 5); console.log('orders', orders, 'million person-hours spared', (gap / 6e6).toFixed(1));
+  assert.equal(E.storm({ line: [[72, 22]] }, 5), 0); assert.equal(E.storm({}, 5), 0);
+});
+test('with nobody asking, both sides stay the same', () => { E.today(); const n = E.storm({ line: [[80, 14], [80, 24]] }, 3); for (let k = 0; k < Math.min(n, 120); k++) assert.equal(E.step(0, null).dark, E.step(1, null).dark); });
+test('the live wind: a calm day harms nothing, a storm over Gujarat does', () => {
+  const at = []; for (let x = 69; x <= 90; x += 3) for (let y = 9; y <= 33; y += 3) at.push([x, y]);
+  const calm = E.wind(at.map(([x, y]) => [x, y, [8, 9, 14.9]])), wild = E.wind(at.map(([x, y]) => [x, y, x < 74 && y > 20 && y < 26 ? [30, 35, 30] : [5, 5, 5]])); assert.equal(calm.windy, 0); assert.equal(calm.trips, 0); assert.ok(wild.windy > 10 && wild.trips > 0.5 && wild.tight <= wild.windy); assert.throws(() => E.wind([]));
+});

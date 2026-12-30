@@ -2,7 +2,7 @@
 use crate::{json::Json, july::*};
 use std::{cell::RefCell, fmt::Write};
 
-struct World { days: Vec<Day>, orders: Vec<[Option<Order>; 2]>, sides: [Vec<(f64, f64, usize)>; 2], state: Vec<String>, served: Vec<f64>, full: Vec<f64>, facts: Vec<f64>, text: String }
+struct World { india: Json, days: Vec<Day>, orders: Vec<[Option<Order>; 2]>, sides: [Vec<(f64, f64, usize)>; 2], state: Vec<String>, served: Vec<f64>, full: Vec<f64>, facts: Vec<f64>, text: String }
 thread_local!(static WORLD: RefCell<Option<World>> = const { RefCell::new(None) });
 fn with<T>(f: impl FnOnce(&mut World) -> T) -> T { WORLD.with(|w| f(w.borrow_mut().as_mut().expect("load first"))) }
 
@@ -22,7 +22,7 @@ pub unsafe extern "C" fn load(a: *mut u8, an: usize, b: *mut u8, bn: usize) -> u
     let widest = days.iter().map(|d| d.flow.m).max().unwrap_or(0);
     WORLD.with(|w| *w.borrow_mut() = Some(World {
         orders: days.iter().map(|_| [None, None]).collect(), sides: [vec![], vec![]], state: india.get("buses").list().iter().map(|b| b.at(4).text().into()).collect(),
-        served: vec![0.0; india.get("buses").list().len()], full: vec![0.0; widest], facts: vec![], text: String::new(), days,
+        served: vec![0.0; india.get("buses").list().len()], full: vec![0.0; widest], facts: vec![], text: String::new(), days, india,
     }));
     0
 }
@@ -100,3 +100,91 @@ pub extern "C" fn moment(d: usize, side: usize, minute: f64) -> f64 { with(|w| {
 pub extern "C" fn served_at() -> *const f64 { with(|w| w.served.as_ptr()) }
 #[no_mangle]
 pub extern "C" fn full_at() -> *const f64 { with(|w| w.full.as_ptr()) }
+
+// ---- a storm over today's grid
+use crate::{storm::Storm, today::{self, Damage, Grid, World as Side}};
+struct Live { grid: Grid, damage: Option<Damage>, sides: Vec<Side>, order: Option<today::Order>, text: String, served: Vec<f64>, full: Vec<f64>, facts: Vec<f64> }
+thread_local!(static LIVE: RefCell<Option<Live>> = const { RefCell::new(None) });
+fn live<T>(f: impl FnOnce(&mut Live, &mut Damage) -> T) -> T { LIVE.with(|l| { let mut l = l.borrow_mut(); let l = l.as_mut().expect("a storm first"); let mut d = l.damage.take().expect("a storm first"); let r = f(l, &mut d); l.damage = Some(d); r }) }
+
+/// A new storm: {"line":[[lon,lat],...]} drawn by hand, or {"points":[[lon,lat,wind,ring],...]} one per hour. Returns the number of steps, 0 if it cannot be read.
+/// # Safety
+/// The place comes from `give` with the same length, and is given back here.
+#[no_mangle]
+pub unsafe extern "C" fn storm(a: *mut u8, n: usize, seed: u32) -> usize {
+    let Some(j) = String::from_utf8(Vec::from(unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(a, n)) })).ok().and_then(|s| Json::read(&s).ok()) else { return 0 };
+    let line: Vec<(f64, f64)> = j.get("line").list().iter().map(|p| (p.at(0).num(), p.at(1).num())).collect();
+    let points: Vec<[f64; 4]> = j.get("points").list().iter().map(|p| [p.at(0).num(), p.at(1).num(), p.at(2).num(), p.at(3).num()]).collect();
+    if line.iter().any(|p| !p.0.is_finite() || !p.1.is_finite()) || points.iter().flatten().any(|x| !x.is_finite()) || line.len() + points.len() < 2 { return 0; }
+    let way = if points.is_empty() { Storm::drawn(&line, crate::storm::WIND, crate::storm::SPEED, 48) } else { Storm::new(&points) };
+    LIVE.with(|l| {
+        let mut l = l.borrow_mut();
+        let l = l.get_or_insert_with(|| { let grid = with(|w| Grid::new(&w.india)); Live { served: vec![1.0; grid.n], full: vec![0.0; grid.limit.len()], grid, damage: None, sides: vec![], order: None, text: String::new(), facts: vec![] } });
+        for i in 0..l.grid.limit.len() { l.grid.flow.set(i, true); }
+        l.sides = vec![Side::new(&l.grid), Side::new(&l.grid)]; l.order = None;
+        let d = Damage::new(&l.grid, way, seed as u64, 6);
+        let steps = d.steps; l.damage = Some(d); steps
+    })
+}
+/// The lines of today's grid as pairs of places. Works before any storm.
+#[no_mangle]
+pub extern "C" fn today() { with(|w| { w.text.clear(); w.text.push('['); for (i, l) in w.india.get("lines").list().iter().enumerate() { write!(w.text, "{}{},{}", if i > 0 { "," } else { "" }, l.at(0).int(), l.at(1).int()).unwrap(); } w.text.push(']'); }) }
+/// Ten more minutes on one side. 1: the AI wants to give an order, see storm_text and storm_facts. After that storm_close ends the step.
+#[no_mangle]
+pub extern "C" fn storm_open(side: usize, ai: u32) -> u32 { live(|l, d| {
+    let Live { grid, sides, order, text, .. } = l;
+    let s = &mut sides[side];
+    s.open(grid, d);
+    *order = if ai == 1 { s.order(grid) } else { None };
+    text.clear();
+    let Some(o) = order else { return 0 };
+    let worst = (0..s.f.len()).max_by(|&a, &b| (s.f[a].abs() / grid.limit[a]).total_cmp(&(s.f[b].abs() / grid.limit[b]))).unwrap_or(0);
+    write!(text, "{{\"homes\":{},\"up\":{},\"total\":{},\"already\":{},\"cut\":{:.1},\"moved\":{:.1},\"line\":{worst},\"full\":{:.3},\"watch\":{}}}", o.homes.len(), o.up, o.total, o.already, o.cut.iter().sum::<f64>(), o.turn.iter().map(|t| t.1.abs()).sum::<f64>() / 2.0, s.f[worst].abs() / grid.limit[worst], o.watch.len()).unwrap();
+    1
+}) }
+#[no_mangle]
+pub extern "C" fn storm_close(side: usize, yes: u32) { live(|l, d| { let o = l.order.take(); if let (1, Some(o)) = (yes, &o) { l.sides[side].obey(&l.grid, o); } l.sides[side].close(&mut l.grid, d, yes == 1); }) }
+#[no_mangle]
+pub extern "C" fn storm_text() -> *const u8 { live(|l, _| l.text.as_ptr()) }
+#[no_mangle]
+pub extern "C" fn storm_text_len() -> usize { live(|l, _| l.text.len()) }
+/// The same list numbers as in `facts`. After a loss nothing is promised here: the limits after a loss are open, and no loss is passed on.
+#[no_mangle]
+pub extern "C" fn storm_facts(which: usize) -> usize { live(|l, _| {
+    let o = l.order.as_ref().expect("no order waits");
+    let n = o.flow.len();
+    l.facts = match which { 0 => o.flow.clone(), 1 => o.limit.clone(), 2 => vec![1e9; n], 3 => o.effect.clone(), 4 => vec![0.0; n * n], 5 => o.order.clone(), _ => o.most.clone() };
+    l.facts.len()
+}) }
+#[no_mangle]
+pub extern "C" fn storm_facts_at() -> *const f64 { live(|l, _| l.facts.as_ptr()) }
+/// One side as it is now: people without power (0 in all, 1 cut off by the storm itself, 2 by turns on purpose), and the lists storm_served and storm_full.
+#[no_mangle]
+pub extern "C" fn storm_people(side: usize, which: usize) -> f64 { live(|l, d| {
+    let s = &l.sides[side];
+    for i in 0..l.grid.n { l.served[i] = s.served[i] * (1.0 - d.lost(s.step, i)); }
+    for i in 0..l.full.len() { l.full[i] = if s.on[i] { s.f[i].abs() / l.grid.limit[i] } else { -1.0 }; }
+    let p = s.people(&l.grid, d); [p.0, p.1, p.2][which]
+}) }
+#[no_mangle]
+pub extern "C" fn storm_served() -> *const f64 { live(|l, _| l.served.as_ptr()) }
+#[no_mangle]
+pub extern "C" fn storm_full() -> *const f64 { live(|l, _| l.full.as_ptr()) }
+/// The eye at a minute: 0 longitude, 1 latitude, 2 wind in m/s, 3 km from the eye to the strongest wind. 4: how far gusts of 20 m/s reach, km.
+#[no_mangle]
+pub extern "C" fn storm_eye(minute: f64, which: usize) -> f64 { live(|_, d| { let e = d.storm.at(minute); [e.lon, e.lat, e.wind, e.ring, e.reach(20.0)][which] }) }
+
+/// The wind that is forecast now: places with their gusts per hour, [[lon, lat, [m/s, ...]], ...]. Leaves in storm_text what it can do to today's grid:
+/// how many lines we expect to trip and to lose a tower, how many feel damaging wind at all, and how many of those could not be lost without another line going over its limit.
+/// # Safety
+/// The place comes from `give` with the same length, and is given back here.
+#[no_mangle]
+pub unsafe extern "C" fn wind_now(a: *mut u8, n: usize) -> u32 {
+    let Some(j) = String::from_utf8(Vec::from(unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(a, n)) })).ok().and_then(|s| Json::read(&s).ok()) else { return 0 };
+    let spots: Vec<(f64, f64, Vec<f64>)> = j.list().iter().map(|p| (p.at(0).num(), p.at(1).num(), p.at(2).list().iter().map(|x| x.num()).collect())).collect();
+    if spots.len() < 4 || spots.iter().any(|s| s.2.is_empty() || s.2.len() != spots[0].2.len()) { return 0; }
+    let mut grid = with(|w| Grid::new(&w.india));
+    let r = today::outlook(&mut grid, &spots);
+    with(|w| { w.text.clear(); write!(w.text, "{{\"trips\":{:.3},\"falls\":{:.4},\"windy\":{},\"tight\":{},\"lines\":{}}}", r.trips, r.falls, r.windy, r.tight, grid.limit.len()).unwrap(); });
+    1
+}

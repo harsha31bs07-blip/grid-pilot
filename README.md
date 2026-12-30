@@ -13,10 +13,17 @@ An AI should not get that switch without a check. So a second, separate program 
 
 People are counted as they live there today. "What happened" comes from the two official reports, the rest is our simulation.
 
+## More to try
+
+- **Draw your own storm.** Draw a line across India with your finger. A cyclone follows it over today's grid, towers fall, and overloaded lines fail one after another. On the other side the AI moves power between stations and cuts by turns, and the guard checks each order. Everything is worked out while the storm moves.
+- **Real cyclones** on today's grid: Fani, Amphan, Yaas and Michaung.
+- **India now.** The live wind forecast for the next three days, and what it can do to the lines.
+- **Your town or state**, in every replay.
+
 ## How it works
 
 - **The grid.** 1,399 substations, 3,276 lines and 1,042 power stations from public data, set back to what stood in July 2012.
-- **The engine, in Rust** (`engine/`). It has no outside packages: a JSON reader, the power flow, and our own optimiser that looks for the smallest cut which lets the grid lose any one line. The AI reads the meters about half an hour before the blackout (02:00 and 12:30) and once more just before it (02:30 and 12:57), and never sees what comes later.
+- **The engine, in Rust** (`engine/`). It has no outside packages: a JSON reader, the power flow, the wind of a cyclone, and our own optimiser. The optimiser is the AI: not a chatbot but a planner, which looks for the smallest cut that lets the grid lose any one line, and finds the same answer every time. The AI reads the meters about half an hour before the blackout (02:00 and 12:30) and once more just before it (02:30 and 12:57), and never sees what comes later.
 - **The guard, in Blood** (`guard/`). Blood is a new language for code that has to be right. The guard checks each order line by line, and keeps five rules about who may do what. Blood's model checker went through all 5,412 states and 119,064 moves without finding a way around them. Take one rule away and it finds one.
 - **The page** (`src/`) is plain JavaScript with our own small WebGL map, without a framework. Nothing is recorded: the Rust engine works out every picture in the browser while you watch.
 
@@ -24,9 +31,10 @@ People are counted as they live there today. "What happened" comes from the two 
 
 - **Against real readings.** Without being told the readings, our grid agrees with them at 0.76 (30 July) and 0.68 (31 July), where 1 is perfect, on 16 connections each. In a first comparison it was 0.60 and 0.67; then we corrected two mistakes, lines that the report lists as out of service and a station that was not built yet.
 - **When things go wrong.** 6,000 more runs of 31 July: with three in ten places not obeying, the grid could still lose any one line in all 1,000 runs. With every reading about 3% off, in 824 of 1,000; with 5%, in 712.
+- **In storms.** In real cyclones the switch hardly matters: 50 cyclones from 1999 to 2026, 200 runs over today's grid, and beyond the storm's own damage 0.6 million people went dark at the worst moment on average without the AI, 0.6 million with it. In 300 storms drawn at random, which stay as strong as Fani was at the coast, it was 42.1 against 21.4 million. Counted over all hours the AI did better in 244 of them and worse in 23. The side without the AI has only its automatic protection; people in a control room would do better.
 - **What it leaves out.** Voltage and frequency, which a real control room needs. Hospitals, dams, factories and trains that need power first. Many real limits, which are not public; we set them by the usual rule for long lines. That a cut by phone takes 30 minutes and lasts six hours is our assumption. After 12:57 on 31 July no reading exists to check our result against.
 
-Every number on the page "How good is it?" is written by one program: `cargo run --release --manifest-path engine/Cargo.toml --bin results`.
+Every number on the page "How good is it?" is written by two programs: `cargo run --release --manifest-path engine/Cargo.toml --bin results 1000` and `... --bin storms 4 300 1000 write`.
 
 ## Why
 
@@ -43,7 +51,7 @@ The two WebAssembly files are in `public/`. To build them again: `sh tools/engin
 
 ## What was made when
 
-hackmas started on 30 December 2026 at 18:00 IST. That afternoon, before the start, we made a prototype in JavaScript with other parts, and prepared the data: the grid, the two days, the map and the borders (`data/prepared/`, `public/map/`). This repository began after the start. The engine, the guard, the page and the map were written after 18:00. The guard was written that evening inside the prototype's folder and moved here.
+hackmas started on 30 December 2026 at 18:00 IST. That afternoon, before the start, we made a prototype in JavaScript with other parts, and prepared the data: the grid, the two days, the map, the borders and the ways of real cyclones (`data/prepared/`, `public/map/`, `public/storms.json`). This repository began after the start. The engine, the guard and the page were written after 18:00. The guard was written that evening inside the prototype's folder and moved here.
 
 It was built with Claude Code by one student.
 
@@ -51,5 +59,6 @@ It was built with Claude Code by one student.
 
 - Enquiry committee, *Report on the grid disturbances on 30th July 2012 and 31st July 2012*; Central Electricity Regulatory Commission, orders of 2012 and order 5/SM/2014; Northern Regional Power Committee, agenda of 24 August 2023.
 - Lines, substations, power stations: © OpenStreetMap contributors (ODbL). Power stations and demand: Central Electricity Authority.
+- Cyclones: IBTrACS v04r01, from the best tracks of the India Meteorological Department and others. Wind forecast: Open-Meteo (CC BY 4.0).
 - People: WorldPop (CC BY 4.0). Towns: GeoNames (CC BY 4.0). Borders: DataMeet (CC BY 4.0). Neighbours: Natural Earth.
 - Font: Anek Latin (OFL).
