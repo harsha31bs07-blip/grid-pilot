@@ -21,14 +21,20 @@ test('by phone the second day is lost, with the switch it holds, and one word fr
   assert.equal(play(1, 'advice').holds, false); assert.equal(play(1, 'switch').holds, true);
   const r = play(1, 'switch', true); assert.equal(r.last.go, false); assert.equal(r.holds, false); assert.equal(r.most[0], r.most[1]);
 });
-test('no place loses more than half of its power to the AI, and the power stations go down by as much as the homes', () => {
+test('no place loses more than a fifth of its power to the AI, and the power stations go down by as much as the homes', () => {
   for (const d of [0, 1]) for (const k of [0, 1]) {
     E.day(d); E.plan(d, 0); const p = E.plan(d, k), f = E.facts(d, k, p), sum = (a) => a.reduce((x, y) => x + y, 0);
     f.order.forEach((x, i) => assert.ok(x >= 0 && x <= f.most[i] + 1e-6)); assert.ok(Math.abs(sum(f.order.slice(0, f.homes)) - sum(f.order.slice(f.homes))) < 0.01);
   }
-  play(1, 'switch'); assert.ok(E.moment(1, 1, 779).served.every((v) => v >= 0.499));
+  play(1, 'switch'); assert.ok(E.moment(1, 1, 779).served.every((v) => v >= 0.7999));
 });
 test('the guard in JavaScript, the reserve, says the same', () => { E.plan(1, 0); const p = E.plan(1, 1), f = E.facts(1, 1, p); assert.ok(new Desk({ desk, check }).send(f).sent); assert.ok(new Desk(G).send(f).sent); });
+test('what the texts say about storms is what the test of the storms found', () => {
+  const S = JSON.parse(file('storm-results.json')), readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8'), storm = readFileSync(new URL('../src/storm.js', import.meta.url), 'utf8');
+  assert.equal(Math.round(S.drawn.runs / S.drawn.worse), 13); assert.match(storm, /one of thirteen drawn storms/);
+  for (const x of [`${S.storms.length} cyclones`, `${S.real.runs} runs`, `${S.drawn.runs} storms`, `${S.drawn.spread[0].toFixed(1)} against ${S.drawn.spread[1].toFixed(1)} million`, `better in ${S.drawn.better} of them and worse in ${S.drawn.worse}`]) assert.ok(readme.includes(x), x);
+  for (const d of R.days) for (const x of d.people) assert.ok(readme.includes(String(x))); for (const [stuck, error] of [[0, 0.03], [0, 0.05]]) assert.ok(readme.includes(String(R.stress.find((x) => x.stuck === stuck && x.error === error).safe)));
+});
 test('numbers in words', () => {
   assert.deepEqual(people(807e6), ['807', 'million without power']); assert.equal(people(612000)[0], '0.6'); assert.equal(people(3.04e6)[0], '3.0'); assert.equal(words(0), 'Nobody'); assert.equal(words(23.4e6), '23 million');
 });

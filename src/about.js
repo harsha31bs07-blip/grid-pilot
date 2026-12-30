@@ -19,7 +19,7 @@ export async function about(box) {
 
   h('The two blackouts of July 2012');
   table([['Million people without power at the worst moment', 'What happened', 'AI as adviser', 'AI at the switch'], ['30 July', ...a.people], ['31 July', ...b.people]]);
-  p(`What happened comes from the official reports, counted with the people who live there today. The rest is our simulation. The AI sees the readings of ${clock(a.first)} on 30 July and of ${clock(b.first)} on 31 July, about half an hour before each blackout, and nothing that was read later.`);
+  p(`What happened comes from the official reports, counted with the people who live there today. The rest is our simulation. For its first order the AI has only the readings of ${clock(a.first)} on 30 July and of ${clock(b.first)} on 31 July, about half an hour before each blackout. It looks once more at ${clock(a.last)} and at ${clock(b.last)}. What was read later it never sees.`);
   p(`On 30 July its advice is enough. The north takes ${a.share}% less. At the readings of ${clock(a.last)} the grid can then lose any one line, and the fullest line is at ${a.later}% of our limit.`);
   p(`On 31 July the same advice fails. The load grows until ${clock(b.last)}, and after one more failure a line would be at ${b.later}% of our limit. The AI sees that it needs ${b.more} MW more. By phone we allow 30 minutes for that; the line trips after three. With the switch the cut comes at once, ${b.all}% of the north is off in all, and the fullest line stays at ${b.worst}%. No later reading exists to check that against.`);
   p('So the switch matters more than a cleverer plan. That is also why the AI does not get it alone.');
@@ -32,7 +32,7 @@ export async function about(box) {
 
   if (S) {
     h('Does the switch help in a storm?');
-    p(`In real cyclones, hardly. We sent ${S.storms.length} cyclones of the years 1999 to 2026 over today’s grid, ${S.real.runs} runs in all. Poles and wires in towns and villages fail, and no switch helps against that. The big lines mostly hold by themselves: beyond the storm’s own damage ${S.real.spread[0]} million people went dark at the worst moment on average without the AI, ${S.real.spread[1]} million with it.`);
+    p(`In real cyclones, hardly. We sent ${S.storms.length} cyclones of the years 1999 to 2026 over today’s grid, ${S.real.runs} runs in all. Poles and wires in towns and villages fail, and no switch helps against that. The big lines mostly hold by themselves: beyond the storm’s own damage ${S.real.spread[0]} million people went dark at the worst moment on average without the AI, and ${S.real.spread[0] === S.real.spread[1] ? 'as many' : `${S.real.spread[1]} million`} with it.`);
     p(`In storms as you can draw them, a lot. They stay as strong as Fani was at the coast, right across the country, and take so many lines that the rest overload one after another.`);
     table([[`${count(S.drawn.runs)} storms drawn at random, on average`, 'Nobody at the switch', 'AI at the switch'], ['Million people dark beyond the storm’s own damage, at the worst moment', ...S.drawn.spread], ['Lines that opened because they were too full', ...S.drawn.overload.map((x) => Math.round(x))]]);
     p(`Counted over all hours the AI did better in ${S.drawn.better} of these storms and worse in ${S.drawn.worse}. The side without the AI has only its automatic protection; people in a control room would do better than that.`);
@@ -49,13 +49,13 @@ export async function about(box) {
   h('How close is the grid to the real one?');
   p(`It has ${count(r.grid[0])} substations, ${count(r.grid[1])} lines and ${count(r.grid[2])} power stations, put together from public data. We compared it with the readings from before each blackout, on ${a.pairs} connections, without telling it those readings.`);
   table([['', '30 July', '31 July'], ['Agreement (1 would be perfect)', a.r, b.r], ['Difference on a connection, on average', `${a.gap} MW`, `${b.gap} MW`], ['What a connection carried, on average', `${a.size} MW`, `${b.size} MW`]]);
-  p(`After a first comparison (${a.before} and ${b.before}) we corrected two mistakes: lines that the report lists as out of service, and one station that was not built yet. For the plan the AI uses the readings themselves; our grid says how a cut spreads.`);
+  p(`After a first comparison (${a.before.toFixed(2)} and ${b.before.toFixed(2)}) we corrected two mistakes: lines that the report lists as out of service, and one station that was not built yet. For the plan the AI uses the readings themselves; our grid says how a cut spreads.`);
 
   h('What it leaves out');
-  list(['Voltage and frequency. It checks how much each line carries. A real control room needs all three.', 'The real limits. The reports give some, the rest are set by the usual rule for long lines.', 'The dams, factories and trains that need power first. The AI spreads its cuts, at most half of a place at a time.', 'Badarpur, Narora, and parts of Delhi and Kolkata kept some power in 2012. We show them dark.', 'That 30 minutes for a phone call and six hours for a cut are our assumptions.']);
+  list(['Voltage and frequency. It checks how much each line carries. A real control room needs all three.', 'The real limits. The reports give some, the rest are set by the usual rule for long lines.', 'The dams, factories and trains that need power first. The AI spreads its cuts, at most a fifth of a place, but it does not know them.', 'Badarpur, Narora, and parts of Delhi and Kolkata kept some power in 2012. We show them dark.', 'That 30 minutes for a phone call and six hours for a cut are our assumptions.']);
 
   h('How it is built');
-  p('The AI is not a chatbot. It is a planner: it searches all possible cuts for the smallest one that keeps every line inside its limit, and it finds the same answer every time.');
+  p('The AI is not a chatbot. It is a planner: among all possible cuts it finds the smallest one that keeps every line inside its limit, and it gives the same answer every time.');
   p('The engine is written in Rust without any outside package: the power flow, the optimiser behind the AI, the two days and the storms. The guard is written in Blood. Both run in your browser as WebAssembly. The map and the buttons are JavaScript.');
   h('Sources'); body.append(el('dl', ...SOURCES.flatMap(([n, w]) => [el('dt', n), el('dd', w)])));
 }
