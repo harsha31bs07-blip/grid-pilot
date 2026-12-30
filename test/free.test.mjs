@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { engine } from '../src/engine.js';
 import { guard } from '../src/desk.js';
-import { accident, breaks, Core, km, LUCK, REPAIR } from '../src/free-core.js';
+import { accident, breaks, Core, differs, km, LUCK, REPAIR, SCENES } from '../src/free-core.js';
 const file = (f) => readFileSync(new URL('../public/' + f, import.meta.url)),
   files = ['engine.wasm', 'india.json', 'july.json'].map(file),
   grid = JSON.parse(files[1]),
@@ -54,4 +54,21 @@ test('what cannot break is refused', async () => {
   assert.throws(() => c.trouble({ lines: [1e9], hours: 8 }));
   assert.throws(() => c.trouble({ station: 1e6, hours: 8 }));
   assert.throws(() => c.trouble({ volcano: 1 }));
+});
+
+test('a difference has to be a real one', () => {
+  assert.equal(differs(5240, 5256), 0); // a cyclone, a third of a percent
+  assert.equal(differs(0.9, 0), 0);
+  assert.equal(differs(342, 430), -1);
+  assert.equal(differs(581, 196), 1);
+});
+test('the situations to begin with exist on this grid, in order, and are counted', () => {
+  const counted = JSON.parse(readFileSync(new URL('../public/scenes.json', import.meta.url)));
+  assert.deepEqual(Object.keys(counted), SCENES.map((s) => s.key));
+  for (const s of SCENES) {
+    const plan = s.plan(grid, 7);
+    assert.ok(plan.length && plan.every((p, i) => !i || p.step >= plan[i - 1].step));
+    for (const p of plan) if (p.lines) assert.ok(p.lines.length > 10 && p.lines.every((l) => l < grid.lines.length));
+    assert.ok(counted[s.key].better + counted[s.key].worse <= counted[s.key].tries);
+  }
 });

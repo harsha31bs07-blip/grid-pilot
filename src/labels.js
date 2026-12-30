@@ -11,7 +11,7 @@ export function labels(map, towns, { now = false, focus = null, hide = false } =
   }
   if (!now && performance.now() - looked < (map.flying ? 0 : 120)) return;
   looked = performance.now();
-  const most = phone.matches ? 6 : 13,
+  const most = phone.matches ? 4 : 8,
     W = innerWidth,
     H = innerHeight;
   const taken = [...document.querySelectorAll(IN_THE_WAY)]

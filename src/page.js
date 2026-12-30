@@ -8,7 +8,14 @@ export const el = (tag, text, cls) => {
 };
 export const cap = (v, a, b) => Math.min(b, Math.max(a, v));
 export const phone = matchMedia('(max-width: 760px)');
-export const calm = matchMedia('(prefers-reduced-motion: reduce)');
+/** Less movement, if the device asks for it and the visitor has not said otherwise. */
+export const calm = {
+  asked: matchMedia('(prefers-reduced-motion: reduce)'),
+  moved: false,
+  get matches() {
+    return this.asked.matches && !this.moved;
+  },
+};
 
 /** The one card: a title, a text and whatever else belongs to it. Without a title it goes away. */
 export function card(title, text, ...rest) {

@@ -60,11 +60,12 @@ let run = null,
 const state = (name) => {
   document.body.dataset.state = name;
   document.body.dataset.kind = run?.kind ?? 'july';
-  document.body.classList.remove('ended', 'lost', 'low');
+  document.body.classList.remove('ended', 'lost', 'low', 'empty', 'told');
   if (run?.kind !== 'free') play_?.leave();
   if (run?.kind !== 'free') document.body.classList.remove('armed');
   spot?.close();
   if (lever) lever.at();
+  if (map) map.compare = run?.kind === 'free';
 };
 /** The names of the two sides, on the map and over the numbers. */
 const sides = (a, b) => {
@@ -77,11 +78,11 @@ function room() {
     p = $('#panel').getBoundingClientRect(),
     intro = document.body.dataset.state === 'intro';
   if (document.body.dataset.state === 'opening') return {};
-  if (intro) return small ? { bottom: innerHeight * 0.5, top: 36 } : { left: Math.min(620, innerWidth * 0.36) };
-  return small ? { bottom: p.height, top: 56 } : { right: p.width };
+  if (intro) return small ? { bottom: innerHeight * 0.5, top: 36 } : { left: Math.min(620, innerWidth * 0.42) };
+  return small ? { bottom: p.height, top: 56 } : { right: p.width + 32 };
 }
 /** How many pixels of the page the map has for itself. */
-const wide = () => (phone.matches || !run ? innerWidth : innerWidth - $('#panel').offsetWidth);
+const wide = () => (phone.matches || !run ? innerWidth : innerWidth - $('#panel').offsetWidth - 32);
 
 // ---- one day of July 2012
 function begin(d, mode, day) {
@@ -690,15 +691,41 @@ function stormEnd() {
 // ---- break something: today's grid that runs on and on
 async function freely() {
   if (!play_) {
-    const [results, storms] = await Promise.all(['free-results.json', 'storm-results.json'].map((f) => file(f, 'json')));
-    play_ = new Free({ grid, map, files, near: nearTown, results, storms: storms.drawn, changed: freeShow });
+    const [results, storms, scenes] = await Promise.all(
+      ['free-results.json', 'storm-results.json', 'scenes.json'].map((f) => file(f, 'json')),
+    );
+    play_ = new Free({ grid, map, files, near: nearTown, results, storms: storms.drawn, scenes, changed: freeShow });
     play_.build(freely);
     play_.reset = freely;
     play_.hit = (at) => {
       if (!at) return;
       const x = map.place(...at)[0] / wide();
-      if (x > 0.08 && x < 0.92) glide([x, 0.7]);
+      if (x > 0.08 && x < 0.92) calm.matches ? split(x) : glide([x, 0.7]);
     };
+    /** The camera goes to where the two sides differ most, then the line sweeps over it: all without the AI, all with it. */
+    play_.reveal = ([a, b], worse) => {
+      const list = grid.buses
+        .map((x, i) => ({ x: x[2], y: x[3], n: x[5] * Math.max(0, (b.served[i] - a.served[i]) * (worse ? -1 : 1)) }))
+        .filter((q) => q.n > 0);
+      const all = list.reduce((s, q) => s + q.n, 0),
+        ends = (k) => {
+          const l = [...list].sort((p, q) => p[k] - q[k]);
+          let sum = 0;
+          const at = (part) => {
+            sum = 0;
+            return l.find((q) => (sum += q.n) >= part * all)?.[k] ?? 0;
+          };
+          return [at(0.06), at(0.94)];
+        };
+      if (all > 3e5 && !free) {
+        const [w, e] = ends('x'),
+          [s, n] = ends('y');
+        map.leave(room());
+        map.look({ x: (w + e) / 2, y: (s + n) / 2, far: cap(Math.max(e - w, n - s) * 2.6 + 12, 26, 70) }, calm.matches ? 0 : 1.4);
+      }
+      calm.matches ? split(0.4) : glide([0.94, 1.4], [0.94, 0.9], [0.06, 1.7], [0.06, 1.2], [0.4, 0.9]);
+    };
+    play_.back = () => fly(calm.matches ? 0 : 1.2, true);
   }
   turn = line = wind = focus = null;
   free = false;
@@ -728,7 +755,18 @@ async function freely() {
 }
 function freeShow() {
   if (run !== play_) return;
+  button();
   $('#clock b').textContent = run.time;
+  $('#clock span').textContent = run.still ? 'largest difference' : 'hours';
+  const [a, b] = map.sides.map((s) => s.goal);
+  let kept = 0,
+    lost = 0;
+  grid.buses.forEach((x, i) => {
+    kept += x[5] * Math.max(0, b[i] - a[i]);
+    lost += x[5] * Math.max(0, a[i] - b[i]);
+  });
+  $('#legend .kept').hidden = kept < 1.5e6;
+  $('#legend .lost').hidden = lost < 1.5e6;
   $('#line').innerHTML = run.curves();
 }
 function freeStep(dt) {
@@ -819,6 +857,7 @@ function fly(seconds, auto = false) {
   if (auto && free) return;
   free = false;
   map.leave(room());
+  if (!seconds && !auto) for (const e of ['#map', '#over']) $(e).animate([{ opacity: 0.15 }, { opacity: 1 }], 500); // no flight, but no hard cut either
   if (!run) return map.look(document.body.dataset.state === 'intro' ? (phone.matches ? HOME_PHONE : HOME) : WHOLE, seconds);
   if (focus) return map.look({ x: focus.x, y: focus.y, far: focus.far, tilt: focus.town ? 0.6 : 0.2 }, seconds);
   if (run.kind === 'free') return map.look(WHOLE, seconds);
@@ -1083,7 +1122,8 @@ $('#line').addEventListener('keydown', (e) => {
 });
 function play() {
   if (run.kind === 'free') {
-    run.playing = !run.playing;
+    if (run.still) run.goOn();
+    else run.playing = !run.playing;
     return button();
   }
   if (run.asking) return;
@@ -1312,6 +1352,12 @@ $('#grip').onclick = () => {
   fly(calm.matches ? 0 : 0.4, true);
 };
 draw();
+$('#move').onclick = () => {
+  calm.moved = true;
+  $('#less').hidden = true;
+  play8();
+};
+$('#less').hidden = !calm.asked.matches;
 for (const d of document.querySelectorAll('dialog'))
   d.addEventListener('click', (e) => {
     if (e.target === d) d.close();

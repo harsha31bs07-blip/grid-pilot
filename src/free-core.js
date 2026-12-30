@@ -76,3 +76,61 @@ export class Core {
     return { step: this.steps, sides, act, eye: eye.wind > 1 ? eye : null };
   }
 }
+
+/** Is it a difference at all? Million hours in the dark: more than one million, and more than two in a hundred. */
+export const differs = (a, b) => (Math.abs(a - b) > Math.max(1, 0.02 * Math.max(a, b)) ? Math.sign(a - b) : 0);
+
+// ---- situations to begin with. We picked them because they show a lot, also the last one, where the AI often does worse. tools/scenes.mjs counts them.
+const hot = (at, radius) => ({ step: 1, what: { heat: [...at, radius, 0.2] }, kind: 'heat', at, radius });
+const lost = (at, radius) => (grid, seed) => {
+  const lines = accident(grid, at, radius, seed);
+  return [hot(at, 700), { step: 7, what: { lines, hours: REPAIR }, kind: 'lines', at, radius, lines }];
+};
+const UP = [
+  [82, 14.5],
+  [79.5, 18],
+  [78, 22],
+  [77.5, 26],
+  [77, 29],
+];
+export const SCENES = [
+  {
+    key: 'lucknow',
+    place: 'Lucknow',
+    title: 'Heat wave, then Lucknow loses its lines',
+    text: 'One wide part of the grid is gone, and the power looks for other ways.',
+    long: 200,
+    plan: lost([80.9, 26.8], 100),
+  },
+  {
+    key: 'delhi',
+    place: 'Delhi',
+    title: 'Heat wave, then Delhi loses its lines',
+    text: 'The busiest corner of the north, on a hot evening.',
+    long: 200,
+    plan: lost([77.2, 28.6], 90),
+  },
+  {
+    key: 'cyclone',
+    place: 'the way of the cyclone',
+    title: 'A cyclone from Chennai up to Delhi',
+    text: 'As strong as Fani was at the coast, and it stays that strong. No real one has done that.',
+    long: 420,
+    plan: () => [{ step: 1, what: { storm: UP }, kind: 'storm', way: UP }],
+  },
+  {
+    key: 'stations',
+    place: 'the power stations',
+    title: 'The one we lose',
+    text: 'Heat everywhere, then the four largest power stations stop at once.',
+    long: 200,
+    plan: (grid) => [
+      { ...hot([79, 23], 1500) },
+      ...grid.gens
+        .map((g, k) => ({ k, mw: g[5], at: [grid.buses[g[0]][2], grid.buses[g[0]][3]] }))
+        .sort((a, b) => b.mw - a.mw)
+        .slice(0, 4)
+        .map((g) => ({ step: 7, what: { station: g.k, hours: REPAIR }, kind: 'station', at: g.at, radius: 30, mw: g.mw })),
+    ],
+  },
+];

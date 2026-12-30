@@ -1,5 +1,5 @@
 // "Break something": the grid runs on and on, a visitor breaks it, and the AI answers on the right side of the line.
-import { accident, breaks, km, REPAIR } from './free-core.js';
+import { accident, differs, km, REPAIR, SCENES } from './free-core.js';
 import { icon } from './icons.js';
 import { $, card, el, row } from './page.js';
 import { feel } from './sound.js';
@@ -7,10 +7,11 @@ import { cyclone } from './storm.js';
 import { count, words } from './story.js';
 import { named } from './way.js';
 
-const PACE = 0.5, // seconds for ten minutes of the grid
-  FAST = 0.15, // while a cyclone is on its way: it takes one or two days
-  LONG = 24, // steps after the last trouble until the page says how it went
-  SHOWN = 144; // steps on the curve: one day
+// seconds for ten minutes of the grid
+const PACE = 0.5,
+  SLOW = 0.95, // right after something broke
+  QUICK = 0.3,
+  FAST = 0.07; // a cyclone on its way, and the hours until everything is lit again
 const HEAT = 0.2;
 export const TOOLS = [
   ['lines', 'Accident', 'Put a finger on the map and pull a circle: six of ten lines in it break. Two fingers move the map.'],
@@ -21,8 +22,8 @@ export const TOOLS = [
 
 export class Free {
   /** near(lon, lat): the big town close to a point. frame(run): something new to show. */
-  constructor({ grid, map, files, near, results, storms, changed }) {
-    Object.assign(this, { grid, map, near, results, storms, changed, kind: 'free', game: 0 });
+  constructor({ grid, map, files, near, results, storms, scenes, changed }) {
+    Object.assign(this, { grid, map, near, results, storms, scenes, changed, kind: 'free', game: 0 });
     this.stations = grid.gens
       .map((g, k) => ({ k, kind: g[1], name: named(g[2]), mw: g[5], at: [grid.buses[g[0]][2], grid.buses[g[0]][3]] }))
       .filter((s) => s.mw >= 250)
@@ -48,6 +49,19 @@ export class Free {
       way: null,
       windy: false, // a cyclone since the last verdict
       log: [],
+      scene: null,
+      plan: [],
+      origin: null, // where the last thing broke
+      slow: 0,
+      repaired: 0, // the step at which everything is repaired
+      quiet: 0,
+      flashes: [],
+      best: null, // the moments with the largest difference, for and against the AI
+      worst: null,
+      still: null, // one of them, while the end card is there
+      view: null,
+      fresh: null,
+      shownAt: 0,
       marks: [],
       shocks: [],
       broken: new Set(),
@@ -58,8 +72,51 @@ export class Free {
       orders: 0,
     });
     this.worker.postMessage({ seed: this.seed, game: this.game });
-    this.pick('lines');
-    card('The grid is running', TOOLS[0][2]);
+    this.pick(null);
+    this.menu();
+  }
+  /** What to begin with. */
+  menu() {
+    document.body.classList.add('empty');
+    const list = el('div', undefined, 'scenes');
+    for (const s of SCENES) {
+      const b = el('button');
+      b.type = 'button';
+      b.append(el('b', s.title), el('span', s.text));
+      b.onclick = () => this.play(s);
+      list.append(b);
+    }
+    card('What goes wrong today?', '', list, el('p', 'Or take one of the four tools and break it yourself.', 'dim'));
+  }
+  play(scene) {
+    if (this.log.length) this.reset();
+    this.scene = scene;
+    this.plan = scene.plan(this.grid, this.seed).map((p) => ({ ...p, step: p.step + this.steps }));
+    this.due();
+  }
+  /** The next parts of a situation, when their time has come. */
+  due() {
+    while (this.plan.length && this.plan[0].step <= this.steps + 1) {
+      const p = this.plan.shift(),
+        { place } = this.scene;
+      if (p.kind === 'heat') this.trouble(p.what, 'heat', p.radius > 1000 ? 'Heat everywhere' : `A heat wave around ${place}`, 'Everybody turns the fans up: a fifth more power.');
+      else if (p.kind === 'lines') this.accident(p.at, p.radius, p.lines);
+      else if (p.kind === 'storm') {
+        this.way = p.way;
+        this.windy = true;
+        this.trouble(p.what, 'storm', 'A cyclone is coming', 'It follows the dotted line at 25 km/h.');
+      } else {
+        const more = [p];
+        while (this.plan[0]?.kind === 'station') more.push(this.plan.shift());
+        for (const q of more) {
+          this.shocks.push({ at: q.at, radius: 40, t: 0 });
+          if (q !== p) this.send({ trouble: q.what });
+        }
+        this.origin = p.at;
+        feel('trip');
+        this.trouble(p.what, 'station', `The ${more.length} largest power stations stop`, `${count(more.reduce((s, q) => s + q.mw, 0))} MW are missing at once.`);
+      }
+    }
   }
   leave() {
     this.game++;
@@ -87,17 +144,14 @@ export class Free {
         b.onclick = () => {
           const on = this.tool !== tool;
           this.pick(on ? tool : null);
+          if (on && this.still) this.goOn();
           if (on && (this.told || !this.log.length)) card(name, text);
+          else if (!on && !this.log.length) this.menu();
         };
         return b;
       }),
     );
-    const r = el('button', undefined, 'repair');
-    r.type = 'button';
-    r.innerHTML = icon('repair');
-    r.append(el('span', 'Repair all'));
-    r.onclick = reset;
-    box.append(r);
+    $('#fresh').onclick = reset;
   }
 
   // ---- the finger
@@ -167,6 +221,7 @@ export class Free {
   accident(at, radius, lines = accident(this.grid, at, radius, this.seed + this.count)) {
     lines.forEach((l) => this.broken.add(l));
     this.shocks.push({ at, radius, t: 0 });
+    this.origin = at;
     feel('trip');
     this.trouble(
       { lines, hours: REPAIR },
@@ -177,19 +232,28 @@ export class Free {
   }
   stop(s) {
     this.shocks.push({ at: s.at, radius: 30, t: 0 });
+    this.origin = s.at;
     feel('trip');
     this.trouble({ station: s.k, hours: REPAIR }, 'station', `${s.name} stops`, `${count(s.mw)} MW are missing at once.`);
   }
   trouble(what, kind, title, text) {
-    this.hit(this.shocks.at(-1)?.at); // the line between the sides goes there: half of it without the AI, half with it
+    if (this.still) this.goOn();
+    if (kind === 'lines' || kind === 'station') {
+      this.hit(this.origin); // the line between the sides goes there: half of it without the AI, half with it
+      this.slow = 6;
+      this.repaired = this.steps + REPAIR * 6 + 1;
+    }
     this.send({ trouble: what });
     this.count++;
+    document.body.classList.remove('empty');
     this.log.unshift({ kind, title, text, step: this.steps });
     if (this.since === null || this.told) {
       this.since = this.steps;
       this.first = this.orders;
+      this.best = this.worst = null;
     }
     this.last = this.steps;
+    this.quiet = 0;
     this.told = false;
     this.playing = true;
     this.tell();
@@ -210,30 +274,68 @@ export class Free {
 
   // ---- every picture, and every answer of the engine
   tick(dt) {
-    for (const list of [this.marks, this.shocks])
-      for (const m of [...list]) if ((m.t += dt) > 2.4) list.splice(list.indexOf(m), 1);
+    for (const name of ['marks', 'shocks', 'flashes']) this[name] = this[name].filter((m) => (m.t += dt) < 2.4);
+    if ((this.shownAt += dt) > 1.5 && this.fresh) this.answer();
     if (!this.playing || this.busy) return;
     this.wait += dt;
-    if (this.wait < (this.windy && !this.told ? FAST : PACE)) return;
+    if (this.wait < this.pace) return;
     this.wait = 0;
     this.busy = true;
     this.send({ step: true });
+  }
+  get pace() {
+    if (this.told) return PACE;
+    if (this.slow) return SLOW;
+    if (this.windy) return FAST;
+    return this.plan.length || this.steps - this.last < 30 ? QUICK : FAST;
+  }
+  /** The lines that opened just now, to be seen one after the other. */
+  trips(k, full) {
+    const old = this.full[k];
+    if (!old) return;
+    const gone = [];
+    for (let l = 0; l < full.length; l++) if (full[l] < -9 && old[l] >= -9) gone.push(l);
+    const from = this.origin ?? (this.eye ? [this.eye.lon, this.eye.lat] : null);
+    if (!gone.length || !from) return;
+    const wait = this.pace * 0.9,
+      far = gone.map((l) => {
+        const w = this.map.way(l);
+        return km(from, w[w.length >> 1]);
+      }),
+      most = Math.max(200, ...far);
+    gone.forEach((l, i) => {
+      if (i < 90) this.flashes.push({ k, l, t: (-wait * far[i]) / most });
+    });
+    this.map.ripple(k, from, wait);
+    if (!k && gone.length > 5) feel('tick');
   }
   frame(r) {
     if (r.error) return console.warn('free play:', r.error);
     if (r.game !== this.game) return;
     this.busy = false;
     this.steps = r.step;
+    if (this.slow) this.slow--;
     this.eye = r.eye;
     if (!r.eye && this.way && r.step - this.last > 12) this.way = null;
     r.sides.forEach((s, k) => {
       this.map.show(k, s.served, s.full);
       this.map.sides[k].planned = false;
+      this.trips(k, s.full);
       this.full[k] = s.full;
       this.hist[k].push([s.dark, s.own, s.cut]);
     });
     if (r.act?.sent) this.act(r.act);
-    if (!this.told && r.step - this.last >= LONG && !r.eye) this.verdict();
+    if (!this.told) {
+      const gap = r.sides[0].dark - r.sides[1].dark,
+        now = { gap, sides: r.sides, step: r.step, index: this.hist[0].length };
+      if (gap > (this.best?.gap ?? 0)) this.best = now;
+      if (gap < (this.worst?.gap ?? 0)) this.worst = now;
+      this.due();
+      // over when everything is repaired and lit again; what a storm tore down in the towns takes days, on both sides
+      const lit = !r.eye && !this.plan.length && r.step > this.repaired && r.step - this.last >= 18 && r.sides.every((s) => s.dark - s.own < 3e5);
+      this.quiet = lit ? this.quiet + 1 : 0;
+      if (this.quiet > 3 || (!r.eye && !this.plan.length && r.step - this.last > 400)) this.verdict();
+    }
     this.changed();
   }
   act(o) {
@@ -241,39 +343,56 @@ export class Free {
     const [a, b] = this.grid.lines[o.line].slice(0, 2).map((i) => this.town(i)),
       line = a === b ? `A line at ${a}` : `${a} to ${b}`,
       parts = [];
-    if (o.moved >= 1) parts.push(`${count(o.moved)} MW move to other power stations`);
+    if (o.moved >= 1) parts.push(`${count(o.moved)} MW go to other power stations`);
     if (o.cut >= 1) parts.push(`homes give ${count(o.cut)} MW by turns`);
-    this.log.unshift({
-      kind: 'ai',
-      title: `${line}: ${Math.round(o.full * 100)}% full`,
-      text: `${parts.join(', ') || 'A small correction'}. Guard: yes, ${o.ms}\u00a0ms.`.replace(/^./, (c) => c.toUpperCase()),
-      step: this.steps,
-    });
+    const did = (parts.join(', ') || 'A small correction').replace(/^./, (c) => c.toUpperCase());
+    this.log.unshift({ kind: 'ai', title: `${line}: ${Math.round(o.full * 100)}% full`, text: `${did}. Guard: yes, ${o.ms}\u00a0ms.`, step: this.steps });
+    this.fresh = [`Order ${o.number - this.first}`, `${line} is ${Math.round(o.full * 100)}% full.`, `${did}.`, `Guard: yes, ${o.ms}\u00a0ms`];
     for (const [k, mw] of o.turn.slice(0, 7)) {
       const g = this.grid.gens[k],
         bus = this.grid.buses[g[0]];
       this.marks.push({ at: [bus[2], bus[3]], mw, t: 0 });
     }
-    if (!this.told) this.tell();
+    if (this.shownAt > 1.5) this.answer();
   }
   town(i) {
     const b = this.grid.buses[i];
     return this.near(b[2], b[3], true);
   }
+  /** What broke, and under it what the AI answers. */
   tell() {
-    const [first] = this.log.filter((x) => x.kind !== 'ai'),
-      list = el('ol', undefined, 'log');
-    for (const x of this.log.filter((x) => x !== first).slice(0, 5)) {
-      const li = el('li', undefined, x.kind);
-      li.append(el('b', x.title), el('span', x.text));
-      list.append(li);
-    }
-    card(first.title, first.text, list);
+    const first = this.log.find((x) => x.kind !== 'ai'),
+      box = el('div', undefined, 'answer');
+    this.view = null;
+    card(first.title, first.text, box);
+    if (this.log[0].kind !== 'ai' && !this.fresh) return box.remove();
+    this.view = box;
+    this.answer();
   }
-  /** Four hours after the last trouble: what the AI was good for. Counted like the 300 accidents: by all the hours that people spend in the dark. */
+  /** One order at a time, long enough to be read. */
+  answer() {
+    if (this.told || !this.fresh) return;
+    if (!this.view?.isConnected) {
+      this.view = el('div', undefined, 'answer');
+      $('#card').append(this.view);
+    }
+    this.shownAt = 0;
+    const [who, sees, does, guard] = this.fresh;
+    this.fresh = null;
+    if (!this.view.children.length) {
+      const dl = el('dl');
+      for (const t of ['Sees', 'Does']) dl.append(el('dt', t), el('dd'));
+      this.view.append(el('b'), el('span'), dl);
+    }
+    this.view.children[0].textContent = `The AI, ${who.toLowerCase()}`;
+    this.view.children[1].textContent = guard;
+    [sees, does].forEach((t, i) => (this.view.querySelectorAll('dd')[i].textContent = t));
+  }
+  /** When all is lit again: what the AI was good for. Counted like the 300 accidents, by all the hours that people spend in the dark.
+      The map goes back to the moment with the largest difference. */
   verdict() {
-    const windy = this.windy;
     this.told = true;
+    this.fresh = null;
     this.windy = false;
     const [A, B] = [0, 1].map((k) => this.hist[k].slice(this.since).map((p) => p[0])),
       [a, b] = [A, B].map((l) => Math.max(...l)),
@@ -281,60 +400,79 @@ export class Free {
       orders = this.orders - this.first,
       n = orders === 1 ? 'one order' : `${count(orders)} orders`,
       quiet = a < 2e5 && b < 2e5,
-      hours = (x) => (x < 10 ? x.toFixed(1) : count(x));
+      hours = (x) => (x < 10 ? x.toFixed(1) : count(x)),
+      better = differs(dark, light) > 0,
+      worse = differs(dark, light) < 0;
     const title = this.stopped
       ? 'You had the switch'
       : quiet
         ? 'The grid took it'
-        : dark - light > 1
-          ? a - b > 5e5
-            ? `With the AI ${words(a - b)} fewer in the dark`
-            : `The AI saved ${hours(dark - light)} million hours in the dark`
-          : light - dark > 1
-            ? 'You got it: the AI did worse'
-            : 'The AI could not change much';
-    const r = this.results,
-      text = quiet
-        ? orders
-          ? `Hardly anybody noticed. The AI gave ${n}, and the guard checked every one.`
-          : 'No line got too full. The AI had nothing to do but watch.'
-        : `The AI gave ${n}, and the guard checked every one.`,
-      table = el('table', undefined, 'versus');
+        : better
+          ? a - b > a * 0.2
+            ? `${words(a - b).replace(/^./, (c) => c.toUpperCase())} fewer in the dark`
+            : `${hours(dark - light)} million hours less in the dark`
+          : worse
+            ? this.scene
+              ? 'Here the AI does worse'
+              : 'You got it: the AI did worse'
+            : 'No real difference';
+    const table = el('table', undefined, 'versus');
     for (const x of [
-      ['', 'Nobody', 'AI'],
-      ['Dark at the worst moment', words(a), words(b)],
-      ['Hours in the dark, all people', `${hours(dark)} million`, `${hours(light)} million`],
+      ['', 'Without the AI', 'With the AI'],
+      ['Worst moment', words(a), words(b)],
+      ['Hours in the dark', `${hours(dark)} million`, `${hours(light)} million`],
     ]) {
       const tr = table.appendChild(el('tr'));
       x.forEach((t, i) => tr.append(el(i && x[0] ? 'td' : 'th', t)));
     }
+    const picked = this.scene && this.scenes[this.scene.key],
+      r = this.results,
+      proof = picked
+        ? `We picked this situation. In ${picked.tries} tries the AI did better in ${picked.better}, worse in ${picked.worse}. In ${r.cases} random accidents: better in ${r.better}, worse in ${r.worse}. In the rest, no real difference.`
+        : `In ${r.cases} random accidents, counted once, the AI did better in ${r.better} and worse in ${r.worse}. Where the lines themselves are gone, no switch helps.`,
+      did = orders ? `The AI gave ${n}. The guard checked ${orders === 1 ? 'it' : 'every one'}.` : 'No line got too full, so the AI only watched.';
     card(
       title,
-      quiet ? text : '',
-      ...(quiet ? [] : [table, el('p', text, 'dim')]),
-      el(
-        'p',
-        windy
-          ? `In ${this.storms.runs} random drawn cyclones, counted once, the AI did better in ${this.storms.better} and worse in ${this.storms.worse}. In the real ones since 1999 it changed hardly anything: big lines mostly hold.`
-          : `In ${r.cases} random accidents, counted once, the AI did better in ${r.better} and worse in ${r.worse}. Close to the accident itself no switch helps: there the lines are gone.`,
-        'dim',
-      ),
-      row(['Repair all', () => this.reset()], ['Break more', () => this.pick(this.tool ?? 'lines'), 'yes']),
+      quiet ? did : '',
+      ...(quiet ? [] : [table, el('p', did, 'dim')]),
+      el('p', proof, 'dim'),
+      row(['Try another', () => this.reset(), 'yes'], ['Keep going', () => this.goOn()]),
     );
+    this.still = quiet ? null : better ? this.best : worse ? this.worst : null;
+    if (!this.still) return;
+    this.playing = false;
+    this.still.sides.forEach((s, k) => this.map.show(k, s.served, s.full));
+    document.body.classList.add('told');
+    this.reveal(this.still.sides, worse);
+    this.changed();
+  }
+  reveal() {}
+  back() {}
+  /** From the moment on the end card back to now. */
+  goOn() {
+    this.still = null;
+    document.body.classList.remove('told');
+    this.back();
+    this.playing = true;
+    card('The grid is running again', 'Take a tool and break something else, or drag the map.');
+    this.changed();
   }
   get time() {
-    const h = Math.floor(this.steps / 6),
-      m = (this.steps % 6) * 10;
+    const now = this.still?.step ?? this.steps,
+      h = Math.floor(now / 6),
+      m = (now % 6) * 10;
     return `${h}:${String(m).padStart(2, '0')}`;
   }
   curves() {
-    const from = Math.max(0, this.hist[0].length - SHOWN),
+    const from = Math.max(0, (this.since ?? this.hist[0].length - 72) - 6),
       A = this.hist[0].slice(from),
       B = this.hist[1].slice(from),
+      SHOWN = Math.max(72, A.length), // half a day at least
+      now = this.still ? this.still.index - from : A.length,
       top = Math.max(4e6, ...A.map((p) => p[0]), ...B.map((p) => p[0])),
       x = (k) => ((k / SHOWN) * 1000).toFixed(1),
       path = (l) => 'M0,58' + l.map((p, k) => `L${x(k + 1)},${(58 - (52 * p[0]) / top).toFixed(1)}`).join('');
-    return `<path class="mark" d="M0,58H1000"/><path class="a" d="${path(A)}L${x(A.length)},58"/><path class="b" d="${path(B)}"/><path class="now" d="M${x(A.length)},6V58"/>`;
+    return `<path class="mark" d="M0,58H1000"/><path class="a" d="${path(A)}L${x(A.length)},58"/><path class="b" d="${path(B)}"/><path class="now" d="M${x(now)},6V58"/>`;
   }
 
   // ---- on top of the map
@@ -392,6 +530,27 @@ export class Free {
         say(`${on.name}, ${count(on.mw)} MW`, x, y - 26, '#ffb08c');
       }
     }
+    c.lineCap = c.lineJoin = 'round';
+    c.setLineDash([]);
+    for (const pane of map.panes)
+      half(pane, () => {
+        for (const f of this.flashes) {
+          // a line that opens: white for a moment, then it burns out
+          if (f.k !== pane.side || f.t < 0 || f.t > 1.1) continue;
+          const all = map.way(f.l),
+            jump = Math.max(1, Math.floor(all.length / 14)),
+            a = 1 - f.t / 1.1;
+          c.beginPath();
+          all.forEach((p, i) => {
+            if (i % jump && i < all.length - 1) return;
+            const [u, v] = put(p);
+            i ? c.lineTo(u, v) : c.moveTo(u, v);
+          });
+          c.strokeStyle = f.t < 0.16 ? 'rgba(255, 246, 230, .95)' : `rgba(255, 122, 74, ${0.9 * a})`;
+          c.lineWidth = 1 + 3 * a * a;
+          c.stroke();
+        }
+      });
     for (const s of this.shocks) {
       const k = Math.min(1, s.t / 0.9);
       ring(s.at, s.radius * (0.25 + 1.1 * k), `rgba(255, 122, 74, ${0.9 * (1 - k)})`, 3);
@@ -479,4 +638,3 @@ export class Free {
       });
   }
 }
-export { breaks };

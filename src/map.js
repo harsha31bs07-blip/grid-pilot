@@ -19,15 +19,15 @@ const FROM = [87 / 128, 49 / 128],
 const LOOK = `
 precision highp float; precision highp int; precision highp sampler2D; precision highp usampler2D;
 uniform sampler2D served; uniform usampler2D fed;
-float power(uint i) { return texelFetch(served, ivec2(int(i) % ${WIDE}, int(i) / ${WIDE}), 0).r; }
+float power(sampler2D t, uint i) { return texelFetch(t, ivec2(int(i) % ${WIDE}, int(i) / ${WIDE}), 0).r; }
 // power and "is it India" at a place of the picture, softly between the pieces
-vec2 lit(vec2 uv) {
+vec2 lit(sampler2D t, vec2 uv) {
   vec2 size = vec2(textureSize(fed, 0)), p = uv * size - .5, f = fract(p); ivec2 q = ivec2(floor(p)), most = ivec2(size) - 1; f = f * f * (3. - 2. * f);
   float sum = 0., in_ = 0.;
   for (int i = 0; i < 4; i++) {
     ivec2 o = ivec2(i & 1, i >> 1); uint id = texelFetch(fed, clamp(q + o, ivec2(0), most), 0).r;
     float w = (o.x == 1 ? f.x : 1. - f.x) * (o.y == 1 ? f.y : 1. - f.y);
-    if (id != 65535u) { sum += w * power(id); in_ += w; }
+    if (id != 65535u) { sum += w * power(t, id); in_ += w; }
   }
   return vec2(in_ > .001 ? sum / in_ : 1., in_);
 }`;
@@ -36,9 +36,10 @@ precision highp float; uniform mat4 eye; out vec2 uv;
 void main() { uv = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = eye * vec4(uv * vec2(${SIZE}), 0., 1.); }`;
 const PHOTO_F = `#version 300 es
 ${LOOK}
-in vec2 uv; uniform sampler2D night; uniform float near, planned; out vec4 o;
+in vec2 uv; uniform sampler2D night, other; uniform float near, planned, versus; out vec4 o;
 void main() {
-  vec3 c = texture(night, uv).rgb; vec2 l = lit(uv);
+  vec3 c = texture(night, uv).rgb; vec2 l = lit(served, uv);
+  float gap = versus > 0. ? (l.x - lit(other, uv).x) * l.y : 0., kept = smoothstep(.12, .7, gap), lost = -gap; // against the side without the AI
   // the picture holds two things: moonlit land, which is bluish, and lamps, which are not
   float lamps = clamp(max((c.r - c.b * .82) * 2.2, (c.r - .36) * 1.7), 0., 1.), ground = max(0., c.b - lamps * .9);
   vec3 land = mix(vec3(.012, .02, .021), vec3(.12, .20, .185), smoothstep(.02, .40, ground));
@@ -48,13 +49,19 @@ void main() {
   lamp *= mix(.42, 1.12, l.y); // the neighbours stay quiet
   vec3 ember = vec3(.62, .13, .05) * lamps * .55 * l.y;
   vec3 dead = land * mix(1., .42, l.y * (1. - on));
+  lamp = mix(lamp, vec3(.40, 1., .66) * (.8 + .6 * lamps), kept); dead = mix(dead, vec3(.03, .24, .135) + land * vec3(.4, 1.1, .7), kept * .9); // saved by the AI
+  lamp = mix(lamp, vec3(1., .42, .18), smoothstep(.02, .25, lost) * .85); // and what it took away, also where that is little
+  dead += vec3(.95, .36, .14) * .8 * smoothstep(.16, 0., abs(lost - .5)) * step(.05, lost); // an edge around what only the AI's side lost
   o = vec4((dead + mix(ember, lamp * pow(lamps, .8), on)) * near, 1.);
   vec2 rim = smoothstep(vec2(0.), vec2(.13), uv) * smoothstep(vec2(0.), vec2(.13), 1. - uv); o.rgb = mix(vec3(.012, .02, .021), o.rgb, rim.x * rim.y);
 }`;
 const DARK_F = `#version 300 es
 ${LOOK}
-in vec2 uv; uniform float near; out vec4 o;
-void main() { vec2 l = lit(uv); float off = l.y * (1. - pow(l.x, 1.3)) * near; o = vec4(vec3(.05, .008, .004) * off, .86 * off); }`; // over the streets
+in vec2 uv; uniform sampler2D other; uniform float near, versus; out vec4 o;
+void main() {
+  vec2 l = lit(served, uv); float off = l.y * (1. - pow(l.x, 1.3)) * near; o = vec4(vec3(.05, .008, .004) * off, .86 * off);
+  if (versus > 0.) { float kept = smoothstep(.12, .7, (l.x - lit(other, uv).x) * l.y) * near * .2; o += vec4(vec3(.2, .9, .5) * kept, kept) * (1. - off); }
+}`; // over the streets
 const LINE_V = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 in vec2 corner; in vec4 ends; in float before; in uvec4 how; // from, to, number, kind: 1 between the regions, 2 the 220 kV level
@@ -68,7 +75,7 @@ void main() {
   way_ = f < 0. ? -1. : 1.; gone = f < -9. ? 1. : 0.; off = max(gone, on < .03 ? 1. : 0.); f = abs(f); hot = mix(smoothstep(1.0, 1.06, f) * small, smoothstep(.97, 1.03, f), tie) * (1. - off);
   float w = px * mix(mix(1.7, 1.2, low) * wide, 4.5, hot) + px; fat = w / px;
   vec4 p = mix(a, b, corner.x); p.xy += (vec2(-way.y, way.x) * corner.y * w + way * (corner.x * 2. - 1.) * w * .5 * hot) / screen * p.w; gl_Position = p;
-  vec4 calm = vec4(.74, .84, .80, mix(.24, .13, low) + .30 * smoothstep(.5, 1., f)); calm.rgb = mix(calm.rgb, vec3(1., .74, .42), smoothstep(.7, 1., f));
+  vec4 calm = vec4(.74, .84, .80, mix(.19, .09, low) + .28 * smoothstep(.5, 1., f)); calm.rgb = mix(calm.rgb, vec3(1., .74, .42), smoothstep(.7, 1., f));
   c = off > .5 ? vec4(.92, .27, .13, mix(mix(.42, .2, low), .9, gone)) : mix(calm, vec4(1., .38, .16, 1.), hot);
   along = before + corner.x * length(ends.zw - ends.xy); side = corner.y;
 }`;
@@ -77,7 +84,7 @@ precision highp float; in vec4 c; in float along, side; flat in float off, gone,
 void main() {
   float edge = clamp((1. - abs(side)) * fat, 0., 1.), a = c.a * edge; vec3 rgb = c.rgb;
   if (off > .5) a *= mix(1., step(.45, fract(along / beat * 9.)), gone);
-  else { float bead = fract(way_ * along / beat - time * .45), k = smoothstep(.86, .985, bead) * (1. - smoothstep(.985, 1., bead)); rgb = mix(rgb, vec3(1., .95, .82), k * .7); a = min(1., a * (.85 + 1.5 * k)); a *= 1. + hot * .25 * sin(time * 5.); } // light that runs the way the power goes
+  else { float bead = fract(way_ * along / beat - time * .45), k = smoothstep(.86, .985, bead) * (1. - smoothstep(.985, 1., bead)); rgb = mix(rgb, vec3(1., .95, .82), k * .7); a = min(1., a * (.85 + 1.1 * k)); a *= 1. + hot * .25 * sin(time * 5.); } // light that runs the way the power goes
   o = vec4(rgb * a, a);
 }`;
 
@@ -459,6 +466,23 @@ export class NightMap {
       s.from[i] = s.shown[i];
     }
   }
+  /** What has just lost its power goes dark one place after the other, away from where it began. */
+  ripple(side, [lon, lat], seconds) {
+    const s = this.sides[side],
+      off = [];
+    let most = 1;
+    for (let i = 0; i < this.n; i++) {
+      if (s.shown[i] - s.goal[i] < 0.25 || s.late[i]) continue;
+      const b = this.buses[i],
+        far = Math.hypot((b[2] - lon) * KX, b[3] - lat);
+      off.push([i, far]);
+      most = Math.max(most, far);
+    }
+    for (const [i, far] of off) {
+      s.late[i] = 0.02 + (seconds * far) / most;
+      s.from[i] = s.shown[i];
+    }
+  }
   follow(dt) {
     const quick = 1 - Math.exp(-dt / 0.14);
     for (const s of this.sides) {
@@ -579,7 +603,9 @@ export class NightMap {
         ['night', this.night],
         ['served', side.servedT.t],
         ['fed', this.fed],
+        ['other', this.sides[0].servedT.t],
       ]);
+    gl.uniform1f(u.versus, this.compare && side === this.sides[1] ? 1 : 0);
     gl.uniform1f(u.near, z < 8 ? 1 : Math.max(0.12, 1 - (z - 8) * 0.5)); // near the ground the streets take over
     gl.uniform1f(u.planned, side.planned ? 1 : 0);
     gl.disable(gl.BLEND);
@@ -593,7 +619,9 @@ export class NightMap {
     const u = this.use(gl, this.dark_, eye, side, [
       ['served', side.servedT.t],
       ['fed', this.fed],
+      ['other', this.sides[0].servedT.t],
     ]);
+    gl.uniform1f(u.versus, this.compare && side === this.sides[1] ? 1 : 0);
     gl.uniform1f(u.near, Math.min(1, (z - 6.6) / 1.4));
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);

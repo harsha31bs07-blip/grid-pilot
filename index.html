@@ -24,17 +24,19 @@
       <div class="days"><button type="button" id="break" class="go">Break something</button><button type="button" data-day="0">The blackouts of July 2012</button></div>
       <details class="more"><summary>More</summary><div><button type="button" id="mine">Save the grid by hand</button><button type="button" id="draw">Send a cyclone</button><button type="button" id="now">India’s wind now</button><button type="button" id="trick">Trick the guard</button><button type="button" id="how">How good is it?</button></div></details>
       <p class="small">Behind it: the evening of 31 July 2012, on the left as it was, on the right in our simulation with the AI. The engine is written in Rust, the guard in Blood.</p>
+      <p id="less" class="small" hidden>Your device asks for less movement, so the opening did not play. <button type="button" id="move">Play it</button></p>
       <p id="wait" class="small" role="status"></p>
     </main>
     <div id="opening" aria-hidden="true"><p class="a"><span>31 July 2012, what happened</span><b>0</b><span>million without power</span></p><p class="b"><span>The same day, our AI at the switch</span><b>0</b><span>million without power</span></p><small>Tap to skip</small></div>
 
     <div id="search"><i data-icon="find"></i><input id="find" list="towns" placeholder="Town or state" aria-label="Your town or state" autocomplete="off" /><datalist id="towns"></datalist></div>
     <div id="zoom"><button type="button" id="in" aria-label="Closer" data-icon="plus"></button><button type="button" id="out" aria-label="Further away" data-icon="minus"></button><button type="button" id="whole" aria-label="Whole map" data-icon="whole"></button></div>
+    <p id="legend" aria-live="polite"><span class="kept" hidden>Lit only because of the AI</span><span class="lost" hidden>Dark only on the AI’s side</span></p>
     <p id="credit">Night photo: NASA. Map: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>, <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a></p>
 
     <div id="panel">
       <button type="button" id="grip" aria-label="Show less or more"></button>
-      <header><button type="button" id="home" aria-label="Start page" data-icon="back"></button><span id="title"></span><button type="button" id="sound" aria-pressed="false" aria-label="Sound" data-icon="mute"></button></header>
+      <header><button type="button" id="home" aria-label="Start page" data-icon="back"></button><span id="title"></span><button type="button" id="fresh" aria-label="Repair everything and start again" data-icon="again"></button><button type="button" id="sound" aria-pressed="false" aria-label="Sound" data-icon="mute"></button></header>
       <div id="top">
         <div class="score left"><strong>What happened</strong><b>0</b><span></span></div>
         <div id="clock"><b></b><span>Indian time</span></div>
