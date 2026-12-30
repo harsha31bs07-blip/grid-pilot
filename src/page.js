@@ -14,6 +14,7 @@ export function card(title, text, ...rest) {
   if (text) c.append(el('p', text));
   c.append(...rest);
   c.classList.remove('new'); c.getBoundingClientRect(); c.classList.add('new');
+  queueMicrotask(() => { const now = document.activeElement; if (!now || now === document.body || !now.checkVisibility()) c.querySelector('button')?.focus({ preventScroll: true }); }); // a keyboard never loses its place
 }
 export function row(...buttons) {
   const r = el('div', undefined, 'row');

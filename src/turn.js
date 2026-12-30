@@ -63,7 +63,7 @@ export class Turn {
   }
 
   /** The visitor has read the card. */
-  ready() { this.panel.hidden = false; }
+  ready() { if (this.panel.hidden) this.cords.querySelector('.cord')?.focus({ preventScroll: true }); this.panel.hidden = false; }
   /** The clock begins with the first pull. */
   start() { this.ready(); if (!this.going) { this.going = true; this.begun = performance.now(); } }
   grab(s, y) { if (this.over) return; this.start(); this.held = { s, y, share: s.share, tick: 0 }; s.cord.classList.add('held'); feel('press'); }
