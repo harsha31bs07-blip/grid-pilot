@@ -90,6 +90,7 @@ export class Free {
   }
   play(scene) {
     if (this.log.length) this.reset();
+    document.body.classList.add('scene');
     this.scene = scene;
     this.plan = scene.plan(this.grid, this.seed).map((p) => ({ ...p, step: p.step + this.steps }));
     this.due();
@@ -393,6 +394,7 @@ export class Free {
   verdict() {
     this.told = true;
     this.fresh = null;
+    document.body.classList.remove('scene');
     this.windy = false;
     const [A, B] = [0, 1].map((k) => this.hist[k].slice(this.since).map((p) => p[0])),
       [a, b] = [A, B].map((l) => Math.max(...l)),
@@ -428,14 +430,17 @@ export class Free {
     const picked = this.scene && this.scenes[this.scene.key],
       r = this.results,
       proof = picked
-        ? `We picked this situation. In ${picked.tries} tries the AI did better in ${picked.better}, worse in ${picked.worse}. In ${r.cases} random accidents: better in ${r.better}, worse in ${r.worse}. In the rest, no real difference.`
+        ? `We picked this situation. In ${picked.tries} tries the AI did better in ${picked.better}, worse in ${picked.worse}.| In ${r.cases} random accidents: better in ${r.better}, worse in ${r.worse}. In the rest, no real difference.`
         : `In ${r.cases} random accidents, counted once, the AI did better in ${r.better} and worse in ${r.worse}. Where the lines themselves are gone, no switch helps.`,
       did = orders ? `The AI gave ${n}. The guard checked ${orders === 1 ? 'it' : 'every one'}.` : 'No line got too full, so the AI only watched.';
+    const [short, long] = proof.split('|'),
+      proofs = el('p', short, 'dim');
+    if (long) proofs.append(el('span', long, 'long'));
     card(
       title,
       quiet ? did : '',
-      ...(quiet ? [] : [table, el('p', did, 'dim')]),
-      el('p', proof, 'dim'),
+      ...(quiet ? [] : [table, el('p', did, 'dim long')]),
+      proofs,
       row(['Try another', () => this.reset(), 'yes'], ['Keep going', () => this.goOn()]),
     );
     this.still = quiet ? null : better ? this.best : worse ? this.worst : null;

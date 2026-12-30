@@ -1286,7 +1286,7 @@ dd {
 /* ---- phone: the panel comes up from below */
 @media (max-width: 760px) {
   [data-state='intro'] #shade {
-    background: linear-gradient(transparent 26%, rgba(5, 9, 8, 0.86) 50%, rgba(5, 9, 8, 0.97) 64%);
+    background: linear-gradient(transparent calc(var(--start, 40vh) - 40px), rgba(5, 9, 8, 0.96) calc(var(--start, 40vh) + 6px));
   }
   #intro {
     left: 20px;
@@ -1321,7 +1321,7 @@ dd {
     right: 0;
     bottom: 0;
     width: auto;
-    max-height: 54vh;
+    max-height: 58vh;
     padding: 0 16px max(12px, env(safe-area-inset-bottom));
     border-radius: 20px 20px 0 0;
     background: var(--card);
@@ -1376,6 +1376,12 @@ dd {
     margin: auto;
     border-radius: 2px;
     background: #4a5a54;
+  }
+  /* a short screen: while something is going on, it gets the room, the tools come back afterwards */
+  .scene #tools,
+  #card .long,
+  #card:has(.answer) > p {
+    display: none;
   }
   .low :is(#card, #spot, #line) {
     display: none !important;
@@ -1504,9 +1510,29 @@ dd {
   }
   #search {
     top: max(58px, calc(env(safe-area-inset-top) + 50px));
-    left: 12px;
-    width: 190px;
+    left: auto;
+    right: 62px;
+    width: 42px;
+    height: 42px;
+    overflow: hidden;
     background: rgba(11, 18, 16, 0.86);
+    transition: width 0.25s ease-out;
+  }
+  #search:focus-within {
+    width: calc(100vw - 74px);
+  }
+  #search i {
+    z-index: 1;
+    pointer-events: none;
+  }
+  #search #find {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    padding-left: 44px;
+  }
+  #search:not(:focus-within) #find {
+    opacity: 0;
   }
   #find {
     height: 42px;
@@ -1547,7 +1573,7 @@ dd {
   }
   #divider i,
   [data-state='run'] #divider i {
-    top: calc((100% - var(--low, 0px)) * 0.8);
+    top: calc((100% - var(--low, 0px)) * 0.72);
     width: 36px;
     height: 36px;
     left: 4px;
@@ -1564,10 +1590,10 @@ dd {
     right: 2px;
   }
   [data-state='intro'] #divider {
-    bottom: 62vh;
+    bottom: calc(100% - var(--start, 40vh) + 8px);
   }
   [data-state='intro'] #divider i {
-    top: 62%;
+    top: 70%;
   }
   #labels span {
     font-size: 14px;

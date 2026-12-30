@@ -60,7 +60,7 @@ let run = null,
 const state = (name) => {
   document.body.dataset.state = name;
   document.body.dataset.kind = run?.kind ?? 'july';
-  document.body.classList.remove('ended', 'lost', 'low', 'empty', 'told');
+  document.body.classList.remove('ended', 'lost', 'low', 'empty', 'told', 'scene');
   if (run?.kind !== 'free') play_?.leave();
   if (run?.kind !== 'free') document.body.classList.remove('armed');
   spot?.close();
@@ -78,7 +78,12 @@ function room() {
     p = $('#panel').getBoundingClientRect(),
     intro = document.body.dataset.state === 'intro';
   if (document.body.dataset.state === 'opening') return {};
-  if (intro) return small ? { bottom: innerHeight * 0.5, top: 36 } : { left: Math.min(620, innerWidth * 0.42) };
+  if (intro) {
+    const top = $('h1').getBoundingClientRect().top;
+    document.body.style.setProperty('--start', `${top}px`);
+    if (small) return { bottom: innerHeight - top + 10, top: 52 };
+  }
+  if (intro) return small ? {} : { left: Math.min(620, innerWidth * 0.42) };
   return small ? { bottom: p.height, top: 56 } : { right: p.width + 32 };
 }
 /** How many pixels of the page the map has for itself. */
@@ -720,14 +725,17 @@ async function freely() {
       if (all > 3e5 && !free) {
         const [w, e] = ends('x'),
           [s, n] = ends('y');
-        map.leave(room());
-        map.look({ x: (w + e) / 2, y: (s + n) / 2, far: cap(Math.max(e - w, n - s) * 2.6 + 12, 26, 70) }, calm.matches ? 0 : 1.4);
+        play_.look = { x: (w + e) / 2, y: (s + n) / 2, far: cap(Math.max(e - w, n - s) * 2.6 + 12, 26, 70) };
+        fly(calm.matches ? 0 : 1.4, true);
       }
       calm.matches ? split(0.4) : glide([0.94, 1.4], [0.94, 0.9], [0.06, 1.7], [0.06, 1.2], [0.4, 0.9]);
     };
-    play_.back = () => fly(calm.matches ? 0 : 1.2, true);
+    play_.back = () => {
+      play_.look = null;
+      fly(calm.matches ? 0 : 1.2, true);
+    };
   }
-  turn = line = wind = focus = null;
+  turn = line = wind = focus = play_.look = null;
   free = false;
   $('#turn').replaceChildren();
   card();
@@ -824,7 +832,7 @@ const rest = () => (phone.matches ? 0.5 : 0.68);
 function home() {
   stage();
   state('intro');
-  sides('31 July 2012', 'The same day with our AI');
+  sides('31 July 2012', 'With our AI');
   map.show(0, start.happened.served, start.happened.full);
   map.show(1, start.saved.served, start.saved.full);
   split(rest());
@@ -844,7 +852,7 @@ function play8() {
     done: () => {
       opening = null;
       state('intro');
-      sides('31 July 2012', 'The same day with our AI');
+      sides('31 July 2012', 'With our AI');
       split(rest());
       fly(calm.matches ? 0 : 1.2);
     },
@@ -860,7 +868,7 @@ function fly(seconds, auto = false) {
   if (!seconds && !auto) for (const e of ['#map', '#over']) $(e).animate([{ opacity: 0.15 }, { opacity: 1 }], 500); // no flight, but no hard cut either
   if (!run) return map.look(document.body.dataset.state === 'intro' ? (phone.matches ? HOME_PHONE : HOME) : WHOLE, seconds);
   if (focus) return map.look({ x: focus.x, y: focus.y, far: focus.far, tilt: focus.town ? 0.6 : 0.2 }, seconds);
-  if (run.kind === 'free') return map.look(WHOLE, seconds);
+  if (run.kind === 'free') return map.look(run.look ?? WHOLE, seconds);
   if (run.kind === 'storm') {
     const xs = run.path.map((p) => p[0]),
       ys = run.path.map((p) => p[1]),
