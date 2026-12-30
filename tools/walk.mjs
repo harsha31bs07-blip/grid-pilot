@@ -18,17 +18,17 @@ try {
   }
   if (what === 'now') { await p.click('#now'); await p.waitForFunction(() => /calm|way|No forecast/.test(document.querySelector('#card h2').innerText), null, { timeout: 20000 }); await p.waitForTimeout(1800); console.log(await text('#card')); await shot(0); }
   if (what === 'real') { await p.click('#draw'); await p.waitForTimeout(1500); await p.click('.real button'); await p.waitForTimeout(9000); await say('half'); await p.evaluate(() => hand.skip()); await p.waitForTimeout(1200); await say('end'); }
-  if (what === 'days') { await shot('start'); await p.click('[data-day="0"]'); await card('Cut 7%'); await p.waitForTimeout(2500); await say('ask30'); await p.click('#card .yes'); await card('not enough'); await p.waitForTimeout(700); await say('late30'); await p.click('#card .yes'); await card('the line from Bina'); await say('trip30'); await ended(); await say('end30'); await p.click('#card .yes'); }
+  if (what === 'days') { await shot('start'); await p.click('[data-day="0"]'); await card('Cut 7%'); await p.waitForTimeout(2500); await say('ask30'); await p.click('#card .yes'); await card('The AI now wants'); await p.waitForTimeout(700); await say('late30'); await p.click('#card .yes'); await card('the line from Bina'); await say('trip30'); await ended(); await say('end30'); await p.click('#card .yes'); }
   if (what === 'stop') await p.click('[data-day="1"]');
   if (what === 'days' || what === 'stop') {
-    await card('Cut 5%'); await p.waitForTimeout(1500); await say('ask31'); await p.click('#card .yes'); await card('not enough'); await say('late31'); await p.click('#card .yes'); await card('On the phone'); await say('phone31'); await ended(); await say('lost31'); await p.click('#card .yes'); await card('itself'); await p.waitForTimeout(2600); await say('own1'); if (what === 'stop') await p.click('#stop');
+    await card('Cut 5%'); await p.waitForTimeout(1500); await say('ask31'); await p.click('#card .yes'); await card('The AI now wants'); await say('late31'); await p.click('#card .yes'); await card('On the phone'); await say('phone31'); await ended(); await say('lost31'); await p.click('#card .yes'); await card('itself'); await p.waitForTimeout(2600); await say('own1'); if (what === 'stop') await p.click('#stop');
     await card(what === 'stop' ? 'guard said no' : 'MW more'); await p.waitForTimeout(2600); await say('own2'); await ended(); await say('won31');
   }
   if (what === 'guard') {
     await p.click('#trick'); await p.waitForTimeout(500); await shot(0);
     for (const x of await p.$$('#guard .tricks button')) { await x.click(); await p.waitForTimeout(50); console.log((await x.textContent()).padEnd(34), await text('#guard .tricks + p')); } await p.click('#guard input[value=stop]'); await p.waitForTimeout(200); console.log(await text('#guard .rules + div')); await p.evaluate(() => document.querySelector('#guard ol').scrollIntoView({ block: 'center' })); await shot(1);
   }
-  if (what === 'town') { await p.click('[data-day="0"]'); await card('Cut 7%'); await p.click('#card .yes'); await card('not enough'); await p.click('#card .yes'); await p.fill('#find', 'Jaipur, Rajasthan'); await p.press('#find', 'Enter'); await card('the line from Bina'); await p.waitForTimeout(700); await say('town'); await p.fill('#find', 'Punjab'); await p.press('#find', 'Enter'); await p.waitForTimeout(1800); await say('state'); await ended(); await say('end'); }
+  if (what === 'town') { await p.click('[data-day="0"]'); await card('Cut 7%'); await p.click('#card .yes'); await card('The AI now wants'); await p.click('#card .yes'); await p.fill('#find', 'Jaipur, Rajasthan'); await p.press('#find', 'Enter'); await card('the line from Bina'); await p.waitForTimeout(700); await say('town'); await p.fill('#find', 'Punjab'); await p.press('#find', 'Enter'); await p.waitForTimeout(1800); await say('state'); await ended(); await say('end'); }
 } catch (e) { console.log('STOPPED', e.message.split('\n')[0]); await shot('stopped'); }
 for (const l of [...new Set(log)].slice(0, 8)) console.log('  page:', l);
 await Promise.race([b.close(), new Promise((r) => setTimeout(r, 2500))]); process.exit(0);
