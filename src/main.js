@@ -66,6 +66,10 @@ const state = (name) => {
   spot?.close();
   if (lever) lever.at();
   if (map) map.compare = run?.kind === 'free';
+  // in free play the curve is a picture, elsewhere it moves the time
+  $('#line').setAttribute('role', run?.kind === 'free' ? 'img' : 'slider');
+  $('#line').setAttribute('aria-label', run?.kind === 'free' ? 'People without power over time, without and with the AI' : 'Time of the day');
+  $('#line').tabIndex = run?.kind === 'free' ? -1 : 0;
 };
 /** The names of the two sides, on the map and over the numbers. */
 const sides = (a, b) => {
@@ -443,8 +447,8 @@ function yours(clocked = true) {
   });
   turn.clocked = clocked;
   card(
-    'It is 12:57. You have three minutes.',
-    'Put a finger on a state and pull down: its homes go off by turns. Take off as little as you can, until the guard says yes. The clock starts with your first pull.',
+    clocked ? 'You have 90 seconds.' : 'Take your time.',
+    `Put a finger on a state and pull down: its homes go off by turns. Take off as little as you can, until the guard says yes.${clocked ? ' In 2012 it was three minutes; our clock runs twice as fast and starts with your first pull.' : ''}`,
     row([
       'I am ready',
       () => {
@@ -704,6 +708,7 @@ async function freely() {
     play_.reset = freely;
     play_.hit = (at) => {
       if (!at) return;
+      if (map.flying) return void setTimeout(() => run === play_ && !play_.told && play_.hit(at), 300); // first the map has to be where it stays
       const x = map.place(...at)[0] / wide();
       if (x > 0.08 && x < 0.92) calm.matches ? split(x) : glide([x, 0.7]);
     };
@@ -867,7 +872,7 @@ function fly(seconds, auto = false) {
   map.leave(room());
   if (!seconds && !auto) for (const e of ['#map', '#over']) $(e).animate([{ opacity: 0.15 }, { opacity: 1 }], 500); // no flight, but no hard cut either
   if (!run) return map.look(document.body.dataset.state === 'intro' ? (phone.matches ? HOME_PHONE : HOME) : WHOLE, seconds);
-  if (focus) return map.look({ x: focus.x, y: focus.y, far: focus.far, tilt: focus.town ? 0.6 : 0.2 }, seconds);
+  if (focus) return map.look({ x: focus.x, y: focus.y, far: focus.far, tilt: focus.town ? 0.6 : 0.2, zoom: focus.town ? 9.3 : undefined }, seconds);
   if (run.kind === 'free') return map.look(run.look ?? WHOLE, seconds);
   if (run.kind === 'storm') {
     const xs = run.path.map((p) => p[0]),
@@ -899,7 +904,7 @@ const button = () => {
   $('#play').setAttribute('aria-label', text);
 };
 const names = (at = false) =>
-  labels(map, towns, { now: at, focus, hide: !!wind || !!opening || !!turn || !(run || line) || map.libre.getZoom() > 9.4 });
+  labels(map, towns, { now: at, focus, hide: !!wind || !!opening || !!turn || !(run || line) || map.libre.getZoom() > 8.9 });
 
 // ---- people
 /** What people call a substation: the biggest town that hangs on it. */
@@ -984,7 +989,8 @@ function numbers() {
   [$('.left'), $('.right')].forEach((box, s) => {
     // the numbers count along with the lights
     const [n, unit] = people(run.ended ? run.peaks[s] : inPlace(map.sides[s].shown)),
-      text = run.ended ? unit.replace('without power', 'at the worst moment') : unit;
+      what = run.ended ? unit.replace('without power', 'at the worst') : run.still ? unit.replace('without power', `at ${run.time}`) : unit,
+      text = focus && run.kind === 'free' ? `${what} in ${focus.name}` : what;
     if (box.children[1].textContent !== n) box.children[1].textContent = n;
     if (box.children[2].textContent !== text) box.children[2].textContent = text;
   });
@@ -1117,6 +1123,7 @@ function seek(t) {
   button();
 }
 drag($('#line'), (e) => {
+  if (run.kind === 'free') return;
   const r = $('#line').getBoundingClientRect(),
     q = (e.clientX - r.left) / r.width;
   seek(run.kind === 'storm' ? q * run.steps : run.day.start + q * run.day.hours * 60);
@@ -1293,7 +1300,16 @@ function hands(canvas) {
   canvas.addEventListener('pointerup', done);
   canvas.addEventListener('pointercancel', done);
 }
+/** The start page is already the thing itself: a tap on India breaks the lines there. */
+async function first_tap(x, y) {
+  const at = map.under(x, y);
+  if (!grid.buses.some((b) => Math.hypot(b[2] - at[0], b[3] - at[1]) < 1)) return;
+  feel('press');
+  await freely();
+  play_.accident(at, 120);
+}
 function tapped(x, y) {
+  if (document.body.dataset.state === 'intro' && E && !opening) return void first_tap(x, y);
   if (!run || turn || performance.now() - let_go < 80) return;
   const pane = map.panes.find((p) => x <= (p.x + p.w) * innerWidth) ?? map.panes[0];
   const t = spot.find(x, y, pane);
@@ -1318,7 +1334,7 @@ function look() {
       y: (low(3) + high(3)) / 2 - 0.2,
       far: cap(Math.max(high(2) - low(2), high(3) - low(3)) * 2.6, 6, 30),
     };
-  } else focus = t ? { name: t[0], town: t, people: t[4], fed: t[5], x: t[2], y: t[3] - 0.1, far: 5 } : null;
+  } else focus = t ? { name: t[0], town: t, people: t[4], fed: t[5], x: t[2], y: t[3] - 0.02, far: 1.7 } : null;
   spot.close();
   fly(calm.matches ? 0 : 1.6);
   if (run.kind === 'storm') run.dirty = true;
@@ -1382,7 +1398,7 @@ new ResizeObserver(() => {
   document.documentElement.style.setProperty('--low', `${phone.matches ? h : 0}px`);
   if (!map || !phone.matches || Math.abs(h - tall) < 12) return;
   tall = h;
-  if (run && !turn) fly(calm.matches ? 0 : 0.35, true);
+  if ((run || wind || document.body.dataset.state === 'draw') && !turn) fly(calm.matches ? 0 : 0.35, true);
 }).observe($('#panel'));
 let small = phone.matches;
 addEventListener('resize', () => {

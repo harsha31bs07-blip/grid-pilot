@@ -61,17 +61,24 @@ export function rings(canvas, map, pane, list, f) {
   c.font = "600 14px 'Anek Latin Variable', sans-serif";
   c.textAlign = 'left';
   c.textBaseline = 'middle';
-  list.forEach((t, i) => {
-    const [x, y] = map.place(t[2], t[3], pane),
+  const size = W < 760 ? 0.55 : 1.1,
+    names = []; // the strongest first, never over each other
+  const order = list.map((_, i) => i).sort((a, b) => top[b] - top[a]);
+  order.forEach((i) => {
+    const t = list[i],
+      [x, y] = map.place(t[2], t[3], pane),
       v = top[i];
     c.beginPath();
-    c.arc(x, y, 2 + v * 1.1, 0, 7);
+    c.arc(x, y, 2 + v * size, 0, 7);
     c.strokeStyle = `rgba(196, 232, 242, ${Math.min(0.9, 0.15 + v / 25)})`;
     c.lineWidth = 1.5;
     c.stroke();
     if (v >= strong) {
       const text = `${t[0]} ${Math.round(v * KMH)}`,
-        at = x + 6 + v * 1.1;
+        at = x + 6 + v * size,
+        box = [at - 4, y - 10, at + c.measureText(text).width + 4, y + 10];
+      if (box[2] > W || names.some((b) => b[0] < box[2] && b[2] > box[0] && b[1] < box[3] && b[3] > box[1])) return;
+      names.push(box);
       c.lineWidth = 4;
       c.strokeStyle = '#080c0a';
       c.strokeText(text, at, y);

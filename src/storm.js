@@ -116,7 +116,7 @@ export class StormRun {
         'A few orders at the start can push such a storm either way. Only an AI that may go on until the end does better in most of them.',
       ];
     const act = this.orders
-      ? `The AI gave ${count(this.orders)} orders and moved ${count(Math.round(this.moved / 10) * 10)} MW between power stations.`
+      ? `The AI gave ${count(this.orders)} orders and moved ${count(Math.round(this.moved / 10) * 10)} MW between power plants.`
       : 'The AI had nothing to do.';
     const text =
       kind === 'calm'
@@ -139,7 +139,7 @@ export class StormRun {
     return (
       o && [
         'The AI at work',
-        `Order ${this.orders}: a line was at ${Math.round(o.full * 100)}% of its limit. ${o.moved >= 1 ? `Power stations move ${count(o.moved)} MW${o.cut >= 1 ? `, homes give ${count(o.cut)} MW by turns` : ''}.` : `Homes give ${count(Math.max(1, o.cut))} MW by turns.`} The guard said yes in ${o.ms} ms.`,
+        `Order ${this.orders}: a line was at ${Math.round(o.full * 100)}% of its limit. ${o.moved >= 1 ? `Power plants move ${count(o.moved)} MW${o.cut >= 1 ? `, homes give ${count(o.cut)} MW by turns` : ''}.` : `Homes give ${count(Math.max(1, o.cut))} MW by turns.`} The guard said yes in ${o.ms} ms.`,
       ]
     );
   }

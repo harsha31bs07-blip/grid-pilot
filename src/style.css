@@ -790,6 +790,32 @@ footer {
   font-weight: 420;
   opacity: 0.75;
 }
+/* the two moments that one can go back to */
+.moments {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 12px 0 4px;
+  padding: 4px;
+  border-radius: var(--round);
+  background: var(--lift);
+}
+.moments button {
+  min-height: 40px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: none;
+  color: var(--dim);
+  font-size: var(--small);
+}
+.moments button[aria-pressed='true'] {
+  background: var(--mint);
+  color: #06140c;
+}
+.moments button:last-child[aria-pressed='true'] {
+  background: var(--ember);
+  color: #1c0a03;
+}
 /* what the AI answers */
 .answer {
   margin-top: 16px;
@@ -925,8 +951,18 @@ footer {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff7e4, #e0b878 60%, #a87a3c);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  background: var(--lamp);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+.cord em::before {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: 14px;
+  width: 12px;
+  height: 6px;
+  border: solid var(--ink);
+  border-width: 2px 0;
 }
 .cord em::after {
   content: '';
@@ -934,7 +970,7 @@ footer {
   inset: -10px;
 }
 .cord.on em {
-  background: radial-gradient(circle at 35% 30%, #e6fff0, #7fd8a5 60%, #3f9a68);
+  background: var(--mint);
 }
 .cord.held em {
   outline: 6px solid rgba(146, 230, 180, 0.22);
@@ -994,7 +1030,7 @@ footer {
   border-top: 1px solid var(--line);
   font-weight: 400;
 }
-.versus tr:first-child th {
+.versus tr:first-child :is(th, td) {
   border: 0;
   color: var(--dim);
 }
@@ -1043,14 +1079,21 @@ footer {
 #opening small {
   position: absolute;
   left: 50%;
-  bottom: 14px;
+  bottom: 22px;
+  padding: 9px 22px;
+  border-radius: var(--round);
+  background: rgba(11, 17, 15, 0.86);
   transform: translateX(-50%);
-  color: var(--dim);
+  color: var(--bone);
+  font-size: 16px;
+  font-weight: 620;
 }
 
 /* ---- what is there when */
 body:not([data-state='run'], [data-state='draw'], [data-state='turn']) :is(#panel, #labels, #search, #zoom),
-body:not([data-state='intro']) #intro,
+body:not([data-state='intro'], [data-state='loading']) #intro,
+[data-state='loading'] #intro > :not(h1, #wait),
+.empty :is(#divider, #sides, #grip),
 body:not([data-state='opening']) #opening,
 :is([data-state='turn'], [data-state='draw'], [data-state='loading']) :is(#divider, #sides),
 :is([data-state='turn'], [data-state='draw']) :is(.score, #line, footer),
@@ -1074,8 +1117,10 @@ dialog {
   background: var(--card);
   color: var(--bone);
   border: 0;
-  border-radius: 14px;
+  border-radius: 20px;
   overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #33443d transparent;
   overscroll-behavior: contain;
 }
 dialog::backdrop {
@@ -1122,6 +1167,81 @@ dialog th:first-child {
 dialog tr:first-child th {
   color: var(--dim);
   font-size: 16px;
+}
+dialog details {
+  border-top: 1px solid var(--line);
+}
+dialog details:first-of-type {
+  margin-top: 24px;
+}
+dialog summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 56px;
+  font-size: 18px;
+  font-weight: 620;
+  cursor: pointer;
+  list-style: none;
+}
+dialog summary::-webkit-details-marker {
+  display: none;
+}
+dialog summary::after {
+  content: '';
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: 0 6px 4px 16px;
+  border: solid var(--dim);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+dialog details[open] summary::after {
+  margin-bottom: -4px;
+  transform: rotate(225deg);
+}
+dialog details[open] {
+  padding-bottom: 20px;
+}
+.key b:first-child {
+  color: var(--ember);
+}
+.key b:last-child {
+  color: var(--mint);
+}
+.bars h3 {
+  margin: 24px 0 8px;
+  font-size: 18px;
+}
+.bars div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 30px;
+  padding-right: 72px;
+}
+.bars i {
+  height: 18px;
+  border-radius: 4px;
+  background: var(--ember);
+  flex: none;
+}
+.bars .with i {
+  background: var(--mint);
+}
+.bars b {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ember);
+}
+.bars .with b {
+  color: var(--mint);
+}
+.bars p {
+  margin-top: 4px;
+  font-size: var(--small);
+  color: var(--dim);
 }
 dialog li {
   margin-top: 5px;
@@ -1377,11 +1497,36 @@ dd {
     border-radius: 2px;
     background: #4a5a54;
   }
+  .told #panel {
+    max-height: 66vh;
+  }
+  .told #line {
+    margin: 2px 0 4px;
+  }
+  .told #card h2 {
+    margin-top: 0;
+  }
+  .moments {
+    margin: 6px 0 0;
+  }
+  .moments button {
+    min-height: 36px;
+  }
   /* a short screen: while something is going on, it gets the room, the tools come back afterwards */
   .scene #tools,
   #card .long,
   #card:has(.answer) > p {
     display: none;
+  }
+  .more div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .more div button {
+    padding: 0 8px;
+  }
+  .more div button:first-child {
+    grid-column: 1 / -1;
   }
   .low :is(#card, #spot, #line) {
     display: none !important;
@@ -1401,7 +1546,7 @@ dd {
     pointer-events: auto;
   }
   #top {
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: start;
   }
   .score strong {
@@ -1412,7 +1557,8 @@ dd {
   }
   .score span {
     font-size: 13px;
-    white-space: nowrap;
+    white-space: pre-line;
+    line-height: 1.25;
   }
   .score.right {
     justify-items: end;
@@ -1444,8 +1590,8 @@ dd {
   }
   #card,
   #spot {
-    margin: 0;
-    padding: 4px 0 8px;
+    margin: 0 -6px;
+    padding: 4px 6px 8px;
   }
   #card {
     flex: 0 1 auto;
@@ -1459,6 +1605,33 @@ dd {
     margin-bottom: 3px;
   }
   #card p,
+  /* what a question needs stays in sight: its buttons */
+  #card > .row {
+    position: sticky;
+    bottom: -8px;
+    padding: 8px 0;
+    margin: 4px 0 -8px;
+    background: var(--card);
+  }
+  .cuts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 12px;
+  }
+  .cuts li {
+    display: block;
+    padding: 2px 0;
+  }
+  .cuts b {
+    margin-right: 5px;
+  }
+  #intro:has(.more[open]) h1 {
+    margin-bottom: 18px;
+  }
+  .more[open] ~ .small,
+  #intro:has(.more[open]) .lead {
+    display: none;
+  }
   .cuts,
   .checks {
     font-size: 16px;
@@ -1695,5 +1868,12 @@ dd {
   }
   #play {
     padding: 12px 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lever i,
+  #search {
+    transition: none !important;
   }
 }

@@ -36,12 +36,13 @@ precision highp float; uniform mat4 eye; out vec2 uv;
 void main() { uv = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = eye * vec4(uv * vec2(${SIZE}), 0., 1.); }`;
 const PHOTO_F = `#version 300 es
 ${LOOK}
-in vec2 uv; uniform sampler2D night, other; uniform float near, planned, versus; out vec4 o;
+in vec2 uv; uniform sampler2D night, other; uniform float near, planned, versus, close; out vec4 o;
 void main() {
   vec3 c = texture(night, uv).rgb; vec2 l = lit(served, uv);
   float gap = versus > 0. ? (l.x - lit(other, uv).x) * l.y : 0., kept = smoothstep(.12, .7, gap), lost = -gap; // against the side without the AI
   // the picture holds two things: moonlit land, which is bluish, and lamps, which are not
   float lamps = clamp(max((c.r - c.b * .82) * 2.2, (c.r - .36) * 1.7), 0., 1.), ground = max(0., c.b - lamps * .9);
+  lamps = mix(lamps, min(1., pow(dot(c, vec3(.2, .35, .45)), 2.6) * 1.05 + lamps * .1), close); // close up a city is streets, not one white spot
   vec3 land = mix(vec3(.012, .02, .021), vec3(.12, .20, .185), smoothstep(.02, .40, ground));
   land = mix(land * .55, land * 1.25 + vec3(.012, .022, .020), l.y);
   float on = pow(l.x, 1.7), cut = planned * smoothstep(.004, .1, 1. - l.x) * l.y;
@@ -189,8 +190,8 @@ function style(land) {
         paint: { 'line-color': '#cfe0d6', 'line-width': grow(3, 0.8, 9, 1.8), 'line-opacity': 0.42 },
       },
       name('villages', 11, ['village', 'suburb', 'quarter', 'neighbourhood', 'hamlet'], 13, '#b9b6a4'),
-      name('cities', 9.4, ['city'], grow(9, 17, 13, 22), '#f1ead9'),
-      name('towns', 8.4, ['town'], grow(8, 12, 13, 17), '#d9d3be'),
+      name('cities', 8.9, ['city'], grow(9, 17, 13, 22), '#f1ead9'),
+      name('towns', 8.9, ['town'], grow(8, 12, 13, 17), '#d9d3be'),
     ],
   };
 }
@@ -606,7 +607,8 @@ export class NightMap {
         ['other', this.sides[0].servedT.t],
       ]);
     gl.uniform1f(u.versus, this.compare && side === this.sides[1] ? 1 : 0);
-    gl.uniform1f(u.near, z < 8 ? 1 : Math.max(0.12, 1 - (z - 8) * 0.5)); // near the ground the streets take over
+    gl.uniform1f(u.close, Math.min(1, Math.max(0, (z - 5.4) / 2)));
+    gl.uniform1f(u.near, z < 7.6 ? 1 : Math.max(0.12, 1 - (z - 7.6) * 0.5)); // near the ground the streets take over
     gl.uniform1f(u.planned, side.planned ? 1 : 0);
     gl.disable(gl.BLEND);
     gl.bindVertexArray(this.empty);

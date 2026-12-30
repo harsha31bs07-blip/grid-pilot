@@ -16,8 +16,8 @@ const SOURCES = [
     'the readings of 31 July; automatic load shedding in the states',
   ],
   ['Northern Regional Power Committee, agenda of 24 August 2023', 'automatic load shedding in Delhi'],
-  ['OpenStreetMap contributors (ODbL)', 'lines, substations and power stations'],
-  ['Central Electricity Authority', 'power stations and demand of the states'],
+  ['OpenStreetMap contributors (ODbL)', 'lines, substations and power plants'],
+  ['Central Electricity Authority', 'power plants and demand of the states'],
   ['WorldPop and GeoNames (CC BY 4.0)', 'where people live, and the towns'],
   ['DataMeet (CC BY 4.0) and Natural Earth', 'borders and coasts'],
   [
@@ -48,14 +48,52 @@ export async function about(box) {
       fetch('./free-results.json').then((x) => x.json()),
     ]),
     [a, b] = r.days,
-    p = (t) => body.append(el('p', t)),
-    h = (t) => body.append(el('h3', t));
+    p = (t) => into.append(el('p', t)),
+    h = (t) => {
+      into = el('details', el('summary', t));
+      body.append(into);
+    };
+  let into = body;
+  /** Two bars on one scale: without the AI and with it. */
+  const bars = (rows, note) => {
+    for (const [what, unit, x, y, say] of rows) {
+      const top = Math.max(x, y),
+        bar = (v, cls) => {
+          const i = el('i');
+          i.style.width = `${Math.max(1, (100 * v) / top)}%`;
+          const d = el('div', i, el('b', x % 1 || y % 1 ? v.toFixed(1) : count(v)));
+          d.className = cls;
+          return d;
+        },
+        s = el('section', el('h3', what), bar(x, 'without'), bar(y, 'with'), el('p', say ?? unit));
+      s.className = 'bars';
+      body.append(s);
+    }
+    body.append(el('p', note));
+  };
+  const key = el('p', el('b', 'Orange'), ' is without the AI, ', el('b', 'green'), ' with it. Million people without power at the worst moment.');
+  key.className = 'key';
+  body.append(key);
+  bars(
+    [
+      ['31 July 2012', '', b.people[0], b.people[2], 'With the AI at the switch. As an adviser on the phone it comes too late.'],
+      ['30 July 2012', '', a.people[0], a.people[2], 'Here its advice alone is enough.'],
+      [`${F.cases} random accidents`, '', ...F.most, `On average. Better in ${F.better}, worse in ${F.worse}, no real difference in ${F.same}.`],
+      ...(S
+        ? [
+            [`${count(S.drawn.runs)} cyclones drawn at random`, '', ...S.drawn.spread, `On average, beyond the storm’s own damage. Better in ${S.drawn.better}, worse in ${S.drawn.worse}.`],
+            [`${S.storms.length} real cyclones`, '', ...S.real.spread, 'Here the switch hardly helps. The big lines hold by themselves.'],
+          ]
+        : []),
+    ],
+    'What happened in 2012 comes from the official reports. Everything else is our simulation. Tap a question for the details.',
+  );
   const table = (rows) => {
     const t = el('table');
     rows.forEach((row, i) => t.append(el('tr', ...row.map((x, k) => el(i && k ? 'td' : 'th', String(x))))));
-    body.append(t);
+    into.append(t);
   };
-  const list = (rows) => body.append(el('ul', ...rows.map((t) => el('li', t)))),
+  const list = (rows) => into.append(el('ul', ...rows.map((t) => el('li', t)))),
     per = (x) => (x === r.stress[0].runs ? `all ${count(x)}` : count(x)),
     find = (stuck, error) => r.stress.find((x) => x.stuck === stuck && x.error === error);
 
@@ -144,7 +182,7 @@ export async function about(box) {
 
   h('How close is the grid to the real one?');
   p(
-    `It has ${count(r.grid[0])} substations, ${count(r.grid[1])} lines and ${count(r.grid[2])} power stations, put together from public data. We compared it with the readings from before each blackout, on ${a.pairs} connections, without telling it those readings.`,
+    `It has ${count(r.grid[0])} substations, ${count(r.grid[1])} lines and ${count(r.grid[2])} power plants, put together from public data. We compared it with the readings from before each blackout, on ${a.pairs} connections, without telling it those readings.`,
   );
   table([
     ['', '30 July', '31 July'],
@@ -174,5 +212,5 @@ export async function about(box) {
     'The engine is written in Rust without any outside package: the power flow, the optimiser behind the AI, the two days and the storms. The guard is written in Blood. Both run in your browser as WebAssembly. The map and the buttons are JavaScript.',
   );
   h('Sources');
-  body.append(el('dl', ...SOURCES.flatMap(([n, w]) => [el('dt', n), el('dd', w)])));
+  into.append(el('dl', ...SOURCES.flatMap(([n, w]) => [el('dt', n), el('dd', w)])));
 }

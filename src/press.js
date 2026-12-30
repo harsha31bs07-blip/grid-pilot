@@ -137,7 +137,7 @@ export class Lever {
       }
       this.pull(!this.ai);
     }); // a tap and the keyboard
-    addEventListener('resize', () => this.at());
+    new ResizeObserver(() => this.from || this.at()).observe(node); // also when it was hidden before
   }
   way() {
     return this.node.clientWidth - this.knob.offsetWidth - 8;

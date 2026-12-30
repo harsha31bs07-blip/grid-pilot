@@ -8,7 +8,7 @@ export const tricks = {
   half: 'Send only half',
   place: 'Take it all from one place',
   ten: 'Ten times as much',
-  stations: 'Leave the power stations running',
+  stations: 'Leave the power plants running',
   stop: 'Say stop, then send it',
 };
 export function tryOrder(g, how) {
@@ -45,7 +45,7 @@ export function tryOrder(g, how) {
       [VERDICT.loss]: `No. If the line ${lines[lost]} failed, the line ${lines[line]} would carry too much.`,
       [VERDICT.place]: 'No. One place would lose more than a fifth of its power.',
       [VERDICT.cap]: 'No. More than 10% of the north would be off.',
-      [VERDICT.balance]: 'No. Homes go dark, but the power stations do not slow down to match.',
+      [VERDICT.balance]: 'No. Homes go dark, but the power plants do not slow down to match.',
       [VERDICT.number]: 'No. That is not a possible order.',
       stop: 'No. A human said stop, and only a human can take that back.',
     };
@@ -112,6 +112,7 @@ export function guardPage(dialog, g) {
       const { verdict, text, ms } = tryOrder(g, key);
       answer.className = verdict === VERDICT.ok ? 'yes' : 'no';
       answer.replaceChildren(text, el('small', ` ${ms} ms`, 'dim'));
+      answer.scrollIntoView({ block: 'nearest' });
     };
     buttons.append(b);
   }

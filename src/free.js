@@ -1,7 +1,7 @@
 // "Break something": the grid runs on and on, a visitor breaks it, and the AI answers on the right side of the line.
 import { accident, differs, km, REPAIR, SCENES } from './free-core.js';
 import { icon } from './icons.js';
-import { $, card, el, row } from './page.js';
+import { $, calm, card, el, row } from './page.js';
 import { feel } from './sound.js';
 import { cyclone } from './storm.js';
 import { count, words } from './story.js';
@@ -15,7 +15,7 @@ const PACE = 0.5,
 const HEAT = 0.2;
 export const TOOLS = [
   ['lines', 'Accident', 'Put a finger on the map and pull a circle: six of ten lines in it break. Two fingers move the map.'],
-  ['station', 'Power station', 'Tap a power station. It stops at once.'],
+  ['station', 'Power plant', 'Tap a power plant. It stops at once.'],
   ['heat', 'Heat', 'Put a finger on the map and pull: in the circle everybody turns the fans up, a fifth more power.'],
   ['storm', 'Cyclone', 'Draw its way over India. It is as strong as Fani was at the coast in 2019.'],
 ];
@@ -115,7 +115,7 @@ export class Free {
         }
         this.origin = p.at;
         feel('trip');
-        this.trouble(p.what, 'station', `The ${more.length} largest power stations stop`, `${count(more.reduce((s, q) => s + q.mw, 0))} MW are missing at once.`);
+        this.trouble(p.what, 'station', `The ${more.length} largest power plants stop`, `${count(more.reduce((s, q) => s + q.mw, 0))} MW are missing at once.`);
       }
     }
   }
@@ -206,7 +206,7 @@ export class Free {
     const where = this.near(...d.at);
     if (d.tool === 'lines') this.accident(d.at, d.radius, d.lines);
     else if (d.tool === 'station') {
-      if (!d.station) return card('No power station there', 'Tap one of the bright rings.');
+      if (!d.station) return card('No power plant there', 'Tap one of the bright rings.');
       this.stop(d.station);
     } else if (d.tool === 'heat') {
       this.trouble({ heat: [...d.at, d.radius, HEAT] }, 'heat', `Heat around ${where}`, `A fifth more power, up to ${Math.round(d.radius)} km away.`);
@@ -305,7 +305,7 @@ export class Free {
       }),
       most = Math.max(200, ...far);
     gone.forEach((l, i) => {
-      if (i < 90) this.flashes.push({ k, l, t: (-wait * far[i]) / most });
+      if (i < 90 && !calm.matches) this.flashes.push({ k, l, t: (-wait * far[i]) / most });
     });
     this.map.ripple(k, from, wait);
     if (!k && gone.length > 5) feel('tick');
@@ -344,8 +344,8 @@ export class Free {
     const [a, b] = this.grid.lines[o.line].slice(0, 2).map((i) => this.town(i)),
       line = a === b ? `A line at ${a}` : `${a} to ${b}`,
       parts = [];
-    if (o.moved >= 1) parts.push(`${count(o.moved)} MW go to other power stations`);
-    if (o.cut >= 1) parts.push(`homes give ${count(o.cut)} MW by turns`);
+    if (o.moved >= 1) parts.push(`${count(o.moved)} MW go to other power plants`);
+    if (o.cut >= 1) parts.push(`homes use ${count(o.cut)} MW less, by turns`);
     const did = (parts.join(', ') || 'A small correction').replace(/^./, (c) => c.toUpperCase());
     this.log.unshift({ kind: 'ai', title: `${line}: ${Math.round(o.full * 100)}% full`, text: `${did}. Guard: yes, ${o.ms}\u00a0ms.`, step: this.steps });
     this.fresh = [`Order ${o.number - this.first}`, `${line} is ${Math.round(o.full * 100)}% full.`, `${did}.`, `Guard: yes, ${o.ms}\u00a0ms`];
@@ -411,7 +411,7 @@ export class Free {
         ? 'The grid took it'
         : better
           ? a - b > a * 0.2
-            ? `${words(a - b).replace(/^./, (c) => c.toUpperCase())} fewer in the dark`
+            ? `At worst, ${words(a - b)} fewer in the dark`
             : `${hours(dark - light)} million hours less in the dark`
           : worse
             ? this.scene
@@ -420,7 +420,7 @@ export class Free {
             : 'No real difference';
     const table = el('table', undefined, 'versus');
     for (const x of [
-      ['', 'Without the AI', 'With the AI'],
+      ['All India', 'Without the AI', 'With the AI'],
       ['Worst moment', words(a), words(b)],
       ['Hours in the dark', `${hours(dark)} million`, `${hours(light)} million`],
     ]) {
@@ -436,19 +436,37 @@ export class Free {
     const [short, long] = proof.split('|'),
       proofs = el('p', short, 'dim');
     if (long) proofs.append(el('span', long, 'long'));
+    const moments = el('div', undefined, 'moments');
+    if (this.best?.gap > 1e6 && this.worst?.gap < -1e6)
+      for (const [name, m] of [
+        ['AI helped most', this.best],
+        ['AI hurt most', this.worst],
+      ]) {
+        const b = el('button', name);
+        b.type = 'button';
+        b.onclick = () => this.see(m);
+        b.at_ = m;
+        moments.append(b);
+      }
+    this.moments = moments;
     card(
       title,
       quiet ? did : '',
-      ...(quiet ? [] : [table, el('p', did, 'dim long')]),
+      ...(quiet ? [] : [...(moments.children.length ? [moments] : []), table, el('p', did, 'dim long')]),
       proofs,
       row(['Try another', () => this.reset(), 'yes'], ['Keep going', () => this.goOn()]),
     );
-    this.still = quiet ? null : better ? this.best : worse ? this.worst : null;
-    if (!this.still) return;
+    const m = quiet ? null : better ? this.best : worse ? this.worst : null;
+    if (m) this.see(m);
+  }
+  /** One moment of the past: the clock, the numbers, the curve and the map go there. */
+  see(m) {
+    this.still = m;
     this.playing = false;
+    for (const b of this.moments.children) b.setAttribute('aria-pressed', b.at_ === m);
     this.still.sides.forEach((s, k) => this.map.show(k, s.served, s.full));
     document.body.classList.add('told');
-    this.reveal(this.still.sides, worse);
+    this.reveal(m.sides, m === this.worst);
     this.changed();
   }
   reveal() {}
@@ -558,7 +576,7 @@ export class Free {
       });
     for (const s of this.shocks) {
       const k = Math.min(1, s.t / 0.9);
-      ring(s.at, s.radius * (0.25 + 1.1 * k), `rgba(255, 122, 74, ${0.9 * (1 - k)})`, 3);
+      ring(s.at, s.radius * (calm.matches ? 1 : 0.25 + 1.1 * k), `rgba(255, 122, 74, ${0.9 * (1 - k)})`, 3);
     }
     if (this.way) {
       const eye = this.eye,
@@ -637,7 +655,7 @@ export class Free {
           c.lineWidth = 2.4;
           c.lineCap = c.lineJoin = 'round';
           c.stroke();
-          say(`${m.mw > 0 ? '+' : '−'}${count(Math.abs(m.mw))}`, x, y + (up < 0 ? -20 : 31), '#b9f3cf', 14);
+          say(`${m.mw > 0 ? '+' : '−'}${count(Math.abs(m.mw))} MW`, x, y + (up < 0 ? -20 : 31), '#b9f3cf', 14);
           c.globalAlpha = 1;
         }
       });

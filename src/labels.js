@@ -20,13 +20,27 @@ export function labels(map, towns, { now = false, focus = null, hide = false } =
       return [r.left, r.top, r.right, r.bottom];
     })
     .filter((r) => r[2] > r[0]);
-  const past = []; // a town that finds no room keeps its small neighbours from standing for it
   let k = 0;
+  if (focus?.town) {
+    // the town that was looked for: over its middle, whatever else is there
+    const t = focus.town,
+      [x, y, ok] = map.place(t[2], t[3]),
+      half = t[0].length * 5 + 8,
+      span = (pool[k] ??= $('#labels').appendChild(el('span')));
+    span.hidden = !ok;
+    span.textContent = t[0];
+    span.className = 'you';
+    span.style.transform = `translate(${x}px, ${y - 46}px) translateX(-50%)`;
+    taken.push([x - half, y - 48, x + half, y - 18]);
+    k++;
+  }
+  const past = []; // a town that finds no room keeps its small neighbours from standing for it
   for (const pane of map.panes) {
     const lit = map.sides[pane.side].shown;
     let shown = 0;
-    for (const t of focus?.town ? [focus.town, ...towns] : towns) {
+    for (const t of towns) {
       if (shown >= most) break;
+      if (t === focus?.town) continue;
       const [x, y, ok] = map.place(t[2], t[3], pane),
         wide = t[0].length * 8 + 14;
       if (
@@ -51,7 +65,7 @@ export function labels(map, towns, { now = false, focus = null, hide = false } =
       span.hidden = false;
       if (span.textContent !== t[0]) span.textContent = t[0];
       span.style.transform = `translate(${x + 8}px, ${y - 12}px)`;
-      span.className = power < 0.5 ? 'off' : t === focus?.town ? 'you' : '';
+      span.className = power < 0.5 ? 'off' : '';
     }
   }
   for (; k < pool.length; k++) pool[k].hidden = true;

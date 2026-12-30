@@ -120,9 +120,9 @@ export const SCENES = [
   },
   {
     key: 'stations',
-    place: 'the power stations',
+    place: 'the power plants',
     title: 'The one we lose',
-    text: 'Heat everywhere, then the four largest power stations stop at once.',
+    text: 'Heat everywhere, then the four largest power plants stop at once.',
     long: 200,
     plan: (grid) => [
       { ...hot([79, 23], 1500) },

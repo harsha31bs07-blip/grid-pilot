@@ -162,6 +162,7 @@ export class Turn {
 
   /** The visitor has read the card. */
   ready() {
+    document.querySelector('#card').replaceChildren(); // whoever pulls at once has understood it
     if (this.panel.hidden) this.cords.querySelector('.cord')?.focus({ preventScroll: true });
     this.panel.hidden = false;
   }

@@ -1,14 +1,14 @@
-// "Where does the light of Agra come from?" From a town back to a power station, each time over the strongest line that brings power in.
+// "Where does the light of Agra come from?" From a town back to a power plant, each time over the strongest line that brings power in.
 const FUEL = {
-  coal: 'a coal power station',
-  gas: 'a gas power station',
+  coal: 'a coal power plant',
+  gas: 'a gas power plant',
   hydro: 'a dam',
-  nuclear: 'a nuclear power station',
+  nuclear: 'a nuclear power plant',
   solar: 'a solar park',
   wind: 'a wind park',
-  biomass: 'a biomass power station',
-  oil: 'an oil power station',
-  diesel: 'an oil power station',
+  biomass: 'a biomass power plant',
+  oil: 'an oil power plant',
+  diesel: 'an oil power plant',
 };
 const KX = 0.92;
 const SOUTH = ['Andhra Pradesh', 'Telangana', 'Karnataka', 'Kerala', 'Tamil Nadu', 'Puducherry']; // a grid of its own until the end of 2013
@@ -93,16 +93,16 @@ export class Ways {
     const own = at.get(places.at(-1));
     return { places, lines, station: own ?? null };
   }
-  /** past: the day is in 2012, but our grid has the power stations of today. */
+  /** past: the day is in 2012, but our grid has the power plants of today. */
   tell(way, past) {
     if (past && this.south(way.places[0]))
       return 'In 2012 the south had a grid of its own. It is not part of this day.';
     const km = Math.round(way.places.slice(1).reduce((s, p, i) => s + this.km(way.places[i], p), 0) / 10) * 10,
       n = way.lines.length,
       g = way.station;
-    const from = g ? `${named(g[2])}, ${FUEL[g[1]] ?? 'a power station'}` : `a big line ${km} km away`;
+    const from = g ? `${named(g[2])}, ${FUEL[g[1]] ?? 'a power plant'}` : `a big line ${km} km away`;
     if (!n) return g ? `Its power comes from ${from} right here.` : 'No line brings any power here now.';
-    return `Follow the strongest line back, again and again: ${n === 1 ? 'one line' : `${n} lines`} and ${km} km to ${from}.${past ? ' Our grid has today’s power stations, scaled to 2012.' : ''}`;
+    return `Follow the strongest line back, again and again: ${n === 1 ? 'one line' : `${n} lines`} and ${km} km to ${from}.${past ? ' Our grid has today’s power plants, scaled to 2012.' : ''}`;
   }
 }
 
