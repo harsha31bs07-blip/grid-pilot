@@ -20,9 +20,9 @@ import { DAYS, clock, count, people, say, words } from './story.js';
 import { Turn } from './turn.js';
 import { Ways } from './way.js';
 
-const HOME = { x: 82.6, y: 20.6, far: 69, tilt: 0.8 },
-  HOME_PHONE = { x: 82.3, y: 21, far: 64, tilt: 0.7 },
-  WHOLE = { x: 82.6, y: 20.6, far: 67, tilt: 0.8 },
+const HOME = { x: 82.6, y: 22.4, far: 70, tilt: 0.12 },
+  HOME_PHONE = { x: 82.3, y: 22.4, far: 66, tilt: 0.12 },
+  WHOLE = { x: 82.6, y: 22.4, far: 70, tilt: 0.12 },
   STEP = 10; // minutes from one point of the curve to the next
 const LATER = 1,
   ALONE = 2,
@@ -492,7 +492,7 @@ function yours(clocked = true) {
   );
   const see = () => {
     map.leave(room());
-    map.look({ x: 78.2, y: 30.2, far: phone.matches ? 24 : 26, tilt: 0.6 }, calm.matches ? 0 : 1.4);
+    map.look({ x: 78.2, y: 30.2, far: phone.matches ? 24 : 26, tilt: 0.3 }, calm.matches ? 0 : 1.4);
   };
   see();
 }
@@ -788,7 +788,7 @@ async function freely(replay) {
       if (all > 3e5 && !free) {
         const [w, e] = ends('x'),
           [s, n] = ends('y');
-        play_.look = { x: (w + e) / 2, y: (s + n) / 2, far: cap(Math.max(e - w, n - s) * 2.6 + 12, 26, 66), tilt: 0.8 };
+        play_.look = { x: (w + e) / 2, y: (s + n) / 2, far: cap(Math.max(e - w, n - s) * 2.6 + 12, 26, 66), tilt: 0.3 };
         fly(calm.matches ? 0 : 1.4, true);
       }
       calm.matches ? split(0.4) : glide([0.94, 1.4], [0.94, 0.9], [0.06, 1.7], [0.06, 1.2], [0.4, 0.9]);
@@ -913,7 +913,7 @@ function play8() {
   if (calm.matches) return home();
   stage();
   map.leave({});
-  map.look({ x: 82.3, y: phone.matches ? 19 : 22, far: 62, tilt: 0.8 });
+  map.look({ x: 82.3, y: phone.matches ? 19 : 22.4, far: 70, tilt: 0.12 });
   versus(true);
   opening = new Opening({
     map,
@@ -946,7 +946,7 @@ function fly(seconds, auto = false) {
     const xs = run.path.map((p) => p[0]),
       ys = run.path.map((p) => p[1]),
       mid = (a) => (Math.min(...a) + Math.max(...a)) / 2;
-    return map.look({ x: cap(mid(xs), 76, 86), y: cap(mid(ys), 16, 26), far: 43, tilt: 0.8 }, seconds);
+    return map.look({ x: cap(mid(xs), 76, 86), y: cap(mid(ys), 16, 26), far: 43, tilt: 0.3 }, seconds);
   }
   map.look(DAYS[run.d].view, seconds);
 }
@@ -1507,8 +1507,8 @@ const picture = (name) =>
 /** The mountains, the clouds of a cyclone and the sharp ground. Without them the map stays smooth and everything works. */
 async function mountains(sharp) {
   try {
-    const [heights, relief, cloud, soil] = await Promise.all(['heights', 'relief', 'cloud', 'soil'].map(picture));
-    map.rise({ heights, relief, cloud, soil });
+    const [heights, relief, soil] = await Promise.all(['heights', 'relief', 'soil'].map(picture));
+    map.rise({ heights, relief, soil });
     names(true);
     if (phone.matches) return;
     await sharp;

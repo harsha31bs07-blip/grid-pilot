@@ -20,7 +20,7 @@ export const words = (x) => {
 export const DAYS = [
   {
     name: '30 July 2012',
-    view: { x: 78.8, y: 27.2, far: 34, tilt: 0.8 },
+    view: { x: 78.8, y: 27.2, far: 34, tilt: 0.3 },
     dark: 'the whole north went dark. It was using about 36,000 MW.',
     kept: 'Badarpur in Delhi',
     news: [
@@ -34,7 +34,7 @@ export const DAYS = [
   },
   {
     name: '31 July 2012',
-    view: { x: 81.8, y: 26.2, far: 37, tilt: 0.8 },
+    view: { x: 81.8, y: 26.2, far: 37, tilt: 0.3 },
     dark: 'the north, the east and the north-east went dark, about 48,000 MW.',
     kept: 'parts of Delhi and Kolkata',
     news: [

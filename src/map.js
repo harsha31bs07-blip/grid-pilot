@@ -2,15 +2,14 @@
 // and the darkness are drawn here, inside the same picture. The shaders ask two small textures what the engine says right now:
 // how much power a place gets, and how full a line is.
 import { Map as Libre, setWorkerUrl } from 'maplibre-gl';
-import { BALL } from './ball.js';
+import { BALL, LOOK, WIDE } from './ball.js';
 import { Sky } from './sky.js';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 setWorkerUrl(workerUrl);
 
 const FLARE = 0.55; // seconds from the arrival of a blackout until a place is dark
-const WIDE = 64,
-  KX = 0.92; // places per texture row; degrees of longitude are shorter than those of latitude
+const KX = 0.92; // degrees of longitude are shorter than those of latitude
 const TILES = 'https://tiles.openfreemap.org/planet',
   GLYPHS = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
 
@@ -21,21 +20,6 @@ const FROM = [87 / 128, 49 / 128],
 // the picture of the whole Earth: its corners on the map, from 12 to 152 degrees east and 64 north to 48 south
 const EARTH = [0.5333333333, 0.2666934428, 0.9222222222, 0.6523855844];
 const soft = (t) => (t = Math.min(1, Math.max(0, t))) * t * (3 - 2 * t);
-const LOOK = `
-precision highp float; precision highp int; precision highp sampler2D; precision highp usampler2D;
-uniform sampler2D served; uniform usampler2D fed;
-float power(sampler2D t, uint i) { return texelFetch(t, ivec2(int(i) % ${WIDE}, int(i) / ${WIDE}), 0).r; }
-// power and "is it India" at a place of the picture, softly between the pieces
-vec2 lit(sampler2D t, vec2 uv) {
-  vec2 size = vec2(textureSize(fed, 0)), p = uv * size - .5, f = fract(p); ivec2 q = ivec2(floor(p)), most = ivec2(size) - 1; f = f * f * (3. - 2. * f);
-  float sum = 0., in_ = 0.;
-  for (int i = 0; i < 4; i++) {
-    ivec2 o = ivec2(i & 1, i >> 1); uint id = texelFetch(fed, clamp(q + o, ivec2(0), most), 0).r;
-    float w = (o.x == 1 ? f.x : 1. - f.x) * (o.y == 1 ? f.y : 1. - f.y);
-    if (id != 65535u) { sum += w * power(t, id); in_ += w; }
-  }
-  return vec2(in_ > .001 ? sum / in_ : 1., in_);
-}`;
 // the land stands up: real heights, drawn larger than they are, and flat again near the streets
 const ROWS = 256,
   COLS = 232,
@@ -56,20 +40,19 @@ vec3 dusk(vec3 c, vec3 n, vec3 p, float moon) {
 }`;
 const SHEET_V = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D; uniform mat4 eye; out vec2 uv; out vec3 at, n; ${HIGH}
-void main() { uv = vec2(gl_VertexID % ${COLS + 1}, gl_VertexID / ${COLS + 1}) / vec2(${COLS}., ${ROWS}.); at = stand(uv * vec2(${SIZE}), high(uv), n); gl_Position = eye * vec4(at, 1.); }`;
+void main() { uv = vec2(gl_VertexID % ${COLS + 1}, gl_VertexID / ${COLS + 1}) / vec2(${COLS}., ${ROWS}.); at = stand(uv * vec2(${SIZE}), high(uv), n); gl_Position = eye * vec4(at, 1.); gl_Position.z = 0.; }`; // no depth: the ball falls behind the far plane that the flat map needs
 const EDGE_V = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 in vec2 corner; in vec4 ends; uniform mat4 eye; uniform vec2 screen; uniform float px; out float side; ${HIGH}
 void main() {
   vec3 n; vec4 a = eye * vec4(stand(ends.xy, high(ends.xy / vec2(${SIZE})), n), 1.), b = eye * vec4(stand(ends.zw, high(ends.zw / vec2(${SIZE})), n), 1.);
   vec2 way = (b.xy / b.w - a.xy / a.w) * screen; way = length(way) < .01 ? vec2(1., 0.) : normalize(way);
-  vec4 p = mix(a, b, corner.x); p.xy += vec2(-way.y, way.x) * corner.y * (px + .5) / screen * p.w; gl_Position = p; side = corner.y * (px + .5);
+  vec4 p = mix(a, b, corner.x); p.xy += vec2(-way.y, way.x) * corner.y * (px + .5) / screen * p.w; gl_Position = vec4(p.xy, 0., p.w); side = corner.y * (px + .5);
 }`;
 const EDGE_F = `#version 300 es
 precision highp float; in float side; uniform vec4 color; uniform float px; out vec4 o;
 void main() { float a = color.a * clamp(px + .5 - abs(side), 0., 1.); o = vec4(color.rgb * a, a); }`;
-const PHOTO_F = `#version 300 es
-${LOOK}
+const PHOTO_F = `${LOOK}
 in vec2 uv; in vec3 at, n; uniform sampler2D night, preview, other, relief, soil; uniform float raised, fade, near, planned, versus, close, bend; out vec4 o; ${DUSK}
 void main() {
   vec3 c = texture(night, uv).rgb; vec2 l = lit(served, uv);
@@ -97,8 +80,7 @@ void main() {
   vec2 rim = smoothstep(vec2(0.), vec2(.10), uv) * smoothstep(vec2(0.), vec2(.10), 1. - uv);
   o *= max(l.y, near) * rim.x * rim.y;
 }`;
-const DARK_F = `#version 300 es
-${LOOK}
+const DARK_F = `${LOOK}
 in vec2 uv; uniform sampler2D other; uniform float near, versus; out vec4 o;
 void main() {
   vec2 l = lit(served, uv); float off = l.y * (1. - pow(l.x, 1.3)) * near; o = vec4(vec3(.030, .010, .007) * off, .86 * off);
@@ -118,7 +100,7 @@ void main() {
   way_ = f < 0. ? -1. : 1.; gone = f < -9. ? 1. : 0.; off = max(gone, on < .03 ? 1. : 0.); f = abs(f); hot = mix(smoothstep(1.0, 1.06, f) * small, smoothstep(.97, 1.03, f), tie) * (1. - off);
   float scale = mix(min(wide, 1.65), wide, max(off, smoothstep(.97, 1., f)));
   float w = px * mix(mix(1.7, 1.2, low) * scale, 4.5, hot) + px; fat = w / px;
-  vec4 p = mix(a, b, corner.x); p.xy += (vec2(-way.y, way.x) * corner.y * w + way * (corner.x * 2. - 1.) * w * .5 * hot) / screen * p.w; gl_Position = p;
+  vec4 p = mix(a, b, corner.x); p.xy += (vec2(-way.y, way.x) * corner.y * w + way * (corner.x * 2. - 1.) * w * .5 * hot) / screen * p.w; gl_Position = vec4(p.xy, 0., p.w);
   vec4 calm = vec4(.72, .82, 1., mix(mix(.15, .065, low), mix(.47, .37, low), smoothstep(.5, 1., f))); calm.rgb = mix(calm.rgb, vec3(1., .74, .42), smoothstep(.7, 1., f));
   c = off > .5 ? vec4(.92, .27, .13, mix(mix(.42, .2, low), .9, gone)) : mix(calm, vec4(1., .38, .16, 1.), hot);
   along = before + corner.x * length(ends.zw - ends.xy); side = corner.y;
@@ -356,13 +338,14 @@ export class NightMap {
       fuller: false,
     }));
     this.read(grid, routes);
-    const layer = (id, before, draw, start) =>
+    const layer = (id, before, draw, start, make) =>
       libre.addLayer(
         {
           id,
           type: 'custom',
           renderingMode: '2d',
           onAdd: (_, gl) => start?.(gl),
+          prerender: make,
           render: (gl, a) => this.paint(gl, a.defaultProjectionData.mainMatrix, draw),
         },
         before,
@@ -371,7 +354,7 @@ export class NightMap {
     layer('edge', 'villages', this.edge);
     layer('dark', 'edge', this.dark);
     layer('power', 'villages', this.power);
-    layer('sky', undefined, (gl, eye, _, W, H) => this.sky.paint(gl, eye, W, H), (gl) => this.sky.begin(gl));
+    layer('sky', undefined, (gl, eye, side, W, H) => this.sky.paint(gl, eye, side, W, H), (gl) => this.sky.begin(gl), (gl) => this.sky.make(gl));
     libre.on('move', () => {
       this.changed = true;
     });
@@ -495,14 +478,13 @@ export class NightMap {
     return { shape, count: list.length / 4 };
   }
   /** The mountains and the cloud come after the first picture; then the land rises. */
-  rise({ heights, relief, cloud, soil }) {
+  rise({ heights, relief, soil }) {
     const { gl } = this,
       c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     [c.canvas.width, c.canvas.height] = [heights.width, heights.height];
     c.drawImage(heights, 0, 0);
     this.metres = c.getImageData(0, 0, heights.width, heights.height);
     [this.heights, this.relief] = [heights, relief].map((x) => this.plain(x));
-    this.sky.texture = this.plain(cloud);
     gl.deleteTexture(this.soil);
     this.soil = this.coloured(soil);
     gl.bindTexture(gl.TEXTURE_2D, null);
