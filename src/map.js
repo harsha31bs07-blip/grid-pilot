@@ -62,7 +62,7 @@ void main() {
   // the picture holds two things: moonlit land, which is bluish, and lamps, which are not
   float warm = smoothstep(.02, .16, c.r - c.b * .55), glow = max(0., dot(c, vec3(.34, .38, .28)) - .10) / .90 * warm;
   // the camera of the satellite is blinded by a city: its middle comes back from what lies around it
-  float core = textureLod(night, uv, 4.).g, hot = pow(glow, mix(1.05, 1.7, close)) * mix(1., .62 + .46 * core, close), lamps = hot * mix(1., .40 / (.55 + .6 * hot), town); hot *= mix(1., .46, town);
+  float core = textureLod(night, uv, 4.).g, hot = pow(glow, mix(1.05, 1.7, close)) * mix(1., .62 + .46 * core, close), lamps = hot * mix(1., .75 / (.75 + .60 * hot), town), under = town * hot * hot * .7; hot *= mix(1., .50, town);
   // moonlight on the mountains, from a Blender render of the real heights
   float shade = texture(relief, uv).r / .853, moon = mix(1., shade < 1. ? pow(shade, 1.5) : 1. + (shade - 1.) * 3., raised);
   vec3 land = dusk(texture(soil, uv).rgb, normalize(n), at, moon); land = mix(land, land * 1.35 + vec3(.022, .026, .046) * moon, l.y); // India a little nearer to the moon than its neighbours
@@ -70,7 +70,7 @@ void main() {
   vec3 lamp = mix(mix(vec3(1., .55, .16), vec3(1., .76, .36), smoothstep(.06, .5, hot)), vec3(1., .94, .80), smoothstep(.5, .95, hot)); lamp = mix(lamp, vec3(.36, 1., .66), cut * .85);
   lamp *= mix(vec3(.62, .46, .32) * mix(1., .38, close), vec3(1.12), l.y); // the neighbours stay quiet
   vec3 ember = vec3(.62, .13, .05) * lamps * .55 * l.y;
-  vec3 dead = land * mix(1., .30, l.y * (1. - on));
+  vec3 dead = land * mix(1., .30, l.y * (1. - on)) * (1. - under * on); // no blue moonlight under the lamps of a city
   lamp = mix(lamp, vec3(.40, 1., .66) * (.8 + .6 * lamps), kept); dead = mix(dead, vec3(.020, .165, .098) + land * vec3(.4, 1.25, .8), kept * mix(.9, .42, close)); // saved by the AI
   lamp = mix(lamp, vec3(1., .42, .18), smoothstep(.02, .25, lost) * .85); // and what it took away, also where that is little
   dead += vec3(.95, .36, .14) * .8 * smoothstep(.16, 0., abs(lost - .5)) * step(.05, lost); // an edge around what only the AI's side lost
