@@ -135,6 +135,7 @@ export class Free {
     for (const s of SCENES) {
       const b = el('button');
       b.type = 'button';
+      b.innerHTML = icon(s.icon);
       b.append(el('b', s.title), el('span', s.text));
       b.onclick = () => this.play(s);
       list.append(b);
@@ -144,6 +145,7 @@ export class Free {
   play(scene) {
     if (this.log.length) this.reset();
     document.body.classList.add('scene');
+    this.whole();
     this.scene = this.counted = scene;
     this.plan = sceneEvents(scene, this.grid, this.seed, this.steps + Number(this.busy));
     this.due();

@@ -36,26 +36,30 @@ precision highp float; uniform mat4 eye; out vec2 uv;
 void main() { uv = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = eye * vec4(uv * vec2(${SIZE}), 0., 1.); }`;
 const PHOTO_F = `#version 300 es
 ${LOOK}
-in vec2 uv; uniform sampler2D night, preview, other; uniform float fade, near, planned, versus, close; out vec4 o;
+in vec2 uv; uniform sampler2D night, preview, other, reach; uniform float fade, near, planned, versus, close; out vec4 o;
 void main() {
   vec3 c = texture(night, uv).rgb; vec2 l = lit(served, uv);
+  c = clamp(c + (c - textureLod(night, uv, 1.6).rgb) * .45 * close, 0., 1.); // close up the picture is stretched: its small lights get their edges back
   if (fade > 0.) c = mix(c, texture(preview, uv).rgb, fade);
   float gap = versus > 0. ? (l.x - lit(other, uv).x) * l.y : 0., kept = smoothstep(.12, .7, gap), lost = -gap; // against the side without the AI
   // the picture holds two things: moonlit land, which is bluish, and lamps, which are not
-  float lamps = clamp(max((c.r - c.b * .82) * 2.2, (c.r - .36) * 1.7), 0., 1.), ground = max(0., c.b - lamps * .9);
-  lamps = mix(lamps, min(1., pow(dot(c, vec3(.2, .35, .45)), 2.6) * 1.05 + lamps * .1), close); // close up a city is streets, not one white spot
-  vec3 land = mix(vec3(.012, .02, .021), vec3(.12, .20, .185), smoothstep(.02, .40, ground));
-  land = mix(land * .55, land * 1.25 + vec3(.012, .022, .020), l.y);
+  float warm = smoothstep(.02, .16, c.r - c.b * .55), glow = max(0., dot(c, vec3(.34, .38, .28)) - .10) / .90 * warm, ground = c.b * (1. - warm);
+  // the camera of the satellite is blinded by a city: its middle comes back from what lies around it
+  float core = textureLod(night, uv, 4.).g, hot = pow(glow, mix(1.05, 1.7, close)) * mix(1., .62 + .46 * core, close), lamps = hot;
+  vec3 land = mix(vec3(.012, .024, .027), vec3(.031, .055, .055), smoothstep(.05, .16, ground)) + vec3(.045, .078, .072) * smoothstep(.18, .42, ground);
+  land = mix(land, land * 1.6 + vec3(.006, .014, .012), l.y);
   float on = pow(l.x, 1.7), cut = planned * smoothstep(.004, .1, 1. - l.x) * l.y;
-  vec3 lamp = mix(vec3(1., .62, .26), vec3(1., .90, .70), smoothstep(.25, 1., lamps)); lamp = mix(lamp, vec3(.36, 1., .66), cut * .85);
-  lamp *= mix(.42, 1.12, l.y); // the neighbours stay quiet
+  vec3 lamp = mix(mix(vec3(1., .50, .17), vec3(1., .74, .42), smoothstep(.06, .5, hot)), vec3(1., .94, .80), smoothstep(.5, .95, hot)); lamp = mix(lamp, vec3(.36, 1., .66), cut * .85);
+  lamp *= mix(vec3(.30, .20, .13) * mix(1., .38, close), vec3(1.1), l.y); // the neighbours stay quiet
   vec3 ember = vec3(.62, .13, .05) * lamps * .55 * l.y;
   vec3 dead = land * mix(1., .42, l.y * (1. - on));
-  lamp = mix(lamp, vec3(.40, 1., .66) * (.8 + .6 * lamps), kept); dead = mix(dead, vec3(.03, .24, .135) + land * vec3(.4, 1.1, .7), kept * .9); // saved by the AI
+  lamp = mix(lamp, vec3(.40, 1., .66) * (.8 + .6 * lamps), kept); dead = mix(dead, vec3(.020, .165, .098) + land * vec3(.4, 1.25, .8), kept * .9); // saved by the AI
   lamp = mix(lamp, vec3(1., .42, .18), smoothstep(.02, .25, lost) * .85); // and what it took away, also where that is little
   dead += vec3(.95, .36, .14) * .8 * smoothstep(.16, 0., abs(lost - .5)) * step(.05, lost); // an edge around what only the AI's side lost
-  o = vec4((dead + mix(ember, lamp * pow(lamps, .8), on)) * near, 1.);
-  vec2 rim = smoothstep(vec2(0.), vec2(.13), uv) * smoothstep(vec2(0.), vec2(.13), 1. - uv); o.rgb = mix(vec3(.012, .02, .021), o.rgb, rim.x * rim.y);
+  o = vec4((dead + mix(ember, lamp * pow(lamps, mix(.8, 1.05, close)), on)) * near, 1.);
+  // the picture ends along the shape of India, not in a box; under it the coasts go on
+  vec2 rim = smoothstep(vec2(0.), vec2(.05), uv) * smoothstep(vec2(0.), vec2(.05), 1. - uv);
+  o *= max(l.y, smoothstep(.0, .42, texture(reach, uv).r)) * rim.x * rim.y;
 }`;
 const DARK_F = `#version 300 es
 ${LOOK}
@@ -147,7 +151,17 @@ function style(land) {
       india: { type: 'geojson', data: lines(land.india) },
     },
     layers: [
-      { id: 'ground', type: 'background', paint: { 'background-color': '#030505' } },
+      { id: 'ground', type: 'background', paint: { 'background-color': '#080e0e' } },
+      { id: 'sea', type: 'fill', source: 'near', 'source-layer': 'water', filter: ['==', ['get', 'class'], 'ocean'], paint: { 'fill-color': '#030607' } },
+      {
+        id: 'coast',
+        type: 'line',
+        source: 'near',
+        'source-layer': 'water',
+        filter: ['==', ['get', 'class'], 'ocean'],
+        maxzoom: 7,
+        paint: { 'line-color': '#5f7f78', 'line-width': 0.8, 'line-opacity': 0.22 },
+      },
       {
         id: 'water',
         type: 'fill',
@@ -316,7 +330,41 @@ export class NightMap {
     gl.bindTexture(gl.TEXTURE_2D, this.fed);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16UI, w, h, 0, gl.RED_INTEGER, gl.UNSIGNED_SHORT, ids);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+    this.reach = this.halo(ids, w, h);
     for (const s of this.sides) s.servedT = this.table(this.n);
+  }
+  /** How near every place is to India, very softly: 1 inside, 0 some 250 km away. */
+  halo(ids, w, h) {
+    const { gl } = this,
+      step = 8,
+      W = Math.ceil(w / step),
+      H = Math.ceil(h / step),
+      far = 3;
+    let a = new Float32Array(W * H);
+    for (let i = 0; i < ids.length; i++) if (ids[i] !== 65535) a[Math.floor(Math.floor(i / w) / step) * W + Math.floor((i % w) / step)] += 1 / step ** 2;
+    for (const [dx, dy] of [
+      [1, 0],
+      [0, 1],
+      [1, 0],
+      [0, 1],
+    ])
+      a = a.map((_, i) => {
+        const x = i % W,
+          y = Math.floor(i / W);
+        let sum = 0;
+        for (let k = -far; k <= far; k++) {
+          const u = x + k * dx,
+            v = y + k * dy;
+          if (u >= 0 && v >= 0 && u < W && v < H) sum += a[v * W + u];
+        }
+        return sum / (2 * far + 1);
+      });
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, W, H, 0, gl.RED, gl.UNSIGNED_BYTE, Uint8Array.from(a, (x) => Math.min(255, x * 255)));
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    return t;
   }
   texture() {
     const { gl } = this,
@@ -669,16 +717,17 @@ export class NightMap {
         ['fed', this.fed],
         ['other', this.sides[0].servedT.t],
         ['preview', this.preview ?? this.night],
+        ['reach', this.reach],
       ]);
     gl.uniform1f(u.fade, this.fade);
     gl.uniform1f(u.versus, this.compare && side === this.sides[1] ? 1 : 0);
     gl.uniform1f(u.close, Math.min(1, Math.max(0, (z - 5.4) / 2)));
     gl.uniform1f(u.near, z < 7.6 ? 1 : Math.max(0.12, 1 - (z - 7.6) * 0.5)); // near the ground the streets take over
     gl.uniform1f(u.planned, side.planned ? 1 : 0);
-    gl.disable(gl.BLEND);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.bindVertexArray(this.empty);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    gl.enable(gl.BLEND);
   }
   dark(gl, eye, side) {
     const z = this.libre.getZoom();

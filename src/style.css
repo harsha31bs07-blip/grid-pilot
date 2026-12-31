@@ -10,7 +10,8 @@
   --lamp: #ffb35a;
   --ember: #ff7a4a;
   --mint: #92e6b4;
-  --panel: 384px;
+  --panel: 408px;
+  --hair: rgba(241, 234, 217, 0.09);
   --small: 14px;
   --round: 12px;
   color-scheme: dark;
@@ -117,7 +118,9 @@ h3 {
   left: 0;
   top: 0;
   font-size: 14px;
-  font-weight: 540;
+  font-weight: 520;
+  letter-spacing: 0.01em;
+  color: #e4ddca;
   pointer-events: none;
   white-space: nowrap;
   text-shadow:
@@ -213,9 +216,9 @@ h3 {
 }
 #sides span {
   position: absolute;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: rgba(5, 9, 8, 0.55);
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: rgba(8, 13, 12, 0.72);
   white-space: nowrap;
 }
 #sides span:first-child {
@@ -231,11 +234,12 @@ h3 {
   z-index: 2;
   top: 16px;
   left: 16px;
-  width: 220px;
+  width: 248px;
   display: flex;
   align-items: center;
   border-radius: var(--round);
-  background: var(--card);
+  background: rgba(13, 20, 18, 0.94);
+  box-shadow: inset 0 0 0 1px var(--hair);
 }
 #search i {
   margin: 0 -2px 0 12px;
@@ -258,12 +262,17 @@ h3 {
   display: grid;
   border-radius: var(--round);
   overflow: hidden;
-  background: var(--card);
+  background: rgba(13, 20, 18, 0.94);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+#zoom button + button {
+  box-shadow: 0 -1px 0 var(--hair);
 }
 #zoom button {
-  width: 46px;
-  height: 46px;
-  padding: 11px;
+  width: 44px;
+  height: 44px;
+  padding: 12px;
+  color: #cfc9b8;
   border-radius: 0;
   background: none;
 }
@@ -283,7 +292,8 @@ h3 {
   gap: 8px;
   padding: 7px 12px 7px 10px;
   border-radius: var(--round);
-  background: rgba(11, 17, 15, 0.9);
+  background: rgba(13, 20, 18, 0.92);
+  box-shadow: inset 0 0 0 1px var(--hair);
 }
 #legend span::before {
   content: '';
@@ -418,8 +428,10 @@ h1 {
   flex-direction: column;
   padding: 8px 24px 24px;
   border-radius: 20px;
-  background: rgba(11, 17, 15, 0.95);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  background: rgba(13, 20, 18, 0.96);
+  box-shadow:
+    inset 0 0 0 1px var(--hair),
+    0 16px 48px rgba(0, 0, 0, 0.5);
 }
 #panel > * {
   order: 2;
@@ -553,8 +565,10 @@ body:not([data-kind='free']) #fresh,
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
-  gap: 12px;
-  margin: 10px 0 8px;
+  gap: 16px;
+  margin: 8px 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--hair);
 }
 #feed[hidden] {
   display: none;
@@ -699,8 +713,25 @@ body:not([data-kind='free']) #fresh,
   flex: none;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
   margin: 16px 0 0;
+  border-radius: 14px;
+  background: var(--lift);
+}
+#tools button {
+  position: relative;
+}
+#tools button + button::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 16px;
+  bottom: 16px;
+  width: 1px;
+  background: var(--hair);
+}
+#tools [aria-pressed='true']::before,
+#tools [aria-pressed='true'] + button::before {
+  opacity: 0;
 }
 #panel > #tools {
   order: 1;
@@ -721,9 +752,11 @@ body:not([data-kind='free']) #fresh,
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 6px;
-  min-height: 72px;
-  padding: 8px 2px;
+  gap: 8px;
+  min-height: 80px;
+  padding: 8px 4px;
+  background: none;
+  border-radius: 14px;
   font-size: var(--small);
   line-height: 1.05;
   text-align: center;
@@ -844,19 +877,55 @@ footer {
 /* what to begin with */
 .scenes {
   display: grid;
-  gap: 8px;
-  margin-top: 14px;
+  margin: 12px -12px 0;
 }
 .scenes button {
+  position: relative;
   display: grid;
-  gap: 2px;
-  padding: 13px 16px 12px;
+  grid-template-columns: 40px 1fr;
+  column-gap: 16px;
+  row-gap: 2px;
+  align-content: center;
+  min-height: 76px;
+  padding: 12px;
+  background: none;
   text-align: left;
   line-height: 1.3;
 }
-.scenes button:first-child {
+.scenes button + button::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 68px;
+  right: 12px;
+  height: 1px;
+  background: var(--hair);
+}
+.scenes .icon {
+  grid-row: 1 / 3;
+  align-self: center;
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  border-radius: 50%;
+  background: var(--lift);
+  color: var(--bone);
+}
+.scenes button:first-child .icon {
   background: var(--lamp);
   color: #1a1004;
+}
+@media (hover: hover) {
+  .scenes button:hover {
+    background: var(--lift);
+  }
+  .scenes button:hover::before,
+  .scenes button:hover + button::before {
+    opacity: 0;
+  }
+  .scenes button:not(:first-child):hover .icon {
+    background: var(--lift2);
+  }
 }
 .scenes b {
   font-size: 17px;
@@ -866,14 +935,19 @@ footer {
 .scenes span {
   font-size: var(--small);
   font-weight: 420;
-  opacity: 0.75;
+  color: var(--dim);
+  text-wrap: pretty;
+}
+/* the menu starts right under the header */
+#card:has(.scenes) {
+  margin-top: 4px;
 }
 /* the two moments that one can go back to */
 .moments {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
-  margin: 12px 0 4px;
+  margin: 0 0 20px;
   padding: 4px;
   border-radius: var(--round);
   background: var(--lift);
@@ -1592,8 +1666,18 @@ dd {
     padding: 4px 9px 4px 8px;
   }
   .scenes button {
-    min-height: 48px;
-    padding: 11px 14px 10px;
+    min-height: 52px;
+    padding: 6px 12px;
+    column-gap: 12px;
+  }
+  .scenes .icon {
+    grid-row: 1;
+    width: 36px;
+    height: 36px;
+    padding: 8px;
+  }
+  .scenes button + button::before {
+    left: 60px;
   }
   .scenes span {
     display: none;
@@ -1652,7 +1736,7 @@ dd {
     margin-top: 0;
   }
   .moments {
-    margin: 6px 0 0;
+    margin: 0 0 6px;
   }
   .moments button {
     min-height: 36px;
@@ -1794,7 +1878,6 @@ dd {
   }
   #tools {
     margin-top: 8px;
-    gap: 6px;
   }
   #tools button {
     min-height: 54px;
@@ -2051,5 +2134,37 @@ dd {
   }
   .local:not(.told, .empty) #panel {
     max-height: 70vh;
+  }
+}
+
+/* a low laptop window: the same panel, closer together */
+@media (width > 760px) and (height <= 760px) {
+  header {
+    margin-bottom: 4px;
+  }
+  #tools button {
+    min-height: 60px;
+    gap: 4px;
+  }
+  #tools button + button::before {
+    top: 12px;
+    bottom: 12px;
+  }
+  .scenes button {
+    min-height: 64px;
+    padding: 8px 12px;
+  }
+  #card {
+    margin-top: 16px;
+  }
+  .answer {
+    margin-top: 12px;
+    padding: 12px 16px;
+  }
+}
+/* lower still: while something runs, the tools make room for what the AI does */
+@media (width > 760px) and (height <= 690px) {
+  .scene #panel > #tools {
+    display: none;
   }
 }

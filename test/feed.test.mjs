@@ -141,12 +141,12 @@ test('a tap follows a change of plant at the same bus and drops a broken line', 
   assert.match(spot.text.textContent, /Anpara/);
   spot.paint(c, 0, { ...left, generation: [0, 100, 1, 90] });
   assert.match(spot.text.textContent, /Uri/);
-  assert.ok(strokes.some((d) => d.length));
+  assert.ok(strokes.length && strokes.every((d) => !d.length)); // a lit way is a whole line
   strokes.length = 0;
   map.sides[0].goal = off.served;
   spot.paint(c, 1, off);
   assert.deepEqual(spot.now.way.lines, [0]);
-  assert.ok(strokes.every((d) => !d.length));
+  assert.ok(strokes.some((d) => d.length)); // one without power is dashed
   map.sides[0].goal = left.served;
   spot.paint(c, 2, { ...off, served: left.served });
   assert.deepEqual(spot.now.way.lines, []);

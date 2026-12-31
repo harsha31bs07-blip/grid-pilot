@@ -108,6 +108,7 @@ const UP = [
 export const SCENES = [
   {
     key: 'lucknow',
+    icon: 'lines',
     place: 'Lucknow',
     title: 'Heat wave, then Lucknow loses its lines',
     text: 'A large part of the grid fails, and the power finds other ways.',
@@ -116,6 +117,7 @@ export const SCENES = [
   },
   {
     key: 'delhi',
+    icon: 'heat',
     place: 'Delhi',
     title: 'Heat wave, then Delhi loses its lines',
     text: 'The busiest corner of the north, on a hot evening.',
@@ -124,6 +126,7 @@ export const SCENES = [
   },
   {
     key: 'cyclone',
+    icon: 'storm',
     place: 'the way of the cyclone',
     title: 'A cyclone from Chennai up to Delhi',
     text: 'As strong as Fani was at the coast, and it stays that strong. No real one has done that.',
@@ -132,6 +135,7 @@ export const SCENES = [
   },
   {
     key: 'stations',
+    icon: 'station',
     fixed: true, // nothing in it is random, so thirty tries are one try
     place: 'the power plants',
     title: 'One where our AI loses',

@@ -751,6 +751,12 @@ async function freely(replay) {
     play_.build(freely);
     play_.reset = freely;
     play_.send_real = real;
+    // a ready-made situation is about the whole country, not about the town that somebody looked for before
+    play_.whole = () => {
+      if (!focus) return;
+      $('#find').value = '';
+      look();
+    };
     play_.switched = (ai) => {
       lever.set(ai);
       sides('Nobody at the switch', ai ? 'AI at the switch' : 'You took it back');

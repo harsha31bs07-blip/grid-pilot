@@ -13,6 +13,7 @@ const FUEL = {
 /** "Anpara, a coal power plant", or only "a solar park" where nobody wrote a name down. */
 const plant = (g) => [named(g[2]), FUEL[g[1]] ?? 'a power plant'].filter(Boolean).join(', ');
 const KX = 0.92;
+const PLANT = globalThis.Path2D && new Path2D('M4 20.5h16M5.5 20.5c1.6-3.4 1.9-6.6 1.3-10h6.4c-.6 3.4-.3 6.6 1.3 10M16.5 20.5v-6h3v6M8 7.2c-.2-2.4 2.6-1.6 2.6-3.7'); // the same drawing as in icons.js
 const SOUTH = ['Andhra Pradesh', 'Telangana', 'Karnataka', 'Kerala', 'Tamil Nadu', 'Puducherry']; // a grid of its own until the end of 2013
 
 /** Names in the list of stations look like "PANIPAT TPS". */
@@ -134,7 +135,7 @@ export class Ways {
   }
 }
 
-/** Draws the way on top of the map, with light that runs from the station to the town. */
+/** Draws the way on top of the map: a thin wire, and light that runs along it from the plant to the town. */
 export function drawWay(c, at, map, way, seconds, lit) {
   const bus = (p) => [map.buses[p][2], map.buses[p][3]],
     points = [bus(way.places[0])];
@@ -143,33 +144,97 @@ export function drawWay(c, at, map, way, seconds, lit) {
     points.push(...(map.pairs[2 * l] === way.places[i] ? w : [...w].reverse()));
   });
   points.reverse();
-  points.forEach((p, i) => (points[i] = at(p)));
+  // no corner that is finer than the pen
+  const line = [];
+  points.forEach((q, i) => {
+    const p = at(q),
+      last = line.at(-1);
+    if (!last || i === points.length - 1 || Math.hypot(p[0] - last[0], p[1] - last[1]) > 5) line.push(p);
+  });
+  const long = [0];
+  for (let i = 1; i < line.length; i++) long.push(long[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+  const all = long.at(-1);
   c.lineCap = c.lineJoin = 'round';
   c.setLineDash([]);
   const trace = (style, wide) => {
     c.strokeStyle = style;
     c.lineWidth = wide;
     c.beginPath();
-    points.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])));
+    line.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])));
     c.stroke();
   };
-  trace('rgba(8, 12, 10, .8)', 8);
-  trace(lit ? 'rgba(255, 206, 140, .9)' : 'rgba(200, 80, 50, .8)', 2.5);
-  if (lit && points.length > 1) {
-    c.setLineDash([3, 23]);
-    c.lineDashOffset = -seconds * 60;
-    trace('#fff4dc', 5);
+  if (lit) {
+    trace('rgba(255, 170, 80, .07)', 16);
+    trace('rgba(255, 170, 80, .12)', 8);
+    trace('rgba(8, 12, 10, .55)', 4);
+    trace('rgba(255, 196, 120, .85)', 1.6);
+  } else {
+    trace('rgba(8, 12, 10, .6)', 5);
+    c.setLineDash([2, 7]);
+    trace('rgba(226, 104, 66, .9)', 1.8);
     c.setLineDash([]);
   }
-  const [x, y] = points[0];
-  c.fillStyle = lit ? '#ffb35a' : '#8a4a38';
+  /** The piece of the way between two distances. */
+  const piece = (from, to) => {
+    let i = 1;
+    while (i < long.length - 1 && long[i] < from) i++;
+    const spot = (d, k) => {
+      const f = (d - long[k - 1]) / (long[k] - long[k - 1] || 1);
+      return [line[k - 1][0] + (line[k][0] - line[k - 1][0]) * f, line[k - 1][1] + (line[k][1] - line[k - 1][1]) * f];
+    };
+    c.beginPath();
+    c.moveTo(...spot(from, i));
+    for (; i < long.length - 1 && long[i] < to; i++) c.lineTo(...line[i]);
+    c.lineTo(...spot(to, i));
+    c.stroke();
+  };
+  if (lit && all > 20) {
+    // each light has a tail that fades
+    const apart = 150,
+      tail = 56,
+      parts = 7;
+    for (let head = (seconds * 85) % apart; head < all + tail; head += apart)
+      for (let k = 0; k < parts; k++) {
+        const from = Math.max(0, head - tail * (1 - k / parts)),
+          to = Math.min(all, head - tail * (1 - (k + 1) / parts));
+        if (to <= from) continue;
+        const f = ((k + 1) / parts) ** 1.8;
+        c.strokeStyle = `rgba(255, 246, 224, ${f})`;
+        c.lineWidth = 1.6 + 1.4 * f;
+        piece(from, to);
+      }
+  }
+  // the town: a quiet ring. The plant: a disc with its sign and its name
+  const [u, v] = line.at(-1),
+    [x, y] = line[0];
+  if (way.lines.length) {
+    c.strokeStyle = 'rgba(241, 234, 217, .9)';
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.arc(u, v, 6, 0, 7);
+    c.stroke();
+  }
+  if (!way.station) return;
+  c.fillStyle = 'rgba(8, 12, 10, .92)';
+  c.strokeStyle = lit ? '#ffb35a' : '#8a4a38';
+  c.lineWidth = 1.5;
   c.beginPath();
-  c.arc(x, y, 6, 0, 7);
+  c.arc(x, y, 14, 0, 7);
   c.fill();
-  const [u, v] = points.at(-1);
-  c.strokeStyle = '#f1ead9';
-  c.lineWidth = 2;
-  c.beginPath();
-  c.arc(u, v, 9, 0, 7);
   c.stroke();
+  c.save();
+  c.translate(x - 9, y - 9);
+  c.scale(0.75, 0.75);
+  c.lineWidth = 2;
+  if (PLANT) c.stroke(PLANT);
+  c.restore();
+  const name = named(way.station[2]);
+  if (!name) return;
+  c.font = "600 14px 'Anek Latin Variable', sans-serif";
+  c.textBaseline = 'middle';
+  c.lineWidth = 4;
+  c.strokeStyle = 'rgba(5, 9, 8, .85)';
+  c.strokeText(name, x + 21, y + 1);
+  c.fillStyle = lit ? '#ffcf96' : '#d08a74';
+  c.fillText(name, x + 21, y + 1);
 }
