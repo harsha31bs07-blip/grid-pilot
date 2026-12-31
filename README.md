@@ -1,10 +1,10 @@
-# Hand on the Switch
+# Grid Pilot
 
-**Play it: https://hand-on-the-switch.pages.dev** (phone or computer, nothing to install)
+**Play it: https://grid-pilot.pages.dev** (phone or computer, nothing to install)
 
 ![31 July 2012 twice: on the left what happened, 807 million people without power, on the right the same day in our simulation with the AI at the switch, 19 million](docs/opening.gif)
 
-**On 31 July 2012 the lights went out across half of India, for the second day in a row. We rebuilt India's grid in the browser, so that you can break it yourself and see who keeps their lights on when an AI has its hand on the switch.**
+**On 31 July 2012 the lights went out across half of India, for the second day in a row. We rebuilt India's grid in the browser, so that you can break it yourself and see who keeps their lights on when an AI is at the switch.**
 
 Tap the map, and power lines break there. On the left nobody helps. On the right the AI moves power to other plants and, if it must, cuts some homes by turns. Drag the line between the two sides: green is lit thanks to the AI, orange is dark because of it. All of it is a simulation and never touches a real grid.
 

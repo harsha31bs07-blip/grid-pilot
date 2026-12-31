@@ -1,4 +1,4 @@
-//! The engine of Hand on the Switch.
+//! The engine of Grid Pilot.
 pub mod flow;
 pub mod free;
 pub mod json;
