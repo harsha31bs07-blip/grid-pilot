@@ -1198,7 +1198,7 @@ footer {
   border-collapse: collapse;
   width: 100%;
   margin-top: 12px;
-  font-size: 16px;
+  font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
 .versus :is(th, td) {
@@ -1213,6 +1213,10 @@ footer {
 }
 .versus :is(th, td):first-child {
   text-align: left;
+}
+.versus tr > * + * {
+  padding-left: 12px; /* long numbers must not touch */
+  white-space: nowrap;
 }
 .versus td:last-child {
   color: var(--mint);
