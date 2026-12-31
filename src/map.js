@@ -53,12 +53,12 @@ const EDGE_F = `#version 300 es
 precision highp float; in float side; uniform vec4 color; uniform float px; out vec4 o;
 void main() { float a = color.a * clamp(px + .5 - abs(side), 0., 1.); o = vec4(color.rgb * a, a); }`;
 const PHOTO_F = `${LOOK}
-in vec2 uv; in vec3 at, n; uniform sampler2D night, preview, other, relief, soil; uniform float raised, fade, near, planned, versus, close, bend, town; out vec4 o; ${DUSK}
+in vec2 uv; in vec3 at, n; uniform sampler2D night, preview, other, relief, soil; uniform float raised, fade, near, planned, versus, close, bend, town, deep; out vec4 o; ${DUSK}
 void main() {
-  vec3 c = texture(night, uv).rgb; vec2 l = lit(served, uv);
-  c = clamp(c + (c - textureLod(night, uv, 1.6).rgb) * .45 * close, 0., 1.); // close up the picture is stretched: its small lights get their edges back
+  vec3 c = texture(night, uv).rgb; if (deep > 0.) c = mix(c, textureLod(night, uv, 3.4).rgb, deep); vec2 l = deep > 0. ? soft(served, uv) : lit(served, uv);
+  c = clamp(c + (c - textureLod(night, uv, 1.6).rgb) * .45 * close * (1. - deep), 0., 1.); // close up the picture is stretched: its small lights get their edges back
   if (fade > 0.) c = mix(c, texture(preview, uv).rgb, fade);
-  float gap = versus > 0. ? (l.x - lit(other, uv).x) * l.y : 0., kept = smoothstep(.12, .7, gap), lost = -gap; // against the side without the AI
+  float gap = versus > 0. ? (l.x - (deep > 0. ? soft(other, uv) : lit(other, uv)).x) * l.y : 0., kept = smoothstep(.12, .7, gap), lost = -gap; // against the side without the AI
   // the picture holds two things: moonlit land, which is bluish, and lamps, which are not
   float warm = smoothstep(.02, .16, c.r - c.b * .55), glow = max(0., dot(c, vec3(.34, .38, .28)) - .10) / .90 * warm;
   // the camera of the satellite is blinded by a city: its middle comes back from what lies around it
@@ -66,15 +66,16 @@ void main() {
   // moonlight on the mountains, from a Blender render of the real heights
   float shade = texture(relief, uv).r / .853, moon = mix(1., shade < 1. ? pow(shade, 1.5) : 1. + (shade - 1.) * 3., raised);
   vec3 land = dusk(texture(soil, uv).rgb, normalize(n), at, moon); land = mix(land, land * 1.35 + vec3(.022, .026, .046) * moon, l.y); // India a little nearer to the moon than its neighbours
+  land = mix(land, vec3(.060, .092, .180) * mix(1., moon, .35), deep * .88 * l.y); // close to the ground: one calm night blue under the streets
   float on = pow(l.x, 1.7), cut = planned * smoothstep(.004, .1, 1. - l.x) * l.y;
   vec3 lamp = mix(mix(vec3(1., .55, .16), vec3(1., .76, .36), smoothstep(.06, .5, hot)), vec3(1., .94, .80), smoothstep(.5, .95, hot)); lamp = mix(lamp, vec3(.36, 1., .66), cut * .85);
   lamp *= mix(vec3(.62, .46, .32) * mix(1., .38, close), vec3(1.12), l.y); // the neighbours stay quiet
   vec3 ember = vec3(.62, .13, .05) * lamps * .55 * l.y;
-  vec3 dead = land * mix(1., .30, l.y * (1. - on)) * (1. - under * on); // no blue moonlight under the lamps of a city
-  lamp = mix(lamp, vec3(.40, 1., .66) * (.8 + .6 * lamps), kept); dead = mix(dead, vec3(.020, .165, .098) + land * vec3(.4, 1.25, .8), kept * mix(.9, .42, close)); // saved by the AI
+  vec3 dead = land * mix(1., .30, l.y * (1. - on)) * (1. - under * on * (1. - deep)); // no blue moonlight under the lamps of a city
+  lamp = mix(lamp, vec3(.40, 1., .66) * (.8 + .6 * lamps), kept); dead = mix(dead, vec3(.020, .165, .098) + land * vec3(.4, 1.25, .8), kept * mix(.9, .42, close) * mix(1., .62, deep)); // saved by the AI
   lamp = mix(lamp, vec3(1., .42, .18), smoothstep(.02, .25, lost) * .85); // and what it took away, also where that is little
   dead += vec3(.95, .36, .14) * .8 * smoothstep(.16, 0., abs(lost - .5)) * step(.05, lost); // an edge around what only the AI's side lost
-  o = vec4((dead + mix(ember, lamp * pow(lamps, mix(.70, 1.05, close)), on)) * near, 1.);
+  o = vec4((dead + mix(ember, lamp * pow(lamps, mix(.70, 1.05, close)), on) * mix(1., .13, deep)) * near, 1.);
   o.rgb += vec3(1., .62, .26) * pow(textureLod(night, uv, 3.6).r, 1.6) * .42 * on * (1. - kept) * near * (1. - close) * mix(.4, 1., l.y); // light in the air over the towns
   // around this picture the whole Earth goes on
   vec2 rim = smoothstep(vec2(0.), vec2(.10), uv) * smoothstep(vec2(0.), vec2(.10), 1. - uv);
@@ -83,8 +84,8 @@ void main() {
 const DARK_F = `${LOOK}
 in vec2 uv; uniform sampler2D other; uniform float near, versus; out vec4 o;
 void main() {
-  vec2 l = lit(served, uv); float off = l.y * (1. - pow(l.x, 1.3)) * near; o = vec4(vec3(.030, .010, .007) * off, .86 * off);
-  if (versus > 0.) { float kept = smoothstep(.12, .7, (l.x - lit(other, uv).x) * l.y) * near * .2; o += vec4(vec3(.2, .9, .5) * kept, kept) * (1. - off); }
+  vec2 l = soft(served, uv); float off = l.y * (1. - pow(l.x, 1.3)) * near; o = vec4(vec3(.030, .010, .007) * off, .86 * off);
+  if (versus > 0.) { float kept = smoothstep(.12, .7, (l.x - soft(other, uv).x) * l.y) * near * .12; o += vec4(vec3(.2, .9, .5) * kept, kept) * (1. - off); }
 }`; // over the streets
 const LINE_V = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
@@ -205,6 +206,39 @@ function style(rings) {
       },
       paint: { 'text-color': color, 'text-halo-color': 'rgba(5, 9, 18, .85)', 'text-halo-width': 1.4 },
     });
+  const called = ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']],
+    halo = { 'text-halo-color': 'rgba(5, 9, 18, .9)', 'text-halo-width': 1.4 },
+    // the name of a road or a river, written along it
+    along = (id, min, layer, classes, color, size, space = 340) => ({
+      id,
+      type: 'symbol',
+      source: 'near',
+      'source-layer': layer,
+      minzoom: min,
+      filter: ['match', ['get', 'class'], classes, true, false],
+      layout: { 'symbol-placement': 'line', 'symbol-spacing': space, 'text-field': called, 'text-font': ['Noto Sans Regular'], 'text-size': size, 'text-padding': 14, 'text-max-angle': 30 },
+      paint: { 'text-color': color, ...halo },
+    }),
+    // a place that people know: a dot and its name
+    spot = (id, min, layer, filter, color, size = 12) => ({
+      id,
+      type: 'symbol',
+      source: 'near',
+      'source-layer': layer,
+      minzoom: min,
+      filter,
+      layout: {
+        'text-field': ['format', '•\n', { 'font-scale': 1.3 }, called, {}],
+        'text-font': ['Noto Sans Regular'],
+        'text-size': size,
+        'text-max-width': 9,
+        'text-line-height': 1.05,
+        'text-padding': 12,
+        'symbol-sort-key': ['coalesce', ['get', 'rank'], 9],
+      },
+      paint: { 'text-color': color, ...halo },
+    }),
+    kind = (classes, rank = 99) => ['all', ['match', ['get', 'class'], classes, true, false], ['<=', ['coalesce', ['get', 'rank'], 1], rank]];
   return {
     version: 8,
     glyphs: GLYPHS,
@@ -229,7 +263,7 @@ function style(rings) {
         source: 'near',
         'source-layer': 'water',
         minzoom: 7,
-        paint: { 'fill-color': '#050b1c', 'fill-opacity': grow(7, 0, 9, 0.85) },
+        paint: { 'fill-color': '#0a1840', 'fill-opacity': grow(7, 0, 9, 0.95) },
       },
       {
         id: 'rivers',
@@ -237,17 +271,7 @@ function style(rings) {
         source: 'near',
         'source-layer': 'waterway',
         minzoom: 8,
-        paint: { 'line-color': '#0e2040', 'line-width': grow(8, 0.6, 13, 3) },
-      },
-      {
-        // where people live the ground itself glows a little
-        id: 'quarters',
-        type: 'fill',
-        source: 'near',
-        'source-layer': 'landuse',
-        minzoom: 9,
-        filter: ['match', ['get', 'class'], ['residential', 'commercial', 'industrial', 'retail', 'suburb', 'neighbourhood'], true, false],
-        paint: { 'fill-color': ['match', ['get', 'class'], ['industrial', 'commercial', 'retail'], '#33456f', '#22305a'], 'fill-opacity': grow(9, 0, 12, 0.42), 'fill-antialias': false },
+        paint: { 'line-color': '#152b5a', 'line-width': grow(8, 0.6, 13, 3) },
       },
       // dim asphalt first, then the lamps along it: dots, the way a town looks from a plane at night
       road('streets', 11.5, ['minor', 'service', 'tertiary'], '#b8742f', grow(11.5, 0.5, 14, 2.6), grow(11.5, 0, 12.4, 0.34)),
@@ -283,7 +307,19 @@ function style(rings) {
         layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': '#b4c8ff', 'line-width': grow(8, 1.4, 14, 3), 'line-opacity': grow(7.6, 0, 8.2, 0.8) },
       },
-      name('villages', 12.4, ['village', 'suburb', 'quarter'], 13, '#b9b6a4'),
+      // the later one in this list wins the room: the town first, then its parts, then what stands in them
+      spot('parks', 14, 'poi', kind(['park', 'garden', 'stadium', 'museum', 'monument', 'attraction', 'zoo'], 2), '#8fb39a'),
+      spot('schools', 14, 'poi', kind(['college', 'town_hall'], 2), '#b3b0c9'),
+      spot('hospitals', 14, 'poi', kind(['hospital'], 1), '#e0b9b0'),
+      along('lanes', 14.6, 'transportation_name', ['minor', 'service'], '#a89270', 11),
+      along('road-names', 12, 'transportation_name', ['tertiary', 'secondary'], '#bfa67c', 11.5),
+      along('highway-names', 10.8, 'transportation_name', ['primary', 'trunk', 'motorway'], '#dcc196', 12),
+      along('river-names', 9.6, 'waterway', ['river'], '#7f9fd6', 12, 420),
+      spot('lakes', 12, 'water_name', ['match', ['get', 'class'], ['lake'], true, false], '#7f9fd6', 11.5),
+      spot('stations', 12, 'poi', kind(['railway'], 1), '#c3cbe6'),
+      spot('airports', 10, 'aerodrome_label', ['has', 'name'], '#c3cbe6'),
+      name('quarters-names', 13, ['neighbourhood', 'hamlet', 'quarter'], 12.5, '#a9a797'),
+      name('villages', 10.6, ['village', 'suburb'], grow(10.6, 11.5, 14, 15), '#c4c0ac'),
       name('cities', 8.9, ['city'], grow(9, 17, 13, 22), '#f1ead9'),
       name('towns', 8.9, ['town'], grow(8, 12, 13, 17), '#d9d3be'),
     ],
@@ -987,7 +1023,8 @@ export class NightMap {
     gl.uniform1f(u.versus, this.compare && side === this.sides[1] ? 1 : 0);
     gl.uniform1f(u.close, Math.min(1, Math.max(0, (z - 5.4) / 2)));
     gl.uniform1f(u.town, Math.min(1, Math.max(0, (z - 5.9) / 1.5))); // the lamps of a large city do not become one white spot
-    gl.uniform1f(u.near, z < 7.6 ? 1 : Math.max(0.1, 1 - (z - 7.6) * 0.42)); // near the ground the streets take over
+    gl.uniform1f(u.near, Math.min(1, Math.max(0.8, 1 - (z - 11) * 0.1))); // the small streets are in the tiles from 12 on: until then the photo has to light the ground
+    gl.uniform1f(u.deep, Math.min(1, Math.max(0, (z - 8.2) / 2.4))); // a street has its own lamps: the glow of the whole city becomes a soft light on the ground
     gl.uniform1f(u.planned, side.planned ? 1 : 0);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);

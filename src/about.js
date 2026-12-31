@@ -37,7 +37,7 @@ const SOURCES = [
     'Terrain Tiles by Mapzen, with heights from SRTM and GMTED2010 (U.S. Geological Survey) and ETOPO1 (NOAA)',
     'the mountains, drawn many times higher than they are and lit in Blender',
   ],
-  ['OpenFreeMap, © OpenMapTiles, data from OpenStreetMap', 'streets, water and small places when you come close'],
+  ['OpenFreeMap, © OpenMapTiles, data from OpenStreetMap', 'streets, water and the names of roads and places when you come close'],
   ['Open-Meteo (CC BY 4.0)', 'the forecast in “India now”'],
 ];
 

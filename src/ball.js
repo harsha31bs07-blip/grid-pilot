@@ -23,4 +23,8 @@ vec2 lit(sampler2D t, vec2 uv) {
     if (id != 65535u) { sum += w * power(t, id); in_ += w; }
   }
   return vec2(in_ > .001 ? sum / in_ : 1., in_);
+}
+// the same close up, where the pieces would show as stairs
+vec2 soft(sampler2D t, vec2 uv) {
+  vec2 s = .85 / vec2(textureSize(fed, 0)); return (lit(t, uv + s * vec2(1., .3)) + lit(t, uv + s * vec2(-.3, 1.)) + lit(t, uv + s * vec2(-1., -.3)) + lit(t, uv + s * vec2(.3, -1.))) * .25;
 }`;
