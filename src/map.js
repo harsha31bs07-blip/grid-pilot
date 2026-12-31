@@ -19,6 +19,7 @@ const FROM = [87 / 128, 49 / 128],
 
 // the picture of the whole Earth: its corners on the map, from 12 to 152 degrees east and 64 north to 48 south
 const EARTH = [0.5333333333, 0.2666934428, 0.9222222222, 0.6523855844];
+const LAMPS = 6.6; // squares of 5 to 10 points on the screen, one lamp in each
 const soft = (t) => (t = Math.min(1, Math.max(0, t))) * t * (3 - 2 * t);
 // the land stands up: real heights, drawn larger than they are, and flat again near the streets
 const ROWS = 256,
@@ -53,7 +54,17 @@ const EDGE_F = `#version 300 es
 precision highp float; in float side; uniform vec4 color; uniform float px; out vec4 o;
 void main() { float a = color.a * clamp(px + .5 - abs(side), 0., 1.); o = vec4(color.rgb * a, a); }`;
 const PHOTO_F = `${LOOK}
-in vec2 uv; in vec3 at, n; uniform sampler2D night, preview, other, relief, soil; uniform float raised, fade, near, planned, versus, close, bend, town, deep; out vec4 o; ${DUSK}
+in vec2 uv; in vec3 at, n; uniform sampler2D night, preview, other, relief, soil; uniform float raised, fade, near, planned, versus, close, bend, town, deep, spark, level; out vec4 o; ${DUSK}
+// single lamps, one in each square of a grid that gets finer with the zoom: many where the photo is bright, few where it is dim
+float dots(vec2 p, float bright) {
+  float px = fwidth(p.x), sum = 0.; vec2 q = floor(p - .5);
+  for (int i = 0; i < 4; i++) { // a lamp stands anywhere in its square, so that no rows show
+    vec2 c = q + vec2(i & 1, i >> 1); uvec2 h = uvec2(ivec2(c) + 8) * uvec2(1597334677u, 3812015801u); uint n = (h.x ^ h.y) * 1597334677u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; n *= 3266489917u; n ^= n >> 16;
+    vec3 r = vec3(n & 1023u, (n >> 10) & 1023u, (n >> 20) & 1023u) / 1023.; float d = distance(p, c + r.xy), k = fract(r.x * 7.3 + r.y * 3.1), wide = .10 + .15 * k * k;
+    sum += smoothstep(wide + px * .7, max(0., wide - px * .7), d) * smoothstep(r.z * .60 + .03, r.z * .60 + .20, bright) * (.6 + .5 * k);
+  }
+  return sum;
+}
 void main() {
   vec3 c = texture(night, uv).rgb; if (deep > 0.) c = mix(c, textureLod(night, uv, 3.4).rgb, deep); vec2 l = deep > 0. ? soft(served, uv) : lit(served, uv);
   c = clamp(c + (c - textureLod(night, uv, 1.6).rgb) * .45 * close * (1. - deep), 0., 1.); // close up the picture is stretched: its small lights get their edges back
@@ -62,7 +73,7 @@ void main() {
   // the picture holds two things: moonlit land, which is bluish, and lamps, which are not
   float warm = smoothstep(.02, .16, c.r - c.b * .55), glow = max(0., dot(c, vec3(.34, .38, .28)) - .10) / .90 * warm;
   // the camera of the satellite is blinded by a city: its middle comes back from what lies around it
-  float core = textureLod(night, uv, 4.).g, hot = pow(glow, mix(1.05, 1.7, close)) * mix(1., .62 + .46 * core, close), lamps = hot * mix(1., .75 / (.75 + .60 * hot), town), under = town * hot * hot * .7; hot *= mix(1., .50, town);
+  float core = textureLod(night, uv, 4.).g, hot = pow(glow, mix(1.05, 1.7, close)) * mix(1., .62 + .46 * core, close), lamps = hot * mix(1., .75 / (.75 + .60 * hot), town), under = town * hot * hot * .7, bright = hot; hot *= mix(1., .50, town);
   // moonlight on the mountains, from a Blender render of the real heights
   float shade = texture(relief, uv).r / .853, moon = mix(1., shade < 1. ? pow(shade, 1.5) : 1. + (shade - 1.) * 3., raised);
   vec3 land = dusk(texture(soil, uv).rgb, normalize(n), at, moon); land = mix(land, land * 1.35 + vec3(.022, .026, .046) * moon, l.y); // India a little nearer to the moon than its neighbours
@@ -75,7 +86,12 @@ void main() {
   lamp = mix(lamp, vec3(.40, 1., .66) * (.8 + .6 * lamps), kept); dead = mix(dead, vec3(.020, .165, .098) + land * vec3(.4, 1.25, .8), kept * mix(.9, .42, close) * mix(1., .62, deep)); // saved by the AI
   lamp = mix(lamp, vec3(1., .42, .18), smoothstep(.02, .25, lost) * .85); // and what it took away, also where that is little
   dead += vec3(.95, .36, .14) * .8 * smoothstep(.16, 0., abs(lost - .5)) * step(.05, lost); // an edge around what only the AI's side lost
-  o = vec4((dead + mix(ember, lamp * pow(lamps, mix(.70, 1.05, close)), on) * mix(1., .13, deep)) * near, 1.);
+  vec3 light = mix(ember, lamp * pow(lamps, mix(.70, 1.05, close)), on) * mix(1., .13, deep);
+  if (spark > 0.) {
+    float fine = fract(level); vec2 p = uv * vec2(${SIZE}) * exp2(floor(level));
+    light = light * mix(1., .55, spark) + mix(lamp, vec3(1., .84, .56), .5) * (dots(p, bright) * (1. - fine) + dots(p * 2., bright) * fine) * spark * on * mix(.35, 1., l.y);
+  }
+  o = vec4((dead + light) * near, 1.);
   o.rgb += vec3(1., .62, .26) * pow(textureLod(night, uv, 3.6).r, 1.6) * .42 * on * (1. - kept) * near * (1. - close) * mix(.4, 1., l.y); // light in the air over the towns
   // around this picture the whole Earth goes on
   vec2 rim = smoothstep(vec2(0.), vec2(.10), uv) * smoothstep(vec2(0.), vec2(.10), 1. - uv);
@@ -1025,6 +1041,8 @@ export class NightMap {
     gl.uniform1f(u.town, Math.min(1, Math.max(0, (z - 5.9) / 1.5))); // the lamps of a large city do not become one white spot
     gl.uniform1f(u.near, Math.min(1, Math.max(0.8, 1 - (z - 11) * 0.1))); // the small streets are in the tiles from 12 on: until then the photo has to light the ground
     gl.uniform1f(u.deep, Math.min(1, Math.max(0, (z - 8.2) / 2.4))); // a street has its own lamps: the glow of the whole city becomes a soft light on the ground
+    gl.uniform1f(u.spark, Math.min(1, Math.max(0, (z - 6.3) / 0.9)) * Math.min(1, Math.max(0, (10.7 - z) / 1.5))); // until the streets bring their own lamps
+    gl.uniform1f(u.level, z + LAMPS);
     gl.uniform1f(u.planned, side.planned ? 1 : 0);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);

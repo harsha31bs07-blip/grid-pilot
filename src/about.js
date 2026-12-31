@@ -31,7 +31,7 @@ const SOURCES = [
   ],
   [
     'NASA Black Marble and Blue Marble',
-    'the lights at night, the land and the sea. The cloud of a cyclone is no photo: the page draws it live. Its place, size and strength come from the model, its look is not a forecast. We acknowledge the use of imagery provided by services from NASA’s Global Imagery Browse Services (GIBS), part of NASA’s Earth Science Data and Information System (ESDIS)',
+    'the lights at night, the land and the sea. Closer in, the page draws single lamps where the photo is bright; their exact places are made up. The cloud of a cyclone is no photo: the page draws it live. Its place, size and strength come from the model, its look is not a forecast. We acknowledge the use of imagery provided by services from NASA’s Global Imagery Browse Services (GIBS), part of NASA’s Earth Science Data and Information System (ESDIS)',
   ],
   [
     'Terrain Tiles by Mapzen, with heights from SRTM and GMTED2010 (U.S. Geological Survey) and ETOPO1 (NOAA)',
