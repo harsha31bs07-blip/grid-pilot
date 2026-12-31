@@ -120,7 +120,7 @@ export const SCENES = [
     icon: 'heat',
     place: 'Delhi',
     title: 'Heat wave, then Delhi loses its lines',
-    text: 'The busiest corner of the north, on a hot evening.',
+    text: 'The busiest corner of the north, in the heat.',
     long: 200,
     plan: lost([77.2, 28.6], 90),
   },
@@ -152,7 +152,7 @@ export const SCENES = [
   },
 ];
 
-/** The first tap on the start page: the same accident as with the tool, on a hot evening, when the grid has the least room. */
+/** The first tap on the start page: the same accident as with the tool, in a heat wave, so that the grid has less room. */
 export const evening = (place, at) => ({ place, plan: lost(at, 120) });
 
 /** Scene steps start at one. A link counts how many steps the worker has finished. */

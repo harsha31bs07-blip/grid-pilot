@@ -1263,6 +1263,19 @@ footer {
   font-size: clamp(16px, 1.5vw, 22px);
   font-weight: 600;
 }
+#opening em {
+  position: absolute;
+  left: 50%;
+  bottom: 74px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: rgba(9, 15, 27, 0.72);
+  transform: translateX(-50%);
+  color: var(--bone);
+  font-size: 13px;
+  font-style: normal;
+  white-space: nowrap;
+}
 #opening small {
   position: absolute;
   left: 50%;

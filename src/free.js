@@ -144,7 +144,7 @@ export class Free {
     card('What goes wrong today?', '', list, el('p', phone.matches ? 'Or choose a tool and break it yourself.' : 'Or take a tool above the map and break it yourself.', 'dim'));
   }
   /** Straight into the first situation, without the menu. */
-  first() {
+  begin() {
     this.play(SCENES[0]);
   }
   /** Somebody tapped the start page there. */
@@ -162,7 +162,8 @@ export class Free {
   /** Only one tick can be in flight. Let its result arrive before starting the next story. */
   input(event) {
     if (this.dead) return; // only "Start again" helps now
-    if (event.kind !== 'give') {
+    if (event.kind === 'give') this.plan = this.plan.filter((p) => p.kind !== 'give'); // from now on the visitor's hand counts, not the one in the link
+    else {
       this.counted = null;
       if (this.again) {
         this.again = false;
@@ -370,7 +371,7 @@ export class Free {
         lines.length === 1
           ? `A line breaks near ${this.near(...at)}`
           : `${lines.length} lines break around ${this.near(...at)}`,
-        `${scene ? 'On a hot evening. ' : ''}Repaired after ${REPAIR} hours.`,
+        `${scene ? 'In a heat wave. ' : ''}Repaired after ${REPAIR} hours.`,
       );
     } else if (kind === 'station') {
       const s = this.plant(p.station);
@@ -623,18 +624,20 @@ export class Free {
             ? this.counted
               ? 'Here the AI does worse'
               : 'You got it: the AI did worse'
-            : 'No real difference';
-    const table = el('table', undefined, 'versus');
+            : Math.abs(a - b) > 0.2 * Math.max(a, b)
+              ? `As many hours in the dark, but a ${b > a ? 'higher' : 'lower'} peak with the AI`
+              : 'No real difference';
+    const alone = this.events.some((e) => e.kind === 'give'), // the visitor had the switch for a while
+      table = el('table', undefined, 'versus');
     for (const x of [
-      ['All India', 'Without the AI', 'With the AI'],
+      ['All India', 'Without the AI', alone ? 'Your run' : 'With the AI'],
       ['Worst moment', words(a), words(b)],
       ['Hours in the dark', `${hours(dark)} million`, `${hours(light)} million`],
     ]) {
       const tr = table.appendChild(el('tr'));
       x.forEach((t, i) => tr.append(el(i && x[0] ? 'td' : 'th', t)));
     }
-    const alone = this.events.some((e) => e.kind === 'give'), // the visitor had the switch for a while
-      picked = this.counted && this.scenes[this.counted.key],
+    const picked = this.counted && this.scenes[this.counted.key],
       r = this.results,
       proof = picked
         ? `Our pick. ${alone ? 'With the AI at the switch all the time: ' : ''}${this.counted.fixed ? (alone ? 'worse, every time.' : 'Nothing in it is random, so the AI does worse every time.') : `${alone ? '' : 'AI '}better in ${picked.better} of ${picked.tries} tries, worse in ${picked.worse}.`}| In ${r.cases} random accidents: better in ${r.better}, worse in ${r.worse}. In the rest, no real difference.`

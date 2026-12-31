@@ -1554,7 +1554,7 @@ $('#fold').onclick = () => {
   if (!turn) fly(calm.matches ? 0 : 0.5, true);
 };
 $('#break').onclick = async () => {
-  if (E && (await freely())) play_.first();
+  if (E && (await freely())) play_.begin();
 };
 $('#grip').onclick = () => {
   if (run?.asking) return;
@@ -1677,7 +1677,10 @@ try {
   const again = location.hash.startsWith('#again=') && read(location.hash.slice(7));
   if (again) freely(again);
   else if (location.hash === '#start') home();
-  else if (location.hash === '#lucknow') $('#break').click(); // a link straight to the first situation
+  else if (location.hash === '#lucknow') {
+    home(); // the way over the start page: there is something to see if a file does not load
+    $('#break').click();
+  }
   else play8();
   requestAnimationFrame(loop);
   const sharp = phone.matches ? null : detail();
