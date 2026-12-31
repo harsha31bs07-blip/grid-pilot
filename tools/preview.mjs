@@ -15,7 +15,7 @@ await p.addStyleTag({
   content: `#intro > :not(h1, .lead), #credit { display: none !important } #intro h1 { font-size: 96px } #intro .lead { font-size: 25px; max-width: 420px }`,
 });
 await p.evaluate(() => {
-  document.querySelector('.lead').textContent = 'Break India’s power grid, in a simulation. See who keeps their lights on with an AI at the switch.';
+  document.querySelector('.lead').textContent = 'An AI built to keep India’s lights on. Try it on a simulated grid, in your browser.';
   dispatchEvent(new Event('resize'));
   hand.home();
 });
