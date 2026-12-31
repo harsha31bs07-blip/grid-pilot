@@ -7,7 +7,7 @@ import { NightMap } from './map.js';
 import { Free } from './free.js';
 import { read } from './link.js';
 import { draw, icon } from './icons.js';
-import { forecast, report, rings, spots } from './now.js';
+import { forecast, report, Breeze, rings, spots } from './now.js';
 import { Opening } from './opening.js';
 import { $, calm, cap, card, el, overlay, phone, row } from './page.js';
 import { Lever, hold } from './press.js';
@@ -20,9 +20,9 @@ import { DAYS, clock, count, people, say, words } from './story.js';
 import { Turn } from './turn.js';
 import { Ways } from './way.js';
 
-const HOME = { x: 82.6, y: 22.9, far: 72, tilt: 0 },
-  HOME_PHONE = { x: 82.3, y: 22.6, far: 66, tilt: 0 },
-  WHOLE = { x: 82.6, y: 22.7, far: 70, tilt: 0 },
+const HOME = { x: 82.6, y: 22.3, far: 64, tilt: 0.8 },
+  HOME_PHONE = { x: 82.3, y: 22.6, far: 62, tilt: 0.7 },
+  WHOLE = { x: 82.6, y: 22.3, far: 62, tilt: 0.8 },
   STEP = 10; // minutes from one point of the curve to the next
 const LATER = 1,
   ALONE = 2,
@@ -492,7 +492,7 @@ function yours(clocked = true) {
   );
   const see = () => {
     map.leave(room());
-    map.look({ x: 78.2, y: 30.2, far: phone.matches ? 24 : 27, tilt: 0 }, calm.matches ? 0 : 1.4);
+    map.look({ x: 78.2, y: 30.2, far: phone.matches ? 24 : 26, tilt: 0.6 }, calm.matches ? 0 : 1.4);
   };
   see();
 }
@@ -590,7 +590,9 @@ async function now() {
     buttons = row(['Draw your own storm', drawing, 'yes'], ['Start page', home]);
   card('India now', 'Asking for the wind forecast.', buttons);
   try {
-    mine.f = await forecast(list);
+    const f = await forecast(list);
+    mine.breeze = new Breeze(list, f);
+    mine.f = f;
     const w = E.wind(list.map((t, i) => [t[2], t[3], mine.f.gusts[i]]));
     if (wind !== mine) return;
     const [title, text, dim] = report(list, mine.f, w);
@@ -786,7 +788,7 @@ async function freely(replay) {
       if (all > 3e5 && !free) {
         const [w, e] = ends('x'),
           [s, n] = ends('y');
-        play_.look = { x: (w + e) / 2, y: (s + n) / 2, far: cap(Math.max(e - w, n - s) * 2.6 + 12, 26, 70) };
+        play_.look = { x: (w + e) / 2, y: (s + n) / 2, far: cap(Math.max(e - w, n - s) * 2.6 + 12, 26, 66), tilt: 0.8 };
         fly(calm.matches ? 0 : 1.4, true);
       }
       calm.matches ? split(0.4) : glide([0.94, 1.4], [0.94, 0.9], [0.06, 1.7], [0.06, 1.2], [0.4, 0.9]);
@@ -911,7 +913,7 @@ function play8() {
   if (calm.matches) return home();
   stage();
   map.leave({});
-  map.look({ x: 82.3, y: phone.matches ? 19 : 22.4, far: 66, tilt: 0 });
+  map.look({ x: 82.3, y: phone.matches ? 19 : 22, far: 62, tilt: 0.8 });
   versus(true);
   opening = new Opening({
     map,
@@ -938,13 +940,13 @@ function fly(seconds, auto = false) {
   if (!seconds && !auto) for (const e of ['#map', '#over']) $(e).animate([{ opacity: 0.15 }, { opacity: 1 }], 500); // no flight, but no hard cut either
   if (!run && !focus) return map.look(document.body.dataset.state === 'intro' ? (phone.matches ? HOME_PHONE : HOME) : WHOLE, seconds);
   if (focus?.town && feed.wide) return map.look(feed.view, seconds);
-  if (focus) return map.look({ x: focus.x, y: focus.y, far: focus.far, tilt: focus.town ? 0.6 : 0.2, zoom: focus.town ? 9.3 : undefined }, seconds);
+  if (focus) return map.look({ x: focus.x, y: focus.y, far: focus.far, tilt: focus.town ? 0.9 : 0.5, zoom: focus.town ? (focus.people > 3e6 ? 11 : 12) : undefined }, seconds);
   if (run.kind === 'free') return map.look(run.look ?? WHOLE, seconds);
   if (run.kind === 'storm') {
     const xs = run.path.map((p) => p[0]),
       ys = run.path.map((p) => p[1]),
       mid = (a) => (Math.min(...a) + Math.max(...a)) / 2;
-    return map.look({ x: cap(mid(xs), 76, 86), y: cap(mid(ys), 16, 26), far: 46, tilt: 0 }, seconds);
+    return map.look({ x: cap(mid(xs), 76, 86), y: cap(mid(ys), 16, 26), far: 43, tilt: 0.8 }, seconds);
   }
   map.look(DAYS[run.d].view, seconds);
 }
@@ -1127,7 +1129,7 @@ function loop(at) {
   map.draw(seconds, dt);
   const windy = run?.kind === 'storm' && run.done,
     { c } = overlay();
-  if (wind?.f) rings($('#over'), map, map.panes[0], wind.list, wind.f);
+  if (wind?.f) rings($('#over'), map, map.panes[0], wind.list, wind.f, seconds ? (c) => wind.breeze.paint(c, map, map.panes[0], dt) : null);
   else if (windy || line)
     paint($('#over'), map, map.panes, {
       line,
@@ -1502,6 +1504,16 @@ addEventListener('resize', () => {
 const picture = (name) =>
   file(`map/${name}.webp`, 'blob').then((b) => createImageBitmap(b, { colorSpaceConversion: 'none' }));
 
+/** The mountains and the cloud of a cyclone, made in Blender. Without them the map stays flat and everything works. */
+async function mountains() {
+  try {
+    const [heights, relief, cloud] = await Promise.all(['heights', 'relief', 'cloud'].map(picture));
+    map.rise({ heights, relief, cloud });
+    names(true);
+  } catch (e) {
+    console.warn('The map stays flat', e);
+  }
+}
 async function detail() {
   let night;
   try {
@@ -1561,6 +1573,7 @@ try {
   else if (location.hash === '#start') home();
   else play8();
   requestAnimationFrame(loop);
+  mountains();
   if (!phone.matches) detail();
   $('#wait').textContent = '';
   // for tests and for the film: open a day, or go straight to its end

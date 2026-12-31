@@ -2,6 +2,7 @@
 // and the darkness are drawn here, inside the same picture. The shaders ask two small textures what the engine says right now:
 // how much power a place gets, and how full a line is.
 import { Map as Libre, setWorkerUrl } from 'maplibre-gl';
+import { Sky } from './sky.js';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 setWorkerUrl(workerUrl);
@@ -31,12 +32,29 @@ vec2 lit(sampler2D t, vec2 uv) {
   }
   return vec2(in_ > .001 ? sum / in_ : 1., in_);
 }`;
+// the land stands up: real heights, drawn larger than they are, and flat again near the streets
+const ROWS = 176,
+  COLS = 160,
+  TALL = 0.0085; // the height of Everest on the map, in widths of the world
+const HIGH = `uniform sampler2D heights; uniform float lift;
+float high(vec2 uv) { float s = textureLod(heights, uv, 0.).r; return pow(s, 1.7) * lift; }`;
 const SHEET_V = `#version 300 es
-precision highp float; uniform mat4 eye; out vec2 uv;
-void main() { uv = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = eye * vec4(uv * vec2(${SIZE}), 0., 1.); }`;
+precision highp float; precision highp int; precision highp sampler2D; uniform mat4 eye; out vec2 uv; ${HIGH}
+void main() { uv = vec2(gl_VertexID % ${COLS + 1}, gl_VertexID / ${COLS + 1}) / vec2(${COLS}., ${ROWS}.); gl_Position = eye * vec4(uv * vec2(${SIZE}), high(uv), 1.); }`;
+const EDGE_V = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+in vec2 corner; in vec4 ends; uniform mat4 eye; uniform vec2 screen; uniform float px; out float side; ${HIGH}
+void main() {
+  vec4 a = eye * vec4(ends.xy, high(ends.xy / vec2(${SIZE})), 1.), b = eye * vec4(ends.zw, high(ends.zw / vec2(${SIZE})), 1.);
+  vec2 way = (b.xy / b.w - a.xy / a.w) * screen; way = length(way) < .01 ? vec2(1., 0.) : normalize(way);
+  vec4 p = mix(a, b, corner.x); p.xy += vec2(-way.y, way.x) * corner.y * (px + .5) / screen * p.w; gl_Position = p; side = corner.y * (px + .5);
+}`;
+const EDGE_F = `#version 300 es
+precision highp float; in float side; uniform vec4 color; uniform float px; out vec4 o;
+void main() { float a = color.a * clamp(px + .5 - abs(side), 0., 1.); o = vec4(color.rgb * a, a); }`;
 const PHOTO_F = `#version 300 es
 ${LOOK}
-in vec2 uv; uniform sampler2D night, preview, other, reach; uniform float fade, near, planned, versus, close; out vec4 o;
+in vec2 uv; uniform sampler2D night, preview, other, reach, relief, heights; uniform float raised, fade, near, planned, versus, close; out vec4 o;
 void main() {
   vec3 c = texture(night, uv).rgb; vec2 l = lit(served, uv);
   c = clamp(c + (c - textureLod(night, uv, 1.6).rgb) * .45 * close, 0., 1.); // close up the picture is stretched: its small lights get their edges back
@@ -48,6 +66,10 @@ void main() {
   float core = textureLod(night, uv, 4.).g, hot = pow(glow, mix(1.05, 1.7, close)) * mix(1., .62 + .46 * core, close), lamps = hot;
   vec3 land = mix(vec3(.012, .024, .027), vec3(.031, .055, .055), smoothstep(.05, .16, ground)) + vec3(.045, .078, .072) * smoothstep(.18, .42, ground);
   land = mix(land, land * 1.6 + vec3(.006, .014, .012), l.y);
+  // moonlight on the mountains, from a Blender render of the real heights
+  float shade = texture(relief, uv).r / .853, moon = shade < 1. ? pow(shade, 1.7) : 1. + (shade - 1.) * 4., alt = texture(heights, uv).r;
+  vec3 rock = mix(vec3(.034, .064, .061), vec3(.44, .52, .47), smoothstep(.25, .85, alt)) * mix(.46, 1., l.y);
+  land = mix(land, (land * .35 + rock) * moon, raised);
   float on = pow(l.x, 1.7), cut = planned * smoothstep(.004, .1, 1. - l.x) * l.y;
   vec3 lamp = mix(mix(vec3(1., .50, .17), vec3(1., .74, .42), smoothstep(.06, .5, hot)), vec3(1., .94, .80), smoothstep(.5, .95, hot)); lamp = mix(lamp, vec3(.36, 1., .66), cut * .85);
   lamp *= mix(vec3(.30, .20, .13) * mix(1., .38, close), vec3(1.1), l.y); // the neighbours stay quiet
@@ -58,24 +80,25 @@ void main() {
   dead += vec3(.95, .36, .14) * .8 * smoothstep(.16, 0., abs(lost - .5)) * step(.05, lost); // an edge around what only the AI's side lost
   o = vec4((dead + mix(ember, lamp * pow(lamps, mix(.8, 1.05, close)), on)) * near, 1.);
   // the picture ends along the shape of India, not in a box; under it the coasts go on
-  vec2 rim = smoothstep(vec2(0.), vec2(.05), uv) * smoothstep(vec2(0.), vec2(.05), 1. - uv);
-  o *= max(l.y, smoothstep(.0, .42, texture(reach, uv).r)) * rim.x * rim.y;
+  vec2 rim = smoothstep(vec2(0.), vec2(.16, .05), uv) * smoothstep(vec2(0.), vec2(.16, .10), 1. - uv);
+  o *= max(l.y, max(smoothstep(.0, .42, texture(reach, uv).r), raised * .75 * near)) * rim.x * rim.y;
 }`;
 const DARK_F = `#version 300 es
 ${LOOK}
 in vec2 uv; uniform sampler2D other; uniform float near, versus; out vec4 o;
 void main() {
-  vec2 l = lit(served, uv); float off = l.y * (1. - pow(l.x, 1.3)) * near; o = vec4(vec3(.05, .008, .004) * off, .86 * off);
+  vec2 l = lit(served, uv); float off = l.y * (1. - pow(l.x, 1.3)) * near; o = vec4(vec3(.030, .010, .007) * off, .86 * off);
   if (versus > 0.) { float kept = smoothstep(.12, .7, (l.x - lit(other, uv).x) * l.y) * near * .2; o += vec4(vec3(.2, .9, .5) * kept, kept) * (1. - off); }
 }`; // over the streets
 const LINE_V = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 in vec2 corner; in vec4 ends; in float before; in uvec4 how; // from, to, number, kind: 1 between the regions, 2 the 220 kV level
 uniform mat4 eye; uniform vec2 screen; uniform float px, wide, small; uniform sampler2D served, full;
+${HIGH}
 out vec4 c; out float along, side; flat out float off, gone, hot, way_, fat;
 float look(sampler2D t, uint i) { return texelFetch(t, ivec2(int(i) % ${WIDE}, int(i) / ${WIDE}), 0).r; }
 void main() {
-  vec4 a = eye * vec4(ends.xy, 0., 1.), b = eye * vec4(ends.zw, 0., 1.);
+  vec4 a = eye * vec4(ends.xy, high(ends.xy / vec2(${SIZE})), 1.), b = eye * vec4(ends.zw, high(ends.zw / vec2(${SIZE})), 1.);
   vec2 way = (b.xy / b.w - a.xy / a.w) * screen; float len = length(way); way = len < .01 ? vec2(1., 0.) : way / len;
   float f = look(full, how.z), on = min(look(served, how.x), look(served, how.y)), tie = (how.w & 1u) == 1u ? 1. : 0., low = (how.w & 2u) == 2u ? 1. : 0.;
   way_ = f < 0. ? -1. : 1.; gone = f < -9. ? 1. : 0.; off = max(gone, on < .03 ? 1. : 0.); f = abs(f); hot = mix(smoothstep(1.0, 1.06, f) * small, smoothstep(.97, 1.03, f), tie) * (1. - off);
@@ -107,7 +130,7 @@ const merc = (lon, lat) => {
 };
 
 /** Streets, water and names from OpenFreeMap: they come in when somebody goes near. */
-function style(land) {
+function style() {
   const lamp = '#ffb35a',
     grow = (...stops) => ['interpolate', ['exponential', 1.6], ['zoom'], ...stops],
     road = (id, min, classes, color, width, opacity) => ({
@@ -120,6 +143,10 @@ function style(land) {
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': color, 'line-width': width, 'line-opacity': opacity },
     }),
+    lamps = (id, min, classes, color, width, dash, opacity) => {
+      const r = road(id, min, classes, color, width, opacity);
+      return { ...r, paint: { ...r.paint, 'line-dasharray': dash } };
+    },
     name = (id, min, classes, size, color, max = 24) => ({
       id,
       type: 'symbol',
@@ -136,19 +163,12 @@ function style(land) {
         'text-padding': 6,
       },
       paint: { 'text-color': color, 'text-halo-color': 'rgba(6, 12, 12, .85)', 'text-halo-width': 1.4 },
-    }),
-    lines = (rings) => ({
-      type: 'Feature',
-      properties: {},
-      geometry: { type: 'MultiLineString', coordinates: rings.map((r) => [...r, r[0]]) },
     });
   return {
     version: 8,
     glyphs: GLYPHS,
     sources: {
       near: { type: 'vector', url: TILES },
-      states: { type: 'geojson', data: lines(Object.values(land.states).flat()) },
-      india: { type: 'geojson', data: lines(land.india) },
     },
     layers: [
       { id: 'ground', type: 'background', paint: { 'background-color': '#080e0e' } },
@@ -179,33 +199,40 @@ function style(land) {
         paint: { 'line-color': '#0c2226', 'line-width': grow(8, 0.6, 13, 3) },
       },
       {
-        id: 'houses',
+        // where people live the ground itself glows a little
+        id: 'quarters',
         type: 'fill',
+        source: 'near',
+        'source-layer': 'landuse',
+        minzoom: 9,
+        filter: ['match', ['get', 'class'], ['residential', 'commercial', 'industrial', 'retail', 'suburb', 'neighbourhood'], true, false],
+        paint: { 'fill-color': ['match', ['get', 'class'], ['industrial', 'commercial', 'retail'], '#5b4a30', '#4a3218'], 'fill-opacity': grow(9, 0, 12, 0.34), 'fill-antialias': false },
+      },
+      // dim asphalt first, then the lamps along it: dots, the way a town looks from a plane at night
+      road('streets', 11.5, ['minor', 'service', 'tertiary'], '#6d4a26', grow(11.5, 0.5, 14, 3), grow(11.5, 0, 13, 0.3)),
+      road('roads', 8.5, ['secondary', 'primary', 'tertiary'], '#a5703a', grow(8.5, 0.5, 14, 5), grow(8.5, 0.22, 12, 0.4)),
+      {
+        ...road('glow', 8, ['motorway', 'trunk', 'primary'], lamp, 1, 1),
+        paint: { 'line-color': lamp, 'line-width': grow(8, 4, 14, 30), 'line-opacity': 0.13, 'line-blur': grow(8, 4, 14, 26) },
+      },
+      road('highways', 6.5, ['motorway', 'trunk'], '#ffd9a0', grow(6.5, 0.4, 14, 3), grow(7, 0, 8.6, 0.7, 13, 0.4)),
+      lamps('street-lamps', 12, ['minor', 'service', 'tertiary'], '#ffc27a', grow(12, 0.9, 14, 2), [0, 7], grow(12, 0, 13, 0.9)),
+      lamps('road-lamps', 10.5, ['secondary', 'primary'], '#ffcf8e', grow(10.5, 1, 14, 2.8), [0, 5], grow(10.5, 0, 11.6, 0.95)),
+      lamps('highway-lamps', 10, ['motorway', 'trunk'], '#fff0d0', grow(10, 1.2, 14, 3.4), [0, 4.5], grow(10, 0, 11, 1)),
+      {
+        id: 'houses',
+        type: 'fill-extrusion',
         source: 'near',
         'source-layer': 'building',
         minzoom: 13,
-        paint: { 'fill-color': '#5a3d1c', 'fill-opacity': grow(13, 0, 14, 0.6) },
+        paint: {
+          'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 6], 4, '#3a2c1c', 20, '#6b4f2e', 60, '#a87d48'],
+          'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 13, 0, 13.8, ['*', 1.8, ['coalesce', ['get', 'render_height'], 6]]],
+          'fill-extrusion-opacity': 0.9,
+          'fill-extrusion-vertical-gradient': true,
+        },
       },
-      road('streets', 11, ['minor', 'service', 'tertiary'], '#a86a2c', grow(11, 0.4, 14, 2.2), grow(11, 0.2, 13, 0.8)),
-      road('roads', 8.5, ['secondary', 'primary'], '#d88c3e', grow(8.5, 0.5, 14, 3.4), grow(8.5, 0.25, 11, 0.85)),
-      {
-        ...road('glow', 8, ['motorway', 'trunk', 'primary'], lamp, grow(8, 4, 14, 20), 0.16),
-        paint: { 'line-color': lamp, 'line-width': grow(8, 4, 14, 20), 'line-opacity': 0.14, 'line-blur': grow(8, 4, 14, 16) },
-      },
-      road('highways', 6.5, ['motorway', 'trunk'], '#ffd9a0', grow(6.5, 0.4, 14, 4.4), grow(6.5, 0.12, 9, 0.8)),
-      {
-        id: 'states',
-        type: 'line',
-        source: 'states',
-        paint: { 'line-color': '#9fb8ae', 'line-width': grow(3, 0.5, 9, 1.4), 'line-opacity': 0.15 },
-      },
-      {
-        id: 'india',
-        type: 'line',
-        source: 'india',
-        paint: { 'line-color': '#cfe0d6', 'line-width': grow(3, 0.8, 9, 1.8), 'line-opacity': 0.42 },
-      },
-      name('villages', 11, ['village', 'suburb', 'quarter', 'neighbourhood', 'hamlet'], 13, '#b9b6a4'),
+      name('villages', 12.4, ['village', 'suburb', 'quarter'], 13, '#b9b6a4'),
       name('cities', 8.9, ['city'], grow(9, 17, 13, 22), '#f1ead9'),
       name('towns', 8.9, ['town'], grow(8, 12, 13, 17), '#d9d3be'),
     ],
@@ -216,7 +243,7 @@ export class NightMap {
   static async make(box, { land, buses, grid, night, fed, routes, mobile }) {
     const map = new Libre({
       container: box,
-      style: style(land),
+      style: style(),
       center: [81.5, 22],
       zoom: 4,
       minZoom: 2.6,
@@ -245,10 +272,14 @@ export class NightMap {
     });
     map.on('error', (e) => console.warn('map:', e.error?.message ?? e)); // no streets without the net; everything of ours still works
     await new Promise((go) => map.once('style.load', go));
-    return new NightMap(map, { box, land, buses, grid, night, fed, routes });
+    return new NightMap(map, { box, land, buses, grid, night, fed, routes, mobile });
   }
-  constructor(libre, { box, land, buses, grid, night, fed, routes }) {
+  constructor(libre, { box, land, buses, grid, night, fed, routes, mobile }) {
     Object.assign(this, {
+      land,
+      mobile,
+      raised: 0,
+      sky: new Sky(this),
       libre,
       box,
       buses,
@@ -280,8 +311,10 @@ export class NightMap {
         before,
       );
     layer('photo', 'water', this.photo, (gl) => this.begin(gl, night, fed));
-    layer('dark', 'states', this.dark);
+    layer('edge', 'villages', this.edge);
+    layer('dark', 'edge', this.dark);
     layer('power', 'villages', this.power);
+    layer('sky', undefined, (gl, eye, _, W, H) => this.sky.paint(gl, eye, W, H), (gl) => this.sky.begin(gl));
     libre.on('move', () => {
       this.changed = true;
     });
@@ -318,7 +351,12 @@ export class NightMap {
     this.photo_ = this.program(SHEET_V, PHOTO_F);
     this.dark_ = this.program(SHEET_V, DARK_F);
     this.line_ = this.program(LINE_V, LINE_F);
+    this.edge_ = this.program(EDGE_V, EDGE_F);
     this.empty = gl.createVertexArray();
+    this.surface = this.sheet(COLS, ROWS);
+    this.heights = this.plain(0); // flat until the heights are here
+    this.relief = this.plain(217);
+    this.borders = [this.land.india, Object.values(this.land.states).flat()].map((rings) => this.ring(rings));
     this.night = this.texture();
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, night);
     gl.generateMipmap(gl.TEXTURE_2D);
@@ -365,6 +403,79 @@ export class NightMap {
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
     return t;
+  }
+  /** A surface of cols x rows squares, from the far edge to the near one, so that near hills cover far ones. */
+  sheet(cols, rows) {
+    const { gl } = this,
+      list = new Uint16Array(cols * rows * 6),
+      shape = gl.createVertexArray();
+    let k = 0;
+    for (let y = 0; y < rows; y++)
+      for (let x = 0; x < cols; x++) {
+        const a = y * (cols + 1) + x,
+          b = a + cols + 1;
+        list.set([a, b, a + 1, a + 1, b, b + 1], k);
+        k += 6;
+      }
+    gl.bindVertexArray(shape);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, list, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { shape, count: list.length };
+  }
+  /** One grey picture for the shaders; a number stands for a picture that is the same everywhere. */
+  plain(picture) {
+    const { gl } = this,
+      t = this.texture();
+    if (typeof picture === 'number') gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([picture]));
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, picture);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    return t;
+  }
+  /** Outlines as pieces of line that lie on the land. */
+  ring(rings) {
+    const { gl } = this,
+      p = this.edge_,
+      list = [];
+    for (const r of rings) {
+      const q = r.map((x) => merc(...x));
+      q.forEach((a, i) => list.push(...a, ...q[(i + 1) % q.length]));
+    }
+    const shape = gl.createVertexArray();
+    gl.bindVertexArray(shape);
+    [['corner', new Float32Array([0, -1, 1, -1, 0, 1, 1, 1]), 2, 0], ['ends', new Float32Array(list), 4, 1]].forEach(([name, data, size, each]) => {
+      const at = p.at(name);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(at);
+      gl.vertexAttribPointer(at, size, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribDivisor(at, each);
+    });
+    gl.bindVertexArray(null);
+    return { shape, count: list.length / 4 };
+  }
+  /** The mountains and the cloud come after the first picture; then the land rises. */
+  rise({ heights, relief, cloud }) {
+    const { gl } = this,
+      c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    [c.canvas.width, c.canvas.height] = [heights.width, heights.height];
+    c.drawImage(heights, 0, 0);
+    this.metres = c.getImageData(0, 0, heights.width, heights.height);
+    [this.heights, this.relief] = [heights, relief].map((x) => this.plain(x));
+    this.sky.texture = this.plain(cloud);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    this.rising = true;
+  }
+  /** How far a place of the map is lifted, the same number as in the shaders. */
+  lift(u, v) {
+    if (!this.metres || !this.up) return 0;
+    const { width: W, height: H, data } = this.metres,
+      x = Math.min(W - 1.001, Math.max(0, (u / SIZE[0]) * W - 0.5)),
+      y = Math.min(H - 1.001, Math.max(0, (v / SIZE[1]) * H - 0.5)),
+      [i, j] = [Math.floor(x), Math.floor(y)],
+      at = (a, b) => data[(b * W + a) * 4],
+      row = (b) => at(i, b) * (1 - x + i) + at(i + 1, b) * (x - i);
+    return ((row(j) * (1 - y + j) + row(j + 1) * (y - j)) / 255) ** 1.7 * this.up;
   }
   texture() {
     const { gl } = this,
@@ -644,12 +755,27 @@ export class NightMap {
   }
   /** Longitude and latitude to a point on the page. */
   place(lon, lat) {
-    const p = this.libre.project([lon, lat]);
+    const p = this.libre.project([lon, lat]),
+      [u, v] = merc(lon, lat),
+      h = this.lift(u, v),
+      m = this.seen;
+    if (h && m) {
+      // on a mountain a place stands higher on the page
+      const [x, y, w] = [0, 1, 3].map((k) => m[k] * u + m[4 + k] * v + m[8 + k] * h + m[12 + k]);
+      p.x = (x / w / 2 + 0.5) * this.box.clientWidth;
+      p.y = (0.5 - y / w / 2) * this.box.clientHeight;
+    }
     return [p.x, p.y, p.x > -400 && p.x < innerWidth + 400 && p.y > -400 && p.y < innerHeight + 400];
   }
   /** The point of the page back to longitude and latitude. */
   under(x, y) {
-    const p = this.libre.unproject([x, y]);
+    let p = this.libre.unproject([x, y]);
+    // on a mountain: look for the place whose lifted point is under the finger
+    for (let i = 0, u = x, v = y; i < 4 && this.up; i++) {
+      const [a, b] = this.place(p.lng, p.lat);
+      if (Math.hypot(a - x, b - y) < 1) break;
+      p = this.libre.unproject([(u += x - a), (v += y - b)]);
+    }
     return [p.lng, p.lat];
   }
   /** May the visitor move the map now? */
@@ -672,6 +798,11 @@ export class NightMap {
       }
     }
     this.time = seconds;
+    if (this.rising && this.raised < 1) this.raised = Math.min(1, this.raised + dt / 1.6);
+    const z = this.libre.getZoom(),
+      r = this.raised;
+    this.up = TALL * r * r * (3 - 2 * r) * Math.min(1, Math.max(0, (8.8 - z) / 1.8));
+    this.sky.step(dt, seconds, merc);
     this.libre.redraw();
   }
   /** One of our layers, once for every side, cut at the line between them. */
@@ -679,6 +810,7 @@ export class NightMap {
     const eye = shift(matrix, FROM),
       W = gl.drawingBufferWidth,
       H = gl.drawingBufferHeight;
+    this.seen = eye;
     if (this.fresh) this.load();
     for (const s of this.sides) {
       if (s.moved) s.servedT.put(s.shown);
@@ -702,7 +834,8 @@ export class NightMap {
   use(gl, { p, u }, eye, side, textures) {
     gl.useProgram(p);
     gl.uniformMatrix4fv(u.eye, false, eye);
-    textures.forEach(([name, t], i) => {
+    gl.uniform1f(u.lift, this.up ?? 0);
+    [['heights', this.heights], ...textures].forEach(([name, t], i) => {
       gl.activeTexture(gl.TEXTURE0 + i);
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.uniform1i(u[name], i);
@@ -718,16 +851,37 @@ export class NightMap {
         ['other', this.sides[0].servedT.t],
         ['preview', this.preview ?? this.night],
         ['reach', this.reach],
+        ['relief', this.relief],
       ]);
     gl.uniform1f(u.fade, this.fade);
+    gl.uniform1f(u.raised, this.raised);
     gl.uniform1f(u.versus, this.compare && side === this.sides[1] ? 1 : 0);
     gl.uniform1f(u.close, Math.min(1, Math.max(0, (z - 5.4) / 2)));
     gl.uniform1f(u.near, z < 7.6 ? 1 : Math.max(0.12, 1 - (z - 7.6) * 0.5)); // near the ground the streets take over
     gl.uniform1f(u.planned, side.planned ? 1 : 0);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.bindVertexArray(this.empty);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.bindVertexArray(this.surface.shape);
+    gl.drawElements(gl.TRIANGLES, this.surface.count, gl.UNSIGNED_SHORT, 0);
+  }
+  edge(gl, eye, side, W, H) {
+    const z = this.libre.getZoom(),
+      u = this.use(gl, this.edge_, eye, side, []),
+      ratio = this.libre.getPixelRatio() / 2,
+      near = Math.min(1, Math.max(0, 10 - z)); // the outline is coarse: beside streets it would be wrong
+    if (!near) return;
+    gl.uniform2f(u.screen, W / 2, H / 2);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    [
+      [1, [0.62, 0.72, 0.68, 0.13 * near], 0.6],
+      [0, [0.81, 0.88, 0.84, 0.46 * near], 1],
+    ].forEach(([k, color, wide]) => {
+      gl.uniform4f(u.color, ...color);
+      gl.uniform1f(u.px, ratio * wide * Math.min(1.8, 0.8 + (z - 3) / 6));
+      gl.bindVertexArray(this.borders[k].shape);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.borders[k].count);
+    });
   }
   dark(gl, eye, side) {
     const z = this.libre.getZoom();
@@ -741,8 +895,8 @@ export class NightMap {
     gl.uniform1f(u.near, Math.min(1, (z - 6.6) / 1.4));
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.bindVertexArray(this.empty);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.bindVertexArray(this.surface.shape);
+    gl.drawElements(gl.TRIANGLES, this.surface.count, gl.UNSIGNED_SHORT, 0);
   }
   power(gl, eye, side, W, H) {
     if (!side.fullT || !this.old) return;

@@ -4,7 +4,7 @@ import { icon } from './icons.js';
 import { write } from './link.js';
 import { $, calm, card, el, row } from './page.js';
 import { feel } from './sound.js';
-import { cyclone, REAL } from './storm.js';
+import { REAL } from './storm.js';
 import { count, words } from './story.js';
 import { named } from './way.js';
 
@@ -768,7 +768,7 @@ export class Free {
       c.lineWidth = 2;
       c.strokeStyle = 'rgba(241, 234, 217, .55)';
       c.stroke();
-      if (eye) cyclone(c, put, eye, seconds);
+      if (eye) map.sky.say(eye);
     }
     if (drag && drag.tool !== 'station') {
       if (drag.tool === 'storm') {
