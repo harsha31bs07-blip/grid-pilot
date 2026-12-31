@@ -188,13 +188,13 @@ export function paint(canvas, map, panes, { line, run, step, seconds, bent }) {
     if (run) {
       run.track ??= new Track(run.path, map.land.india, run.name);
       run.track.last = Math.max(0, step / 6 - 1);
-      run.track.paint(c, at, eye, bent);
+      run.track.paint(c, at, eye, bent, [0.5, 0.75].map((q) => Math.floor((run.path.length - 1) * q)));
       if (!bent)
         for (const q of [0.5, 0.75]) {
           const [u, v] = at(run.path[Math.floor((run.path.length - 1) * q)]);
           c.setLineDash([]);
           c.beginPath();
-          c.arc(u, v, 6, 0, 7);
+          c.arc(u, v, 6.5, 0, 7);
           c.fillStyle = 'rgba(5, 9, 8, .7)';
           c.fill();
           c.strokeStyle = 'rgba(241, 234, 217, .8)';

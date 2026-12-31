@@ -368,7 +368,7 @@ function end() {
     $('#legend .kept').hidden = false;
     $('#legend .lost').hidden = true;
   }
-  fly(calm.matches ? 0 : small ? 1.2 : 0.8, true);
+  fly(calm.matches ? 0 : small ? 1.6 : 1.8, true);
   button();
   glide([0.86, 0.9], [0.86, 0.75], [0.14, 1.5], [0.14, 0.85], [0.5, 0.8]); // first all of one side, then all of the other
 }
@@ -652,7 +652,7 @@ function storm(way, name = null, bend = null) {
   $('#clock span').textContent = 'after the start';
   $('#find').value = '';
   if (bend) card('The storm takes your way', 'Everything else is the same as before, also the luck.');
-  else card('Bend its way', 'Take the dotted line and pull it somewhere else. The storm starts again and follows.');
+  else card('Bend its way', 'Take the light line by a ring and pull it somewhere else. The storm starts again and follows.');
   $('#line').innerHTML = '<path class="mark" d="M0,58H1000"/><path class="a"/><path class="b"/><path class="now"/>';
   split(0.5);
   fly(calm.matches ? 0 : 1.2);
@@ -946,9 +946,9 @@ function fly(seconds, auto = false) {
     const xs = run.path.map((p) => p[0]),
       ys = run.path.map((p) => p[1]),
       mid = (a) => (Math.min(...a) + Math.max(...a)) / 2;
-    return map.look({ x: cap(mid(xs), 76, 86), y: cap(mid(ys), 16, 26), far: 43, tilt: 0.3 }, seconds);
+    return map.look({ x: cap(mid(xs), 76, 86), y: cap(mid(ys), 18, 24), far: 58, tilt: 0.2 }, seconds);
   }
-  map.look(DAYS[run.d].view, seconds);
+  map.look(run.ended ? WHOLE : DAYS[run.d].view, seconds); // the end shows the whole country
 }
 function cuts(p) {
   const ul = el('ul', undefined, 'cuts');

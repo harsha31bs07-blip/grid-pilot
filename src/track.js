@@ -60,7 +60,7 @@ export class Track {
     return [`${this.name ?? 'Cyclone'}, ${speed}`, on ? 'Over land' : coast > 0 ? `At the coast in ${h} ${h === 1 ? 'hour' : 'hours'}` : 'Over the sea'];
   }
   /** The way, once in every pane. */
-  paint(c, put, eye, bent) {
+  paint(c, put, eye, bent, grips = []) {
     const hour = this.hour(eye),
       { path } = this,
       now = [eye.lon, eye.lat],
@@ -85,8 +85,11 @@ export class Track {
     const every = phone.matches ? 24 : 12;
     this.signs = [];
     for (let h = every * Math.ceil((hour + 3) / every); h < path.length; h += every) {
+      if (grips.some((g) => Math.abs(g - h) < 4)) continue; // there the way can be taken: a larger ring
       const [x, y] = put(path[h]),
-        soon = h - hour;
+        soon = h - hour,
+        q = this.box; // where the label stood in the last picture
+      if (q && x > q[0] - 46 && x < q[2] + 6 && y > q[1] - 10 && y < q[3] + 10) continue;
       c.beginPath();
       c.arc(x, y, 3.5, 0, 7);
       c.fillStyle = '#f1ead9';
@@ -140,6 +143,6 @@ export class Track {
     c.fillStyle = 'rgba(226, 232, 250, .82)';
     c.font = font(500, small ? 12 : 13);
     c.fillText(b, left + 12, top + (small ? 33 : 38));
-    signs?.push([left - 4, top - 4, left + W + 4, top + H + 4]);
+    signs?.push((this.box = [left - 4, top - 4, left + W + 4, top + H + 4]));
   }
 }

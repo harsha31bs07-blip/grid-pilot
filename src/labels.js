@@ -37,7 +37,8 @@ export function labels(map, towns, { now = false, focus = null, hide = false, si
     k++;
   }
   const past = []; // a town that finds no room keeps its small neighbours from standing for it
-  for (const pane of map.panes) {
+  const whole = document.body.classList.contains('empty') ? [{ ...map.panes[0], x: 0, w: 1 }] : map.panes; // no line between the sides yet: one map
+  for (const pane of whole) {
     const lit = map.sides[pane.side].shown;
     let shown = 0;
     for (const t of towns) {
@@ -57,17 +58,19 @@ export function labels(map, towns, { now = false, focus = null, hide = false, si
       if (power >= 0.5 && map.sky.over(t[2], t[3])) continue; // on the cloud only the towns that it hit
       if (past.some(([u, v]) => Math.hypot(u - x, v - y) < 26)) continue;
       past.push([x, y]);
-      if (x + wide > (pane.x + pane.w) * W) continue;
-      const box = [x, y - 11, x + wide, y + 11];
-      if (taken.some((b) => b[0] < box[2] + 14 && b[2] > box[0] - 14 && b[1] < box[3] + 7 && b[3] > box[1] - 7))
-        continue;
+      const free = (b) =>
+          b[0] > pane.x * W + 4 &&
+          b[2] < (pane.x + pane.w) * W &&
+          !taken.some((t) => t[0] < b[2] + 14 && t[2] > b[0] - 14 && t[1] < b[3] + 7 && t[3] > b[1] - 7),
+        box = [[x, y - 11, x + wide, y + 11], [x - wide, y - 11, x, y + 11]].find(free); // right of the town, or left of it
+      if (!box) continue;
       const span = (pool[k] ??= $('#labels').appendChild(el('span')));
       k++;
       shown++;
       taken.push(box);
       span.hidden = false;
       if (span.textContent !== t[0]) span.textContent = t[0];
-      span.style.transform = `translate(${x + 8}px, ${y - 12}px)`;
+      span.style.transform = box[0] < x ? `translate(${x - 8}px, ${y - 12}px) translateX(-100%)` : `translate(${x + 8}px, ${y - 12}px)`;
       span.className = power < 0.5 ? 'off' : '';
     }
   }

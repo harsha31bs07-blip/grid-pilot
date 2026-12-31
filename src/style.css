@@ -1379,6 +1379,10 @@ dialog details[open] {
 .key b:last-child {
   color: var(--mint);
 }
+#about .bars:last-of-type + p,
+#about .bars + p {
+  margin-top: 24px;
+}
 .bars h3 {
   margin: 24px 0 8px;
   font-size: 18px;
@@ -1445,10 +1449,18 @@ dd {
   color: var(--dim);
 }
 .tricks {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
   margin: 14px 0;
+}
+.tricks button {
+  padding-inline: 6px;
+  font-size: 16px;
+  line-height: 1.2;
+}
+.rules + div .yes {
+  max-width: none;
 }
 .tricks button:first-child {
   background: var(--lamp);
@@ -1462,13 +1474,8 @@ dd {
 }
 @media (width > 760px) {
   .tricks {
-    display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     margin-bottom: 0;
-  }
-  .tricks button {
-    padding-inline: 6px;
-    font-size: 16px;
   }
   #guard .tricks + p {
     min-height: 0;
@@ -1676,6 +1683,7 @@ dd {
   .scenes button {
     min-height: 52px;
     padding: 6px;
+    align-items: center;
     column-gap: 12px;
   }
   .scenes .icon {
@@ -1789,7 +1797,7 @@ dd {
   }
   .score span {
     font-size: 13px;
-    white-space: pre-line;
+    white-space: pre;
     line-height: 1.25;
   }
   .score.right {
@@ -2146,6 +2154,13 @@ dd {
   }
 }
 
+/* the title stays where it is when More opens under it */
+@media (width > 760px) and (height > 760px) {
+  #intro {
+    top: 24vh;
+    bottom: auto;
+  }
+}
 /* a low laptop window: the same panel, closer together */
 @media (width > 760px) and (height <= 760px) {
   header {
