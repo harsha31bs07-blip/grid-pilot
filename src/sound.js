@@ -139,7 +139,7 @@ class Sound {
         for (const x of sides[k]) v += x;
         v /= sides[k].length;
       }
-      h.gain.setTargetAtTime(0.09 * v * v, this.audio.currentTime, 0.12);
+      h.gain.setTargetAtTime(0.06 * v * v, this.audio.currentTime, 0.12);
     });
   }
 }
