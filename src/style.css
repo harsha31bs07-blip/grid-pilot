@@ -398,6 +398,13 @@ h1 {
 #wait:empty {
   display: none;
 }
+@media (width > 760px) {
+  [data-state='loading'] #wait {
+    margin-top: 24px;
+    font-size: 21px;
+    color: var(--lamp);
+  }
+}
 
 /* ---- the panel: everything that is not map */
 #panel {

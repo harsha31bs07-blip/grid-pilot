@@ -17,6 +17,16 @@
     <meta property="og:image:alt" content="Night map of India, split by a line: the north dark on the left, lit in green on the right" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="stylesheet" href="./src/style.css" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="./node_modules/@fontsource-variable/anek-latin/files/anek-latin-latin-wdth-normal.woff2" />
+    <link rel="preload" as="fetch" fetchpriority="low" crossorigin href="./map/night-small.webp" />
+    <link rel="preload" as="fetch" fetchpriority="low" crossorigin href="./map/routes.bin?v=2" />
+    <link rel="preload" as="fetch" fetchpriority="low" crossorigin href="./engine.wasm" />
+    <link rel="preload" as="fetch" fetchpriority="low" crossorigin href="./india.json" />
+    <link rel="preload" as="fetch" fetchpriority="low" crossorigin href="./map/land.json" />
+    <link rel="preload" as="fetch" fetchpriority="low" crossorigin href="./map/fed.bin" />
+    <link rel="preload" as="fetch" fetchpriority="low" crossorigin href="./map/places.json" />
+    <link rel="preload" as="fetch" fetchpriority="low" crossorigin href="./july.json" />
+    <link rel="preload" as="fetch" fetchpriority="low" crossorigin href="./guard.wasm" />
   </head>
   <body data-state="loading">
     <div id="map" role="img" aria-label="Night map of India, from a NASA picture, with the power lines"></div>
@@ -34,7 +44,7 @@
       <details class="more"><summary>More</summary><div><button type="button" id="mine">Save the grid yourself</button><button type="button" id="now">India’s wind now</button><button type="button" id="trick">Trick the guard</button><button type="button" id="how">How good is it?</button></div></details>
       <p class="small">Left: 31 July 2012 as it was. Right: our simulation with the AI. Engine in Rust, guard in&nbsp;Blood.</p>
       <p id="less" class="small" hidden>Your device asks for less movement, so the opening did not play. <button type="button" id="move">Play it</button></p>
-      <p id="wait" class="small" role="status"></p>
+      <p id="wait" class="small" role="status">Loading the grid</p>
     </main>
     <div id="opening" aria-hidden="true"><p class="a"><span>31 July 2012, what happened</span><b>0</b><span>million without power</span></p><p class="b"><span>The same day, simulated with our AI</span><b>0</b><span>million without power</span></p><small>Skip</small></div>
 

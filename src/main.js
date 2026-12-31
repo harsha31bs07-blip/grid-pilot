@@ -1489,20 +1489,35 @@ addEventListener('resize', () => {
 });
 
 // ---- start
+const picture = (name) =>
+  file(`map/${name}.webp`, 'blob').then((b) => createImageBitmap(b, { colorSpaceConversion: 'none' }));
+
+async function detail() {
+  let night;
+  try {
+    night = await picture('night');
+    if (!phone.matches) await map.sharpen(night, phone);
+  } catch (e) {
+    console.warn('Keeping the small night map', e);
+  } finally {
+    night?.close();
+  }
+}
+
 try {
-  $('#wait').textContent = 'Loading the grid';
-  const [code, india, july, ground, night, fed, routes, places, g] = await Promise.all([
-    file('engine.wasm', 'arrayBuffer'),
-    file('india.json', 'arrayBuffer'),
-    file('july.json', 'arrayBuffer'),
+  const data = Promise.all(['engine.wasm', 'india.json', 'july.json'].map((f) => file(f, 'arrayBuffer')));
+  const [loaded, ready, ground, night, fed, routes, places, g] = await Promise.all([
+    data,
+    data.then(engine),
     file('map/land.json', 'json'),
-    file(`map/night${phone.matches ? '-small' : ''}.webp`, 'blob').then((b) => createImageBitmap(b, { colorSpaceConversion: 'none' })),
+    picture('night-small'),
     file('map/fed.bin', 'arrayBuffer'),
-    file('map/routes.bin', 'arrayBuffer'),
+    file('map/routes.bin?v=2', 'arrayBuffer'),
     file('map/places.json', 'json'),
     guard(fetch('./guard.wasm')),
   ]);
-  grid = JSON.parse(new TextDecoder().decode(new Uint8Array(india)));
+  files = loaded;
+  grid = JSON.parse(new TextDecoder().decode(files[1]));
   land = ground.states;
   G = g;
   towns = places.map((t) => {
@@ -1510,7 +1525,7 @@ try {
     return [...t.slice(0, 5), t[5].map(([i, k]) => [i, k / all])];
   }); // the shares of the places that feed a town, together one
   map = await NightMap.make($('#map'), { land: ground, buses: grid.buses, grid, night, fed, routes, mobile: phone.matches });
-  E = await engine([code, india, july]);
+  E = ready;
   ways = new Ways(grid);
   spot = new Spot(map, towns, ways);
   feed = new Feed(map, ways, () => {
@@ -1518,7 +1533,6 @@ try {
     names(true);
   });
   lever = new Lever($('#lever'), turned);
-  files = [code.slice(0), india.slice(0), july.slice(0)];
   hands($('#map'));
   map.libre.on('click', (e) => tapped(e.point.x, e.point.y));
   for (const k of ['dragstart', 'zoomstart', 'pitchstart'])
@@ -1535,6 +1549,7 @@ try {
   if (location.hash === '#start') home();
   else play8();
   requestAnimationFrame(loop);
+  if (!phone.matches) detail();
   $('#wait').textContent = '';
   // for tests and for the film: open a day, or go straight to its end
   window.hand = {

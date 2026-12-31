@@ -122,6 +122,20 @@ def route(a, b, most):
     return None
 
 
+def packed(q, known):
+    """One byte per short step. Zero marks an absolute coordinate (see NightMap.read)."""
+    data = bytearray(struct.pack('<H', len(q) | (0 if known else 32768)))
+    last = [0, 0]
+    for i, value in enumerate(q.flat):
+        step = int(value) - last[i % 2]
+        if -128 < step < 128:
+            data.append(128 + step)
+        else:
+            data += struct.pack('<BH', 0, value)
+        last[i % 2] = int(value)
+    return data
+
+
 out, seen, points, straight = bytearray(), defaultdict(int), 0, 0
 for l in grid['lines']:
     a, b = grid['buses'][l[0]], grid['buses'][l[1]]
@@ -144,7 +158,7 @@ for l in grid['lines']:
     q = q[np.r_[True, np.any(np.diff(q.astype(int), axis=0) != 0, axis=1)]]
     if len(q) < 2:
         q = np.array([q[0], q[0]], np.uint16)
-    out += struct.pack('<H', len(q) | (0 if known else 32768)) + q.tobytes()
+    out += packed(q, known)
     points += len(q)
 open(OUT + 'routes.bin', 'wb').write(out)
 print(len(grid['lines']), 'lines,', points, 'points,', straight, '220 kV ties without a mapped way;', len(runs) // 2, 'runs')

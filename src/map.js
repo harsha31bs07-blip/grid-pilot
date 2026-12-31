@@ -36,9 +36,10 @@ precision highp float; uniform mat4 eye; out vec2 uv;
 void main() { uv = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = eye * vec4(uv * vec2(${SIZE}), 0., 1.); }`;
 const PHOTO_F = `#version 300 es
 ${LOOK}
-in vec2 uv; uniform sampler2D night, other; uniform float near, planned, versus, close; out vec4 o;
+in vec2 uv; uniform sampler2D night, preview, other; uniform float fade, near, planned, versus, close; out vec4 o;
 void main() {
   vec3 c = texture(night, uv).rgb; vec2 l = lit(served, uv);
+  if (fade > 0.) c = mix(c, texture(preview, uv).rgb, fade);
   float gap = versus > 0. ? (l.x - lit(other, uv).x) * l.y : 0., kept = smoothstep(.12, .7, gap), lost = -gap; // against the side without the AI
   // the picture holds two things: moonlit land, which is bluish, and lamps, which are not
   float lamps = clamp(max((c.r - c.b * .82) * 2.2, (c.r - .36) * 1.7), 0., 1.), ground = max(0., c.b - lamps * .9);
@@ -299,13 +300,10 @@ export class NightMap {
     this.dark_ = this.program(SHEET_V, DARK_F);
     this.line_ = this.program(LINE_V, LINE_F);
     this.empty = gl.createVertexArray();
-    this.night = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.night);
+    this.night = this.texture();
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, night);
     gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    this.fade = 0;
     const [w, h, ...runs] = new Uint16Array(fed),
       ids = new Uint16Array(w * h);
     for (let i = 0, at = 0; i < runs.length; i += 2) ids.fill(runs[i], at, (at += runs[i + 1]));
@@ -314,6 +312,47 @@ export class NightMap {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16UI, w, h, 0, gl.RED_INTEGER, gl.UNSIGNED_SHORT, ids);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
     for (const s of this.sides) s.servedT = this.table(this.n);
+  }
+  texture() {
+    const { gl } = this,
+      t = gl.createTexture();
+    if (!t) return null;
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    return t;
+  }
+  /** Send the big picture to the GPU a strip at a time so the opening can keep moving. */
+  async sharpen(picture, phone) {
+    const { gl } = this,
+      { width, height } = picture,
+      levels = 1 + Math.floor(Math.log2(Math.max(width, height))),
+      t = this.texture();
+    if (!t) return;
+    try {
+      gl.texStorage2D(gl.TEXTURE_2D, levels, gl.RGB8, width, height);
+      for (let y = 0; y < height; y += 256) {
+        await new Promise(requestAnimationFrame);
+        if (phone.matches) return;
+        const rows = Math.min(256, height - y),
+          part = await createImageBitmap(picture, 0, y, width, rows, { colorSpaceConversion: 'none' });
+        try {
+          gl.bindTexture(gl.TEXTURE_2D, t);
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGB, gl.UNSIGNED_BYTE, part);
+        } finally {
+          part.close();
+        }
+      }
+      gl.generateMipmap(gl.TEXTURE_2D);
+      await new Promise(requestAnimationFrame);
+      if (phone.matches || gl.getError() !== gl.NO_ERROR) return;
+      this.preview = this.night;
+      this.night = t;
+      this.fade = 1;
+    } finally {
+      if (this.night !== t) gl.deleteTexture(t);
+    }
   }
   /** A list of numbers for the shaders, in rows of 64. */
   table(n) {
@@ -336,15 +375,25 @@ export class NightMap {
   }
   /** The real way of every line of the grid, by the pair of places it joins. */
   read(grid, file) {
-    const q = new Uint16Array(file);
+    const q = new Uint8Array(file);
     this.ways = new Map();
     let at = 0;
+    const word = () => q[at++] | (q[at++] << 8);
+    const next = (last) => {
+      const step = q[at++];
+      return step ? last + step - 128 : word();
+    };
     for (const [a, b, kv] of grid.lines) {
-      const head = q[at++],
+      const head = word(),
         n = head & 32767,
         list = [];
-      for (let i = 0; i < n; i++) list.push([66 + q[at + 2 * i] / 2000, 5 + q[at + 2 * i + 1] / 2000]);
-      at += 2 * n;
+      let x = 0,
+        y = 0;
+      for (let i = 0; i < n; i++) {
+        x = next(x);
+        y = next(y);
+        list.push([66 + x / 2000, 5 + y / 2000]);
+      }
       const key = a < b ? a * 8192 + b : b * 8192 + a,
         w = { from: a, kv, known: !(head & 32768), list };
       this.ways.has(key) ? this.ways.get(key).push(w) : this.ways.set(key, [w]);
@@ -561,6 +610,13 @@ export class NightMap {
   // ---- every picture
   draw(seconds, dt) {
     this.follow(dt);
+    if (this.fade) {
+      this.fade = Math.max(0, this.fade - dt * 2);
+      if (!this.fade) {
+        this.gl.deleteTexture(this.preview);
+        this.preview = null;
+      }
+    }
     this.time = seconds;
     this.libre.redraw();
   }
@@ -606,7 +662,9 @@ export class NightMap {
         ['served', side.servedT.t],
         ['fed', this.fed],
         ['other', this.sides[0].servedT.t],
+        ['preview', this.preview ?? this.night],
       ]);
+    gl.uniform1f(u.fade, this.fade);
     gl.uniform1f(u.versus, this.compare && side === this.sides[1] ? 1 : 0);
     gl.uniform1f(u.close, Math.min(1, Math.max(0, (z - 5.4) / 2)));
     gl.uniform1f(u.near, z < 7.6 ? 1 : Math.max(0.12, 1 - (z - 7.6) * 0.5)); // near the ground the streets take over
