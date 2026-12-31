@@ -3,7 +3,7 @@ import { Track, hourly } from './track.js';
 import { accident, damage, differs, km, REPAIR, SCENES, sceneEvents } from './free-core.js';
 import { icon } from './icons.js';
 import { write } from './link.js';
-import { $, calm, card, el, phone, row, side } from './page.js';
+import { $, calm, card, el, phone, row, side, desk } from './page.js';
 import { feel } from './sound.js';
 import { REAL } from './storm.js';
 import { count, words } from './story.js';
@@ -204,7 +204,7 @@ export class Free {
     const c = map.libre.getCenter(),
       seen = this.stations.filter((s) => {
         const [x, y, ok] = map.place(...s.at);
-        return ok && x > side() + 20 && x < innerWidth - 20 && y > 90 && y < innerHeight - (phone.matches ? 330 : 60);
+        return ok && x > side() + 20 && x < innerWidth - 20 && y > 90 && y < innerHeight - (phone.matches ? 330 : 60 + desk());
       });
     if (seen.length) return;
     this.all([...this.stations].sort((a, b) => km(a.at, [c.lng, c.lat]) - km(b.at, [c.lng, c.lat])).slice(0, 3).map((s) => s.at).concat([[c.lng, c.lat]]));
@@ -574,6 +574,17 @@ export class Free {
     this.view.children[0].textContent = `The AI, ${who.toLowerCase()}`;
     this.view.children[1].textContent = guard;
     [sees, does].forEach((t, i) => (this.view.querySelectorAll('dd')[i].textContent = t));
+    const before = this.log.filter((x) => x.kind === 'ai').slice(1, 7),
+      list = el('ol', undefined, 'before');
+    this.view.parentNode.querySelector('.before')?.remove();
+    if (!before.length) return;
+    list.append(el('li', 'Earlier orders'));
+    for (const x of before) {
+      const li = el('li');
+      li.append(el('time', `${Math.floor(x.step / 6)}:${String((x.step % 6) * 10).padStart(2, '0')}`), el('span', x.text.replace(/ Guard: .*/, '')));
+      list.append(li);
+    }
+    this.view.after(list);
   }
   /** When all is lit again: what the AI was good for. Counted like the 300 accidents, by all the hours that people spend in the dark.
       The map goes back to the moment with the largest difference. */
@@ -699,6 +710,15 @@ export class Free {
       h = Math.floor(now / 6),
       m = (now % 6) * 10;
     return `${h}:${String(m).padStart(2, '0')}`;
+  }
+  /** The hours under the curve, for the same stretch of time as the curve. */
+  hours() {
+    const from = Math.max(0, (this.since ?? this.hist[0].length - 72) - 6),
+      shown = Math.max(72, this.hist[0].length - from),
+      each = shown <= 100 ? 12 : shown <= 220 ? 36 : 72,
+      marks = [];
+    for (let s = Math.ceil(from / each) * each; s < from + shown * 0.97; s += each) marks.push([(s - from) / shown, `${s / 6} h`]);
+    return marks;
   }
   curves() {
     const from = Math.max(0, (this.since ?? this.hist[0].length - 72) - 6),

@@ -10,7 +10,7 @@ import { read } from './link.js';
 import { draw, icon } from './icons.js';
 import { forecast, report, Breeze, rings, spots } from './now.js';
 import { Opening } from './opening.js';
-import { $, calm, cap, card, el, overlay, phone, row, side } from './page.js';
+import { $, calm, cap, card, el, overlay, phone, row, side, desk } from './page.js';
 import { Lever, hold } from './press.js';
 import { sheet } from './sheet.js';
 import { feel, sound } from './sound.js';
@@ -69,6 +69,19 @@ function hint(text = '', seconds = 0) {
   $('#wait').textContent = text;
   if (seconds) quiet = setTimeout(hint, seconds * 1000);
 }
+/** Hours under the curve: [place from 0 to 1, text]. Only the desk of a computer shows them. */
+const axis = (marks) => {
+  const key = marks.join();
+  if (axis.key === key) return;
+  axis.key = key;
+  $('#axis').replaceChildren(
+    ...marks.map(([q, text]) => {
+      const s = el('span', text);
+      s.style.left = `${q * 100}%`;
+      return s;
+    }),
+  );
+};
 /** The bar on the left shows where you are. */
 const mark = (at = run?.mode === 'you' ? '#mine' : run ? (run.kind ? '#break' : '[data-day]') : document.body.dataset.state === 'intro' ? '#home' : '#now') => {
   for (const b of document.querySelectorAll('#rail button')) b.dataset.go === at ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
@@ -116,7 +129,7 @@ function room() {
     if (small) return { bottom: innerHeight - top + 10, top: 52 };
   }
   if (intro) return small ? {} : { left: side() + Math.min(620, innerWidth * 0.4) };
-  return small ? { bottom: p.height, top: 56 } : { left: side(), top: 64, bottom: 24 };
+  return small ? { bottom: p.height, top: 56 } : { left: side(), top: 64, bottom: desk() + 24 };
 }
 /** How many pixels of the page the map has for itself. */
 const wide = () => (run ? innerWidth - side() : innerWidth);
@@ -656,6 +669,7 @@ function storm(way, name = null, bend = null) {
   $('#find').value = '';
   if (bend) card('The storm takes your way', 'Everything else is the same as before, also the luck.');
   else card('Bend its way', 'Take the light line by a ring and pull it somewhere else. The storm starts again and follows.');
+  axis([0, 0.25, 0.5, 0.75].map((q) => [q, run.time(Math.floor(q * (run.steps - 1)))]));
   $('#line').innerHTML = '<path class="mark" d="M0,58H1000"/><path class="a"/><path class="b"/><path class="now"/>';
   split(0.5);
   fly(calm.matches ? 0 : 1.2);
@@ -847,6 +861,7 @@ function freeShow() {
   if (run.count && !run.still && !map.compare) versus(true);
   if (map.compare) legend(run.drawn && run.still ? 1e6 : 1.5e6);
   $('#line').innerHTML = run.curves();
+  axis(run.hours());
 }
 function legend(minimum) {
   const [a, b] = map.sides.map((s) => s.goal);
@@ -1029,6 +1044,8 @@ function curves() {
       const x = ((t - day.start) / (day.hours * 60)) * 1000;
       return `<path class="mark" d="M${x},14V58"/>`;
     };
+  const each = Math.max(1, Math.round(day.hours / 6));
+  axis(Array.from({ length: Math.ceil(day.hours / each) }, (_, k) => [(k * each) / day.hours, clock(day.start + k * each * 60)]));
   $('#line').innerHTML =
     `<clipPath id="until"><rect x="0" y="-4" height="70" width="0"/></clipPath><path class="mark" d="M0,58H1000"/>${mark(day.first)}${mark(day.trip)}<g clip-path="url(#until)"><path class="a" d="${path(run.curve[0])}"/><path class="b" d="${path(run.curve[1])}"/></g><path class="now" d="M0,2V58"/>`;
 }
@@ -1182,6 +1199,10 @@ function split(v) {
       ];
   d.style.left = $('#sides').style.left = `${x * 100}%`;
   d.setAttribute('aria-valuenow', Math.round(v * 100));
+  // a name without room for it would be cut by the edge of the map
+  const [left, right] = $('#sides').children;
+  left.style.visibility = run && !phone.matches && v * wide() < left.offsetWidth + 16 ? 'hidden' : '';
+  right.style.visibility = run && !phone.matches && (1 - v) * wide() < right.offsetWidth + 16 ? 'hidden' : '';
 }
 const drag = (node, go) => {
   node.addEventListener('pointerdown', (e) => {
@@ -1499,11 +1520,17 @@ const stormZoom = (e) => (run?.kind === 'storm' || run?.drawn || run?.tool === '
 $('#in').onclick = (e) => map.libre.zoomIn({}, stormZoom(e));
 $('#out').onclick = (e) => map.libre.zoomOut({}, stormZoom(e));
 $('#home').onclick = home;
+// the bar's sound button is a second face of the one in the panel
+new MutationObserver(() => {
+  const [from, to] = [$('#sound'), $('#rail [data-go="#sound"]')];
+  to.setAttribute('aria-pressed', from.getAttribute('aria-pressed'));
+  to.querySelector('i, svg').outerHTML = from.innerHTML;
+}).observe($('#sound'), { childList: true, attributes: true, attributeFilter: ['aria-pressed'] });
 for (const b of document.querySelectorAll('#rail button')) {
   b.onclick = () => {
     if (!E) return;
     const { go } = b.dataset;
-    if (go !== '#home' && go !== '#trick' && go !== '#how') home(); // leaves what is going on, as the way over the start page does
+    if (!['#home', '#trick', '#how', '#sound'].includes(go)) home(); // leaves what is going on, as the way over the start page does
     $(go).click();
   };
 }

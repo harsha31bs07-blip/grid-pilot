@@ -62,25 +62,29 @@
       <button type="button" data-go="#now" title="India’s wind now"><i data-icon="wind"></i><span>Wind now</span></button>
       <button type="button" data-go="#trick" title="Trick the guard"><i data-icon="guard"></i><span>Guard</span></button>
       <button type="button" data-go="#how" title="How good is it?"><i data-icon="bars"></i><span>Results</span></button>
+      <button type="button" data-go="#sound" aria-pressed="false" title="Sound"><i data-icon="mute"></i><span>Sound</span></button>
     </nav>
 
     <div id="panel">
       <button type="button" id="fold" aria-expanded="true" aria-label="Hide the panel" title="Hide the panel" data-icon="back"></button>
       <button type="button" id="grip" aria-label="Show less or more"></button>
       <header><button type="button" id="home" aria-label="Start page" data-icon="back"></button><span id="title"></span><button type="button" id="fresh" aria-label="Repair everything and start again" data-icon="again"></button><button type="button" id="sound" aria-pressed="false" aria-label="Sound" data-icon="mute"></button></header>
-      <div id="top">
-        <div class="score left"><strong>What happened</strong><b>0</b><span></span></div>
-        <div id="clock"><b></b><span>Indian time</span></div>
-        <div class="score right"><strong></strong><b>0</b><span></span></div>
+      <div id="desk">
+        <div id="top">
+          <div class="score left"><strong>What happened</strong><b>0</b><span></span></div>
+          <div id="clock"><b></b><span>Indian time</span></div>
+          <div class="score right"><strong></strong><b>0</b><span></span></div>
+        </div>
+        <svg id="line" viewBox="0 0 1000 60" preserveAspectRatio="none" role="slider" tabindex="0" aria-label="Time of the day"></svg>
+        <div id="axis" aria-hidden="true"></div>
+        <footer><button type="button" id="play" aria-label="Pause"></button><button type="button" id="lever" class="lever" role="switch" aria-checked="false" aria-label="The AI is at the switch"><span>You</span><i></i><span>AI</span></button></footer>
       </div>
-      <svg id="line" viewBox="0 0 1000 60" preserveAspectRatio="none" role="slider" tabindex="0" aria-label="Time of the day"></svg>
       <p id="nation">Curve and card: all of India.</p>
       <div id="feed" hidden><p></p><button type="button">Show the way</button></div>
       <aside id="spot" aria-live="polite" hidden></aside>
       <section id="card" aria-live="polite"></section>
       <section id="turn"></section>
       <div id="tools" role="group" aria-label="What should break?"></div>
-      <footer><button type="button" id="play" aria-label="Pause"></button><button type="button" id="lever" class="lever" role="switch" aria-checked="false" aria-label="The AI is at the switch"><span>You</span><i></i><span>AI</span></button></footer>
     </div>
 
     <dialog id="guard"><form method="dialog"><h2>The guard</h2><button>Close</button></form><div class="text"></div></dialog>

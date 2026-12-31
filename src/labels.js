@@ -1,7 +1,7 @@
 // The names of the towns on the map: the biggest that fit, never over each other or under a card.
 import { $, el, phone } from './page.js';
 const pool = [],
-  IN_THE_WAY = 'header, #panel, #search, #zoom, #sides span, #divider i, #credit, #legend, .cord';
+  IN_THE_WAY = 'header, #panel, #rail, #desk, #tools button, #search, #zoom, #sides span, #divider i, #credit, #legend, .cord';
 let looked = 0;
 
 export function labels(map, towns, { now = false, focus = null, hide = false, signs = [] } = {}) {

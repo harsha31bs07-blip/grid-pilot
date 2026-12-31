@@ -451,7 +451,7 @@ h1 {
 #panel > * {
   order: 2;
 }
-#panel > :is(#grip, header, #top, #line, #nation, #feed, footer) {
+#panel :is(#grip, header, #top, #line, #nation, #feed, footer) {
   order: 1;
 }
 .empty #panel :is(#top, #line, footer) {
@@ -1688,7 +1688,7 @@ dd {
     background: var(--card);
     box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.45);
   }
-  #panel > :is(#tools, footer) {
+  #panel :is(#tools, footer) {
     order: 3 !important;
   }
   #legend {
@@ -2220,7 +2220,7 @@ dd {
     bottom: 12px;
   }
   .scenes button {
-    min-height: 64px;
+    min-height: 60px;
     padding: 8px 12px;
   }
   #card {
@@ -2229,12 +2229,6 @@ dd {
   .answer {
     margin-top: 12px;
     padding: 12px 16px;
-  }
-}
-/* lower still: while something runs, the tools make room for what the AI does */
-@media (width > 760px) and (height <= 690px) {
-  .scene #panel > #tools {
-    display: none;
   }
 }
 
@@ -2250,6 +2244,9 @@ dd {
   syntax: '<length>'; /* so that the script reads pixels */
   inherits: true;
   initial-value: 0px;
+}
+.scenes b {
+  text-wrap: balance;
 }
 #rail,
 #fold {
@@ -2362,23 +2359,13 @@ dd {
     transform: scaleX(-1);
   }
   #sound {
-    position: fixed;
-    z-index: 6;
-    left: 6px;
-    bottom: 12px;
-    width: calc(var(--rail) - 12px);
-    min-height: 62px;
-    display: grid;
-    justify-items: center;
-    align-content: center;
-    gap: 5px;
-    padding: 6px 2px;
-    font-size: 13px;
-    line-height: 1.05;
-    font-weight: 540;
+    display: none;
   }
-  #sound::after {
-    content: 'Sound';
+  #rail [data-go='#sound'] {
+    margin-top: auto;
+  }
+  #rail [aria-pressed='true'] {
+    color: var(--mint);
   }
   /* over the map: the search, then the tools */
   #search {
@@ -2450,7 +2437,6 @@ dd {
 }
 @media (width > 760px) and (hover: hover) {
   #rail button:hover,
-  #sound:hover,
   #fold:hover {
     color: var(--bone);
   }
@@ -2478,5 +2464,165 @@ dd {
   }
   [data-state='run']:not(.told) #sides {
     top: 128px;
+  }
+}
+
+/* ---- the desk: time, the two numbers and the switch, along the bottom like the time bar of a weather map */
+@property --desk {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+#desk {
+  display: contents;
+}
+#axis,
+.before {
+  display: none;
+}
+@media (width > 760px) {
+  body[data-state='run'] {
+    --desk: 108px;
+  }
+  #panel {
+    height: calc(100vh - var(--desk));
+  }
+  [data-state='run'] #desk {
+    position: fixed;
+    z-index: 5;
+    left: var(--rail);
+    right: 0;
+    bottom: 0;
+    height: var(--desk);
+    display: grid;
+    grid-template-columns: auto minmax(120px, 1fr) auto auto minmax(190px, 236px);
+    grid-template-rows: 20px 1fr 18px;
+    column-gap: 28px;
+    padding: 12px 24px 10px;
+    background: #070c17;
+    box-shadow: 0 -1px 0 var(--hair);
+  }
+  [data-state='run'] #desk :is(#top, footer) {
+    display: contents;
+  }
+  [data-state='run'].empty #panel #desk :is(#top, footer) {
+    display: contents;
+  }
+  [data-state='run'].empty #panel #line {
+    display: block;
+  }
+  #desk #play {
+    grid-area: 1 / 1 / -1 / 2;
+    align-self: center;
+    border-radius: 50%;
+  }
+  #desk #clock {
+    grid-area: 1 / 2;
+    align-items: center;
+  }
+  #desk #line {
+    grid-area: 2 / 2;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+  }
+  [data-state='run'] #axis {
+    grid-area: 3 / 2;
+    display: block;
+    position: relative;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--dim);
+    font-variant-numeric: tabular-nums;
+  }
+  #axis span {
+    position: absolute;
+    white-space: nowrap;
+  }
+  #desk .score {
+    grid-row: 1 / -1;
+    align-content: center;
+    min-width: 128px;
+    padding: 0;
+  }
+  #desk .score.left {
+    grid-column: 3;
+  }
+  #desk .score.right {
+    grid-column: 4;
+  }
+  #desk .score b {
+    font-size: 40px;
+    line-height: 1;
+  }
+  #desk .score strong {
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  #desk .score span {
+    max-width: 156px;
+    line-height: 1.15;
+  }
+  #desk #lever {
+    grid-area: 1 / 5 / -1 / 6;
+    align-self: center;
+  }
+  [data-state='turn'] #desk #top {
+    display: block;
+  }
+  [data-state='turn'] #desk #clock b {
+    font-size: 40px;
+  }
+  [data-state='run']:is(.told, .ended) #desk {
+    grid-template-columns: 0 minmax(120px, 1fr) auto auto;
+    column-gap: 28px;
+    padding-left: 0;
+  }
+  [data-state='run'] #divider i {
+    top: calc((100% - var(--desk)) * 0.82);
+  }
+  .ended #desk :is(#play, #lever),
+  .told #desk :is(#play, #lever),
+  [data-state='turn'] #desk :is(#play, #lever, #line, #axis) {
+    display: none;
+  }
+  #zoom,
+  #legend,
+  #credit {
+    margin-bottom: var(--desk);
+  }
+  #fold {
+    top: calc(50% - var(--desk) / 2);
+  }
+  /* what the AI did before, newest first */
+  .before {
+    display: grid;
+    gap: 10px;
+    list-style: none;
+    margin: 20px 0 0;
+    padding: 0;
+    color: var(--dim);
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  .before li:not(:first-child) {
+    display: grid;
+    grid-template-columns: 48px 1fr;
+  }
+  .before li:first-child {
+    font-weight: 620;
+    color: var(--bone);
+  }
+  .before time {
+    font-variant-numeric: tabular-nums;
+  }
+}
+@media (width > 760px) and (width < 1140px) {
+  [data-state='run'] #desk {
+    column-gap: 16px;
+    padding-inline: 16px;
+  }
+  #desk .score {
+    min-width: 0;
   }
 }
