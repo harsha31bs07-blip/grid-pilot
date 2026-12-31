@@ -20,7 +20,8 @@ export function labels(map, towns, { now = false, focus = null, hide = false, si
       return [r.left, r.top, r.right, r.bottom];
     })
     .filter((r) => r[2] > r[0])
-    .concat(signs);
+    .concat(signs)
+    .concat((map.plants ?? []).filter((p) => looked - p.at < 250).map((p) => p.box));
   let k = 0;
   if (focus?.town) {
     // the town that was looked for: over its middle, whatever else is there

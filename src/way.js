@@ -228,7 +228,11 @@ export function drawWay(c, at, map, way, seconds, lit) {
   c.lineWidth = 2;
   if (PLANT) c.stroke(PLANT);
   c.restore();
-  const name = named(way.station[2]);
+  const name = named(way.station[2]),
+    now = performance.now();
+  // for a moment no name of a town may stand here
+  map.plants = (map.plants ?? []).filter((p) => now - p.at < 250);
+  map.plants.push({ at: now, box: [x - 15, y - 15, x + (name ? 21 + name.length * 8 : 15), y + 15] });
   if (!name) return;
   c.font = "600 14px 'Anek Latin Variable', sans-serif";
   c.textBaseline = 'middle';
