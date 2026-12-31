@@ -193,7 +193,7 @@ export async function about(box) {
     ['What a connection carried, on average', `${a.size} MW`, `${b.size} MW`],
   ]);
   p(
-    `After a first comparison (${a.before.toFixed(2)} and ${b.before.toFixed(2)}) we corrected two mistakes: lines that the report lists as out of service, and one station that was not built yet. For the plan the AI uses the readings themselves; our grid says how a cut spreads.`,
+    `After a first comparison (${a.before.toFixed(2)} and ${b.before.toFixed(2)}) we corrected two mistakes: lines that the report lists as out of service, and 400 kV lines at Bhinmal, which cannot have held it to the north that day, because it parted when two smaller lines tripped. For the plan the AI uses the readings themselves; our grid says how a cut spreads.`,
   );
 
   h('Did anybody check the sums?');
@@ -213,7 +213,7 @@ export async function about(box) {
 
   h('What it leaves out');
   list([
-    `Lines inside a region. Only the ${a.ties} and ${b.ties} lines between the regions were read that day, so only those are watched and checked. In our grid ${a.inside[1] === 1 && b.inside[1] === 1 ? 'one line inside a region is' : 'a few lines inside a region are'} above our limit, with and without the cuts.`,
+    `Lines inside a region. We have readings for ${a.ties} big lines on 30 July and ${b.ties + 1} on 31 July, nearly all between the regions, so only those are watched and checked. One of the ${b.ties + 1} had tripped before the last reading, and the first reading from Bina to Gwalior is our estimate. In our grid ${a.inside[1] === 1 && b.inside[1] === 1 ? 'one line inside a region is' : 'a few lines inside a region are'} above our limit, with and without the cuts.`,
     'Voltage and frequency. It checks how much each line carries. A real control room needs all three.',
     'The real limits. The reports give some, the rest are set by the usual rule for long lines.',
     'The dams, factories and trains that need power first. The AI spreads its cuts, at most a fifth of a place, but it does not know them.',

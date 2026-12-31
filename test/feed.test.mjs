@@ -24,7 +24,8 @@ function feed(t, past = false, state = 'Uttar Pradesh') {
   ways.lines([1, 0, 2, 0], [100, 100]);
   globalThis.document = { querySelector: (q) => ({ '#feed': box, '#feed p': p, '#feed button': button })[q] };
   t.after(() => delete globalThis.document);
-  const f = new Feed(map, ways, () => {});
+  const names = [past ? 'In 2012' : 'Without the AI', 'With the AI'],
+    f = new Feed(map, ways, () => {}, () => names);
   f.set(
     [
       'Town',
@@ -45,7 +46,7 @@ function feed(t, past = false, state = 'Uttar Pradesh') {
     f.paint(null, 0, readings);
     return p.textContent;
   };
-  return { f, read, box, button };
+  return { f, read, box, button, names };
 }
 const left = { served: [1, 1], full: [0.8, 0.1], generation: [100, 100, 1] },
   right = { ...left, full: [0.1, 0.8] },
@@ -85,6 +86,21 @@ test('the left side in July is labelled even when the search starts in a blackou
   assert.equal(
     read(off, right),
     'In 2012: no power now.\nWith the AI: over 640 km from Singrauli, a coal power plant.',
+  );
+});
+
+test('a plan of the visitor is not called the AI', (t) => {
+  const { read, names } = feed(t);
+  names[1] = 'With your cuts';
+  assert.match(read(left, right), /\nWith your cuts: over 640 km from Singrauli/);
+});
+
+test('two ways without a plant at the end that differ in length get a line each', (t) => {
+  const { read } = feed(t),
+    none = [0, 0, 0];
+  assert.equal(
+    read({ ...left, generation: none }, { ...right, generation: none }),
+    'Without the AI: over 390 km of big lines.\nWith the AI: over 640 km of big lines.',
   );
 });
 

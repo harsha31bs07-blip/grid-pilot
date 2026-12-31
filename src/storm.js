@@ -64,7 +64,7 @@ export class StormRun {
       this.frames[side].push({
         served: Uint8Array.from(r.served, (x) => Math.round(x * 250)),
         generation: Float32Array.from(r.generation),
-        full: Int8Array.from(r.full, (x) => (x < -9 ? -128 : Math.max(-127, Math.min(127, Math.round(x * 50))))),
+        full: Int16Array.from(r.full, (x) => (x < -9 ? -32768 : Math.round(Math.max(-9, Math.min(9, x)) * 3000))), // fine enough to tell two lines apart that carry almost the same
       });
     }
     this.done++;
@@ -79,7 +79,7 @@ export class StormRun {
     return {
       served: Float32Array.from(f.served, (x) => x / 250),
       generation: f.generation,
-      full: Float32Array.from(f.full, (x) => (x === -128 ? -99 : x / 50)),
+      full: Float32Array.from(f.full, (x) => (x === -32768 ? -99 : x / 3000)),
     };
   }
   time(step) {

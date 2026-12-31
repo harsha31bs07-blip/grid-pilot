@@ -3,9 +3,9 @@ import { $ } from './page.js';
 import { drawWay } from './way.js';
 
 export class Feed {
-  /** go(): the camera moves, because the visitor wants to see the whole way or the town again. */
-  constructor(map, ways, go) {
-    Object.assign(this, { map, ways, go, on: null, wide: false });
+  /** go(): the camera moves, because the visitor wants to see the whole way or the town again. names(): what the two sides are called now. */
+  constructor(map, ways, go, names) {
+    Object.assign(this, { map, ways, go, names, on: null, wide: false });
     $('#feed button').onclick = () => {
       this.wide = !this.wide;
       this.name();
@@ -32,13 +32,13 @@ export class Feed {
     });
     const [left, right] = on.way,
       south = on.past && this.ways.south(routes[1].way.places[0]),
-      same = left && right && left.station === right.station;
+      same = left && right && this.ways.short(left, on.past, true) === this.ways.short(right, on.past, true);
     let text = '';
     if (south) text = this.ways.short(routes[1].way, true, on.lit[1]);
     else if (on.lit.every(Boolean) && same) text = this.ways.short(right, on.past, true);
     else if (!on.lit.some(Boolean) && (right || left)) text = this.ways.short(right || left, on.past, false);
     else if (left || right)
-      text = [on.past ? 'In 2012' : 'Without the AI', 'With the AI']
+      text = this.names()
         .map((side, i) => (on.lit[i] && !on.way[i] ? '' : this.ways.short(on.way[i], on.past, on.lit[i], side)))
         .filter(Boolean)
         .join('\n');

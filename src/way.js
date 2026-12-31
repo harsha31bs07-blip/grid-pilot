@@ -114,9 +114,11 @@ export class Ways {
     if (past && this.south(way.places[0])) return 'In 2012 the south had a grid of its own. It is not part of this day.';
     const km = Math.round(way.places.slice(1).reduce((s, p, i) => s + this.km(way.places[i], p), 0) / 10) * 10,
       g = way.station,
-      from = g ? plant(g) : 'the big lines';
-    if (side) return km ? `${side}: over ${km} km from ${from}.` : `${side}: from ${from}, right here.`;
-    if (!lit) return `No power now. It came ${km ? `over ${km} km ` : ''}from ${from}.`;
+      from = g ? plant(g) : 'the big lines',
+      far = `over ${km} km ${g ? `from ${from}` : 'of big lines'}`; // without a plant the way ends somewhere in the grid
+    if (side) return km ? `${side}: ${far}.` : `${side}: from ${from}, right here.`;
+    if (!lit) return `No power now. It came ${km ? far : `from ${from}`}.`;
+    if (km && !g) return `Its strongest line leads back ${far}.`;
     return km ? `Its strongest line leads back over ${km} km to ${from}.` : `Its power comes from ${from}, right here.`;
   }
   /** past: the day is in 2012, but our grid has the power plants of today. */

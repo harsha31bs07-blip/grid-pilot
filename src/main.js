@@ -1531,7 +1531,7 @@ try {
   feed = new Feed(map, ways, () => {
     fly(calm.matches ? 0 : 1.6);
     names(true);
-  });
+  }, () => [run?.kind ? 'Without the AI' : 'In 2012', $('.right strong').textContent.startsWith('You') ? 'With your cuts' : 'With the AI']);
   lever = new Lever($('#lever'), turned);
   hands($('#map'));
   map.libre.on('click', (e) => tapped(e.point.x, e.point.y));

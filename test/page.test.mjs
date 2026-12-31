@@ -421,3 +421,22 @@ test('exactly ten percent is allowed, for the AI and for a human', () => {
   for (const share of [0.1, 0.05 + 0.05, 0.03 + 0.07])
     assert.ok(new Desk(G).send(byHand(states.map((s) => [s, share])).f).sent);
 });
+
+test('a storm keeps its lines exact enough to say which plant feeds a town', async () => {
+  const { StormRun } = await import('../src/storm.js'),
+    r = new StormRun(E, G, { line: [[88, 14], [87.5, 18], [87.6, 22]] }, null, 1),
+    step = E.step,
+    real = [];
+  E.step = (side, ask) => {
+    const x = step.call(E, side, ask);
+    real[side] = Float64Array.from(x.full);
+    return x;
+  };
+  try {
+    r.next();
+  } finally {
+    E.step = step;
+  }
+  for (const side of [0, 1])
+    r.frame(side, 0).full.forEach((x, l) => assert.ok(real[side][l] < -9 ? x < -9 : Math.abs(x - real[side][l]) < 0.001, `${x} ${real[side][l]}`));
+});

@@ -224,6 +224,11 @@ export class NightMap {
       canvasContextAttributes: { antialias: false, powerPreference: 'high-performance' },
     });
     map.touchZoomRotate.disableRotation();
+    // the lights live on the graphics chip: if the browser takes it away and gives it back, start again instead of showing an empty map
+    map.on('webglcontextrestored', () => {
+      history.replaceState(null, '', '#start');
+      location.reload();
+    });
     map.on('error', (e) => console.warn('map:', e.error?.message ?? e)); // no streets without the net; everything of ours still works
     await new Promise((go) => map.once('style.load', go));
     return new NightMap(map, { box, land, buses, grid, night, fed, routes });
@@ -331,6 +336,7 @@ export class NightMap {
       t = this.texture();
     if (!t) return;
     try {
+      while (gl.getError()); // an older error says nothing about this picture
       gl.texStorage2D(gl.TEXTURE_2D, levels, gl.RGB8, width, height);
       for (let y = 0; y < height; y += 256) {
         await new Promise(requestAnimationFrame);
