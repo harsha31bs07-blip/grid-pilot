@@ -83,7 +83,7 @@ export class Core {
 /** Is it a difference at all? Million hours in the dark: more than one million, and more than two in a hundred. */
 export const differs = (a, b) => (Math.abs(a - b) > Math.max(1, 0.02 * Math.max(a, b)) ? Math.sign(a - b) : 0);
 
-// ---- situations to begin with. We picked them because they show a lot, also the last one, where the AI often does worse. tools/scenes.mjs counts them.
+// ---- situations to begin with. We picked them because they show a lot, also the last one, where the AI does worse. tools/scenes.mjs counts them.
 const hot = (at, radius) => ({ step: 1, what: { heat: [...at, radius, 0.2] }, kind: 'heat', at, radius });
 const lost = (at, radius) => (grid, seed) => {
   const lines = accident(grid, at, radius, seed);
@@ -123,6 +123,7 @@ export const SCENES = [
   },
   {
     key: 'stations',
+    fixed: true, // nothing in it is random, so thirty tries are one try
     place: 'the power plants',
     title: 'One where our AI loses',
     text: 'Heat everywhere, then the four largest power plants stop at once.',

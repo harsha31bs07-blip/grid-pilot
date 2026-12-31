@@ -135,6 +135,24 @@ test('a difference has to be a real one', () => {
   assert.equal(differs(342, 430), -1);
   assert.equal(differs(581, 196), 1);
 });
+test('the lost case is the same with every seed, the others are not', async () => {
+  for (const s of SCENES.slice(1)) {
+    const [a, b] = await Promise.all(
+      [100, 101].map(async (seed) => {
+        const c = await start(seed),
+          plan = s.plan(grid, seed);
+        let sum = 0;
+        for (let i = 0; i < 30; i++) {
+          for (const p of plan) if (p.step === i) c.trouble(p.what);
+          for (const x of c.step().sides) sum += x.served.reduce((q, w) => q + w, 0);
+        }
+        return sum;
+      }),
+    );
+    if (s.fixed) assert.equal(a, b);
+    else if (s.key === 'delhi') assert.notEqual(a, b);
+  }
+});
 test('the situations to begin with exist on this grid, in order, and are counted', () => {
   const counted = JSON.parse(readFileSync(new URL('../public/scenes.json', import.meta.url)));
   assert.deepEqual(Object.keys(counted), SCENES.map((s) => s.key));

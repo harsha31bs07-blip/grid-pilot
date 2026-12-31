@@ -109,10 +109,13 @@ export async function about(box) {
     `What happened comes from the official reports, counted with the people who live there now (WorldPop, 2020). The rest is our simulation. For its first order the AI has only the readings of ${clock(a.first)} on 30 July and of ${clock(b.first)} on 31 July, about half an hour before each blackout. It looks once more at ${clock(a.last)} and at ${clock(b.last)}. What was read later it never sees.`,
   );
   p(
-    `On 30 July its advice is enough. The north takes ${a.share}% less. At the readings of ${clock(a.last)} the grid can then lose any one line, and no other goes over ${a.later}% of what we allow for a short time. One line is at ${a.normal}% of its normal limit, so the AI asks for ${count(a.more)} MW more. That cut comes after the critical minute, but the grid holds without it.`,
+    'Our simulation of these days follows one rule. If, at the minute when the line from Bina tripped, the grid could lose any one of the lines we watch and no other goes over its limit, it holds. If not, everything goes dark as in the reports. We do not work out the collapse itself.',
   );
   p(
-    `On 31 July the same advice fails. The load grows until ${clock(b.last)}, and after one more failure a line would be at ${b.later}% of what we allow for a short time. The AI sees that it needs ${b.more} MW more. By phone we allow 30 minutes for that; the line trips after three. With the switch the cut comes at once, ${b.all}% of the north is off in all, and no line goes over ${b.worst}%, whichever other one fails. No later reading exists to check that against.`,
+    `On 30 July its advice is enough. The north takes ${a.share}% less. At the readings of ${clock(a.last)} the grid can then lose any one of the lines we watch, and no other goes over ${a.later}% of what we allow for a short time. One line is at ${a.normal}% of its normal limit, so the AI asks for ${count(a.more)} MW more. That cut comes after the critical minute, but the grid holds without it.`,
+  );
+  p(
+    `On 31 July the same advice fails. The load grows until ${clock(b.last)}, and after one more failure a line would be at ${b.later}% of what we allow for a short time. The AI sees that it needs ${b.more} MW more. By phone we allow 30 minutes for that; the line trips after three. With the switch the cut comes at once, ${b.all}% of the north is off in all, and no line goes over ${b.worst}%, whichever other one fails. Later there are only readings of single lines, too few to check that against.`,
   );
   p('So the switch matters more than a cleverer plan. That is also why the AI does not get it alone.');
 
@@ -125,7 +128,7 @@ export async function about(box) {
     `We played 31 July ${count(r.stress.reduce((s, x) => s + x.runs, 0))} more times with trouble added. After each cut the AI learns which of the places it asked did not obey, and cuts elsewhere, at most four times. A wrong reading stays wrong the whole time.`,
   );
   table([
-    [`In how many of ${count(deaf.runs)} runs the grid could still lose any one line`, 'Runs'],
+    [`In how many of ${count(deaf.runs)} runs the grid could still lose any one of the lines we watch`, 'Runs'],
     ['Three in ten places do not obey', per(deaf.safe)],
     ['Every reading is about 3% off', per(off.safe)],
     ['Two in ten do not obey, and readings are 3% off', per(both.safe)],
@@ -179,7 +182,7 @@ export async function about(box) {
     'A small second program that shares no code with the AI: the guard. It works every order out again for each line that the AI watches, and only its yes lets an order out, also when the AI is only an adviser and you have already said yes. It is written in Blood, a new language made for code that has to be right. Blood’s checker went through all 5,412 states the desk can be in and all 119,064 moves between them, and found no way around the five rules. Take one rule away and it finds one, as you can see on “Can you trick the guard?”.',
   );
   p(
-    'That search covers who may do what. The arithmetic of the check is tested, not proven. We wrote the whole guard a second time in JavaScript and compared the two: the rules in all 6.4 million combinations, the arithmetic on 10,000 orders spoiled at random.',
+    'That search covers who may do what. The arithmetic of the check is tested, not proven. We wrote the whole guard a second time in JavaScript and compared the two: the rules in all 6.4 million combinations, the arithmetic on 10,000 orders spoiled at random. For the averages over hundreds of runs the engine applies the same limits itself, in Rust.',
   );
 
   h('How close is the grid to the real one?', true);
@@ -198,7 +201,7 @@ export async function about(box) {
 
   h('Did anybody check the sums?');
   p(
-    `A second program did, written in Python with other libraries, without a line of the engine in it. It built both days of 2012 again from the same public data, ${count(C.days[0].lines)} and ${count(C.days[1].lines)} lines. It looked for the smallest cut with a solver that other people wrote (HiGHS). And it took out every line that the AI watches, one at a time, to see what happens to the rest.`,
+    `A second program did, written in Python with other libraries, without a line of the engine in it. It built both days of 2012 again from the same prepared data, ${count(C.days[0].lines)} and ${count(C.days[1].lines)} lines. It looked for the smallest cut with a solver that other people wrote (HiGHS). And it took out every line that the AI watches, one at a time, to see what happens to the rest.`,
   );
   table([
     ['', 'Our engine', 'Second program'],
@@ -215,7 +218,7 @@ export async function about(box) {
   list([
     `Lines inside a region. We have readings for ${a.ties} big lines on 30 July and ${b.ties + 1} on 31 July, nearly all between the regions, so only those are watched and checked. One of the ${b.ties + 1} had tripped before the last reading, and the first reading from Bina to Gwalior is our estimate. In our grid ${a.inside[1] === 1 && b.inside[1] === 1 ? 'one line inside a region is' : 'a few lines inside a region are'} above our limit, with and without the cuts.`,
     'Voltage and frequency. It checks how much each line carries. A real control room needs all three.',
-    'The real limits. The reports give some, the rest are set by the usual rule for long lines.',
+    'The real limits. For 2012 a 400 kV line may carry 691 MW, a figure from the report, and 900 MW for a short time, because protection took 923 MW for a fault. 210 MW at 220 kV is our estimate. The limits of today’s grid follow the usual rule for long lines.',
     'The dams, factories and trains that need power first. The AI spreads its cuts, at most a fifth of a place, but it does not know them.',
     'Badarpur, Narora, and parts of Delhi and Kolkata kept some power in 2012. We show them dark.',
     'That 30 minutes for a phone call and six hours for a cut are our assumptions.',

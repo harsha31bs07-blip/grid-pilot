@@ -468,7 +468,7 @@ export class Free {
     const picked = this.counted && this.scenes[this.counted.key],
       r = this.results,
       proof = picked
-        ? `Our pick. AI better in ${picked.better} of ${picked.tries} tries, worse in ${picked.worse}.| In ${r.cases} random accidents: better in ${r.better}, worse in ${r.worse}. In the rest, no real difference.`
+        ? `Our pick. ${this.counted.fixed ? 'Nothing in it is random, so the AI does worse every time.' : `AI better in ${picked.better} of ${picked.tries} tries, worse in ${picked.worse}.`}| In ${r.cases} random accidents: better in ${r.better}, worse in ${r.worse}. In the rest, no real difference.`
         : `${r.cases} random accidents: AI better in ${r.better}, worse in ${r.worse}.| Counted once. In the rest, no real difference. Where the lines themselves are gone, no switch helps.`,
       did = orders ? `The AI gave ${n}. The guard checked ${orders === 1 ? 'it' : 'every one'}.` : 'No line got too full, so the AI only watched.';
     const [short, long] = proof.split('|'),

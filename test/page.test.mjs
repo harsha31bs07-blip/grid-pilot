@@ -125,11 +125,12 @@ test('what the README says about accidents, the lost case, the grid and the seco
     inside = grid.lines.filter((l) => l[2] <= 1).length, // between two voltages of one substation
     network = `${n(new Set(grid.buses.map((b) => `${b[2]},${b[3]}`)).size)} substations, ${n(grid.lines.length - inside)} lines`;
   assert.ok(readFileSync(new URL('../src/about.js', import.meta.url), 'utf8').includes(`${network}, ${n(inside)} transformers`));
+  assert.equal(S.stations.worse, S.stations.tries);
   for (const x of [
     `${F.most[0].toFixed(1)} | ${F.most[1].toFixed(1)}`,
     `better in ${F.better} of ${F.cases}, worse in ${F.worse}, no real difference in ${F.same}`,
     `${F.worst} million more`,
-    `worse in ${S.stations.worse} of ${S.stations.tries} tries`,
+    `worse, ${S.stations.most[1]} against ${S.stations.most[0]} million at the worst moment`,
     `${network}, ${n(inside)} transformers and ${n(grid.gens.length)} power plants`,
     `${n(C.today.states)} moments`,
     `${Math.max(C.today.flow, ...C.days.map((d) => d.flow)).toFixed(9)} MW`,
