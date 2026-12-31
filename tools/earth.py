@@ -51,7 +51,10 @@ mid = gaussian_filter(low, 5)
 shape = (mid - soft) * 3.2 + (low - mid) * 2.4
 # round and round the storm its bands: what differs from the mean of the ring
 big = (gaussian_filter(low, 14) - gaussian_filter(low, 60)) * 1.5
-light = np.clip(0.74 + 0.34 * np.tanh((shape + big) * 2.4) + (soft - 0.9) * 0.4, 0, 1)
+# the middle of the photo is almost white: there every small difference counts, measured against its surroundings
+detail = low - gaussian_filter(low, 26)
+spread = np.sqrt(gaussian_filter(detail**2, 40)) + 0.012
+light = np.clip(0.73 + 0.25 * np.tanh(detail / spread * 0.85) + 0.10 * np.tanh((low - mid) / 0.03), 0, 1)
 im = np.concatenate([light, thick])
 Image.fromarray((im * 255).astype(np.uint8)).save(OUT + 'cloud.webp', quality=80, method=6)
 Image.fromarray((np.concatenate([light * thick, thick], 1) * 255).astype(np.uint8)).save('shots/cloud.png')

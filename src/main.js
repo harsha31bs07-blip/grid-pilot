@@ -940,7 +940,7 @@ function fly(seconds, auto = false) {
   if (!seconds && !auto) for (const e of ['#map', '#over']) $(e).animate([{ opacity: 0.15 }, { opacity: 1 }], 500); // no flight, but no hard cut either
   if (!run && !focus) return map.look(document.body.dataset.state === 'intro' ? (phone.matches ? HOME_PHONE : HOME) : WHOLE, seconds);
   if (focus?.town && feed.wide) return map.look(feed.view, seconds);
-  if (focus) return map.look({ x: focus.x, y: focus.y, far: focus.far, tilt: focus.town ? 0.9 : 0.5, zoom: focus.town ? (focus.people > 3e6 ? 11 : 12) : undefined }, seconds);
+  if (focus) return map.look({ x: focus.x, y: focus.y, far: focus.far, tilt: focus.town ? 1.05 : 0.5, zoom: focus.town ? (focus.people > 3e6 ? 11.7 : 12.5) : undefined }, seconds);
   if (run.kind === 'free') return map.look(run.look ?? WHOLE, seconds);
   if (run.kind === 'storm') {
     const xs = run.path.map((p) => p[0]),
@@ -1504,7 +1504,7 @@ addEventListener('resize', () => {
 const picture = (name) =>
   file(`map/${name}.webp`, 'blob').then((b) => createImageBitmap(b, { colorSpaceConversion: 'none' }));
 
-/** The mountains and the cloud of a cyclone, made in Blender. Without them the map stays flat and everything works. */
+/** The mountains, the clouds of a cyclone and the sharp ground. Without them the map stays smooth and everything works. */
 async function mountains(sharp) {
   try {
     const [heights, relief, cloud, soil] = await Promise.all(['heights', 'relief', 'cloud', 'soil'].map(picture));

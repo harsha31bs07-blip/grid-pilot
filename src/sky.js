@@ -9,9 +9,9 @@ uniform sampler2D cloud; uniform float turn;
 float part(vec2 uv, float k) { uv = clamp(uv, .004, .996); return textureLod(cloud, vec2(uv.x, (uv.y + k) / 2.), 0.).r; }
 float mass(vec2 uv) { uv = clamp(uv, .03, .97); return textureLod(cloud, vec2(uv.x, (uv.y + 1.) / 2.), 4.5).r; }
 vec2 spun(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y) * .5 + .5; }
-// the middle turns faster than the rim: two pictures that wind up and take turns, so that it never winds up for good
+// the eye of the photo is tiny, so its middle is drawn larger; the middle turns faster than the rim: two pictures that wind up and take turns, so that it never winds up for good
 vec3 sky(vec2 p) {
-  float r = length(p), fast = .34 / (.3 + 2. * r), t = turn * .11; vec3 sum = vec3(0.);
+  float r = length(p), fast = .15 / (.3 + 2. * r), t = turn * .09; p *= mix(.30, 1., smoothstep(0., .42, r)); vec3 sum = vec3(0.);
   for (int i = 0; i < 2; i++) {
     float at = fract(t + .5 * float(i)), w = 1. - abs(2. * at - 1.); vec2 uv = spun(p, turn * .22 + (at - .5) * fast);
     sum += w * vec3(part(uv, 0.), mass(uv), part(uv, 1.));
@@ -33,10 +33,10 @@ void main() {
   vec3 c = sky(p); float r = length(p);
   if (flat_ > 0.) { o = vec4(0., 0., 0., c.z * .62 * power); return; } // its shadow
   float e = .02, dx = sky(p + vec2(e, 0.)).y - c.y, dy = sky(p + vec2(0., e)).y - c.y;
-  float moon = clamp(.92 + (dx - dy) * 3.2, .5, 1.2); // the same low moon as on the mountains, from the south-west
+  float moon = clamp(.98 + (dx - dy) * 3.4, .5, 1.25); // the same low moon as on the mountains, from the south-west
   vec3 rgb = mix(vec3(.16, .22, .36), vec3(.96, .97, 1.), c.x) * moon;
   rgb += vec3(.8, .88, 1.) * flash * smoothstep(.45, .0, distance(p, vec2(.16, .1))) * c.z;
-  float a = c.z * mix(.94, .8, smoothstep(.3, .9, r)) * power; o = vec4(rgb * a, a);
+  c.z *= smoothstep(.0, .045, r) * .75 + .25; rgb *= mix(.35, 1., smoothstep(.0, .06, r)); float a = c.z * mix(.94, .8, smoothstep(.3, .9, r)) * power; o = vec4(rgb * a, a);
 }`;
 const TAIL = 14;
 const WIND_V = `${HEAD}
@@ -57,7 +57,7 @@ void main() {
 }`;
 const WIND_F = `${HEAD}
 in float a, side; out vec4 o;
-void main() { float k = a * (1. - side * side * .8) * .55; o = vec4(vec3(.86, .93, 1.) * k, k); }`;
+void main() { float k = a * (1. - side * side * .8) * .42; o = vec4(vec3(.86, .93, 1.) * k, k); }`;
 
 export class Sky {
   constructor(map) {

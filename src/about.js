@@ -29,12 +29,12 @@ const SOURCES = [
     'the wind around a cyclone; what it does to lines and poles was fitted to the reports on Michaung in 2023',
   ],
   [
-    'NASA Black Marble',
-    'the night photo. We acknowledge the use of imagery provided by services from NASA’s Global Imagery Browse Services (GIBS), part of NASA’s Earth Science Data and Information System (ESDIS)',
+    'NASA Black Marble, Blue Marble and VIIRS',
+    'the lights at night, the land and the sea, and the clouds of a cyclone: those of Amphan on 18 May 2020, from the Suomi NPP satellite, with the eye drawn larger. The place, size and strength of a cyclone come from the model, its shape is this photo. We acknowledge the use of imagery provided by services from NASA’s Global Imagery Browse Services (GIBS), part of NASA’s Earth Science Data and Information System (ESDIS)',
   ],
   [
     'Terrain Tiles by Mapzen, with heights from SRTM and GMTED2010 (U.S. Geological Survey) and ETOPO1 (NOAA)',
-    'the mountains, drawn many times higher than they are and lit in Blender. The cloud of a cyclone is also made in Blender: its place, size and strength come from the model, its shape is a picture',
+    'the mountains, drawn many times higher than they are and lit in Blender',
   ],
   ['OpenFreeMap, © OpenMapTiles, data from OpenStreetMap', 'streets, water and small places when you come close'],
   ['Open-Meteo (CC BY 4.0)', 'the forecast in “India now”'],

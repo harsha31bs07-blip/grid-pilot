@@ -263,17 +263,17 @@ function style() {
         'source-layer': 'landuse',
         minzoom: 9,
         filter: ['match', ['get', 'class'], ['residential', 'commercial', 'industrial', 'retail', 'suburb', 'neighbourhood'], true, false],
-        paint: { 'fill-color': ['match', ['get', 'class'], ['industrial', 'commercial', 'retail'], '#5b4a30', '#4a3218'], 'fill-opacity': grow(9, 0, 12, 0.34), 'fill-antialias': false },
+        paint: { 'fill-color': ['match', ['get', 'class'], ['industrial', 'commercial', 'retail'], '#33456f', '#22305a'], 'fill-opacity': grow(9, 0, 12, 0.42), 'fill-antialias': false },
       },
       // dim asphalt first, then the lamps along it: dots, the way a town looks from a plane at night
-      road('streets', 11.5, ['minor', 'service', 'tertiary'], '#6d4a26', grow(11.5, 0.5, 14, 3), grow(11.5, 0, 13, 0.3)),
-      road('roads', 8.5, ['secondary', 'primary', 'tertiary'], '#a5703a', grow(8.5, 0.5, 14, 5), grow(8.5, 0.22, 12, 0.4)),
+      road('streets', 11.5, ['minor', 'service', 'tertiary'], '#b8742f', grow(11.5, 0.5, 14, 2.6), grow(11.5, 0, 12.4, 0.34)),
+      road('roads', 8.5, ['secondary', 'primary', 'tertiary'], '#d08a3c', grow(8.5, 0.5, 14, 4.4), grow(8.5, 0.22, 12, 0.5)),
       {
         ...road('glow', 8, ['motorway', 'trunk', 'primary'], lamp, 1, 1),
-        paint: { 'line-color': lamp, 'line-width': grow(8, 4, 14, 30), 'line-opacity': 0.13, 'line-blur': grow(8, 4, 14, 26) },
+        paint: { 'line-color': lamp, 'line-width': grow(8, 4, 14, 30), 'line-opacity': 0.2, 'line-blur': grow(8, 4, 14, 26) },
       },
       road('highways', 6.5, ['motorway', 'trunk'], '#ffd9a0', grow(6.5, 0.4, 14, 3), grow(7, 0, 8.6, 0.7, 13, 0.4)),
-      lamps('street-lamps', 12, ['minor', 'service', 'tertiary'], '#ffc27a', grow(12, 0.9, 14, 2), [0, 7], grow(12, 0, 13, 0.9)),
+      lamps('street-lamps', 11.4, ['minor', 'service', 'tertiary'], '#ffc27a', grow(11.4, 0.9, 14, 2.1), [0, 6], grow(11.4, 0, 12.3, 0.95)),
       lamps('road-lamps', 10.5, ['secondary', 'primary'], '#ffcf8e', grow(10.5, 1, 14, 2.8), [0, 5], grow(10.5, 0, 11.6, 0.95)),
       lamps('highway-lamps', 10, ['motorway', 'trunk'], '#fff0d0', grow(10, 1.2, 14, 3.4), [0, 4.5], grow(10, 0, 11, 1)),
       {
@@ -283,7 +283,7 @@ function style() {
         'source-layer': 'building',
         minzoom: 13,
         paint: {
-          'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 6], 4, '#3a2c1c', 20, '#6b4f2e', 60, '#a87d48'],
+          'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 6], 4, '#26345a', 20, '#4d5578', 60, '#c79a5c'],
           'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 13, 0, 13.8, ['*', 1.8, ['coalesce', ['get', 'render_height'], 6]]],
           'fill-extrusion-opacity': 0.9,
           'fill-extrusion-vertical-gradient': true,
@@ -989,7 +989,7 @@ export class NightMap {
     gl.uniform1f(u.raised, this.raised);
     gl.uniform1f(u.versus, this.compare && side === this.sides[1] ? 1 : 0);
     gl.uniform1f(u.close, Math.min(1, Math.max(0, (z - 5.4) / 2)));
-    gl.uniform1f(u.near, z < 7.6 ? 1 : Math.max(0.12, 1 - (z - 7.6) * 0.5)); // near the ground the streets take over
+    gl.uniform1f(u.near, z < 7.6 ? 1 : Math.max(0.1, 1 - (z - 7.6) * 0.42)); // near the ground the streets take over
     gl.uniform1f(u.planned, side.planned ? 1 : 0);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);

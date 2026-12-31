@@ -53,7 +53,7 @@ Three programs that share no code:
 - **The guard, in Blood** (`guard/`). Blood is a new language for code that has to be right. The guard works out each order again and lets it out only if it keeps to these limits. Blood's model checker went through all 5,412 states and 119,064 moves and found no way around its five rules. Take one rule away and it finds one.
 - **A second program, in Python** (`tools/check.py`). It built both days of 2012 again from the same prepared data, with other libraries, and found the same smallest cuts with a solver that other people wrote. Over both days and 1,167 moments of random accidents, always the start and the AI's first orders, the largest difference on any line was 0.000000006 MW.
 
-The page (`src/`) is plain JavaScript with MapLibre and our own WebGL layers for the lights, the mountains and the cyclone. The mountains are real heights, drawn many times higher than they are. Blender lit them and the cloud (`tools/relief.blend.py`, `tools/cloud.blend.py`); the cloud's place, size and strength come from the model, its shape is a picture. The runs you see are not recordings: the engine works them out in your browser while you watch.
+The page (`src/`) is plain JavaScript with MapLibre and our own WebGL layers for the lights, the mountains and the cyclone. The mountains are real heights, drawn many times higher than they are. Blender lit them (`tools/relief.blend.py`). The land, the sea and the clouds are NASA photos (`tools/earth.py`). A cyclone's place, size and strength come from the model; its shape is a photo of Amphan from 18 May 2020, with the eye drawn larger. The runs you see are not recordings: the engine works them out in your browser while you watch.
 
 ## How close is it to the real grid?
 
@@ -87,7 +87,7 @@ It was built by one student with Claude Code, and reviewed with Codex.
 
 - Enquiry committee, *Report on the grid disturbances on 30th July 2012 and 31st July 2012*; Central Electricity Regulatory Commission, orders of 2012 and order 5/SM/2014; Northern Regional Power Committee, agenda of 24 August 2023.
 - Lines, substations, power plants: © OpenStreetMap contributors (ODbL). Power plants and demand: Central Electricity Authority.
-- Night photo: NASA Black Marble, from NASA's Global Imagery Browse Services. Streets and small places: OpenFreeMap, © OpenMapTiles, data from OpenStreetMap.
+- Lights, land and sea, clouds: NASA Black Marble, Blue Marble and VIIRS on Suomi NPP, from NASA's Global Imagery Browse Services. Streets and small places: OpenFreeMap, © OpenMapTiles, data from OpenStreetMap.
 - Heights: Terrain Tiles by Mapzen, from SRTM and GMTED2010 (U.S. Geological Survey) and ETOPO1 (NOAA).
 - Cyclones: IBTrACS v04r01, from the best tracks of the India Meteorological Department and others. Wind forecast: Open-Meteo (CC BY 4.0).
 - People: WorldPop (CC BY 4.0). Towns: GeoNames (CC BY 4.0). Borders: DataMeet (CC BY 4.0). Neighbours: Natural Earth.
