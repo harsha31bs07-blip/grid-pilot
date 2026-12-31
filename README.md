@@ -10,7 +10,7 @@ Tap the map, and power lines break there. On the left nobody helps. On the right
 
 ## Try this first
 
-1. **Break something.** Pick "Heat wave, then Lucknow loses its lines", or take a tool and draw your own accident, heat wave or cyclone. You can also stop a power plant.
+1. **Break something.** Pick "Heat wave, then Lucknow loses its lines", or take a tool and draw your own accident, heat wave or cyclone. You can also stop a power plant. On a computer, "Copy link" at the end gives you a link that plays the same accident again, with the same numbers.
 2. **Find your town.** Type its name. You see its streets, whether it has power on each side, and which power plant its strongest line leads back to.
 3. **Play the blackouts of July 2012.** On 30 July the AI only gives advice, and in our simulation that is enough. On 31 July the same advice comes too late, because a phone call takes longer than the grid has left. So you hand it the switch.
 4. **Take the AI's place.** It is 12:57 on 31 July 2012 and the line trips in three minutes. Pull the states down with your finger until the guard says yes, then compare yourself with the AI.

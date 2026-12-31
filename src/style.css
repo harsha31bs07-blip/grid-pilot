@@ -668,6 +668,24 @@ body:not([data-kind='free']) #fresh,
   flex: auto;
   white-space: nowrap;
 }
+@media (width > 760px) {
+  .told .row {
+    flex-wrap: nowrap;
+  }
+  .told .row button {
+    padding: 0 8px;
+  }
+}
+.row .copy {
+  background: none;
+  color: var(--dim);
+}
+.told .row input {
+  flex: 1;
+  min-width: 0;
+  background: var(--lift);
+  border: 0;
+}
 .row .yes {
   background: var(--mint);
   color: #06140c;
@@ -1641,6 +1659,7 @@ dd {
   }
   /* a short screen: while something is going on, it gets the room, the tools come back afterwards */
   .scene #tools,
+  .row .copy,
   #card .long,
   #card:has(.answer) > p {
     display: none;

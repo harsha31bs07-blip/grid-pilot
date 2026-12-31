@@ -1,6 +1,7 @@
 // "Break something": the grid runs on and on, a visitor breaks it, and the AI answers on the right side of the line.
-import { accident, differs, km, REPAIR, SCENES } from './free-core.js';
+import { accident, damage, differs, km, REPAIR, SCENES, sceneEvents } from './free-core.js';
 import { icon } from './icons.js';
+import { write } from './link.js';
 import { $, calm, card, el, row } from './page.js';
 import { feel } from './sound.js';
 import { cyclone, REAL } from './storm.js';
@@ -12,7 +13,28 @@ const PACE = 0.5,
   SLOW = 0.95, // right after something broke
   QUICK = 0.3,
   FAST = 0.07; // a cyclone on its way, and the hours until everything is lit again
-const HEAT = 0.2;
+const AGAIN = 'The same accident again';
+const lengthOf = (way) => way.slice(1).reduce((sum, p, i) => sum + km(way[i], p), 0);
+
+async function copy(button, text) {
+  const url = location.origin + location.pathname + '#again=' + text;
+  try {
+    await navigator.clipboard.writeText(url);
+  } catch {
+    const input = el('input');
+    input.readOnly = true;
+    input.value = url;
+    input.setAttribute('aria-label', 'Copy link');
+    button.replaceWith(input);
+    input.focus();
+    input.select();
+    input.onblur = () => input.replaceWith(button);
+    return;
+  }
+  button.textContent = 'Copied';
+  clearTimeout(button.timer);
+  button.timer = setTimeout(() => (button.textContent = 'Copy link'), 2000);
+}
 export const TOOLS = [
   ['lines', 'Accident', 'Drag to draw a circle. About six in ten power lines in it break. Two fingers move the map.'],
   ['station', 'Power plant', 'Tap a power plant. It stops at once.'],
@@ -25,7 +47,7 @@ export class Free {
   constructor({ grid, map, files, near, results, storms, scenes, changed }) {
     Object.assign(this, { grid, map, files, near, results, storms, scenes, changed, kind: 'free', game: 0 });
     this.stations = grid.gens
-      .map((g, k) => ({ k, kind: g[1], name: named(g[2]), mw: g[5], at: [grid.buses[g[0]][2], grid.buses[g[0]][3]] }))
+      .map((g, k) => ({ k, kind: g[1], ...this.plant(k) }))
       .filter((s) => s.mw >= 250)
       .sort((a, b) => b.mw - a.mw);
     this.hire();
@@ -52,11 +74,11 @@ export class Free {
     this.changed();
   }
   /** Everything whole again. */
-  start() {
+  start(replay) {
     if (this.dead) this.hire();
     this.game++;
     Object.assign(this, {
-      seed: 1 + Math.floor(Math.random() * 1e6),
+      seed: replay?.seed ?? 1 + Math.floor(Math.random() * 1e6),
       playing: true,
       wait: 0,
       busy: false,
@@ -71,7 +93,10 @@ export class Free {
       log: [],
       scene: null,
       counted: null, // the situation, as long as nobody added something to it
-      plan: [],
+      plan: replay?.events.slice() ?? [],
+      again: !!replay,
+      events: [],
+      pending: [],
       origin: null, // where the last thing broke
       slow: 0,
       repaired: 0, // the step at which everything is repaired
@@ -94,7 +119,14 @@ export class Free {
     });
     this.worker.postMessage({ seed: this.seed, game: this.game });
     this.pick(null);
-    this.menu();
+    if (!replay) return this.menu();
+    const trouble = this.plan.filter((p) => p.kind !== 'give'),
+      original = write(this.seed, trouble);
+    this.scene = this.counted = SCENES.find(
+      (s) => write(this.seed, sceneEvents(s, this.grid, this.seed, trouble[0].step)) === original,
+    );
+    card(AGAIN);
+    this.due();
   }
   /** What to begin with. */
   menu() {
@@ -113,30 +145,32 @@ export class Free {
     if (this.log.length) this.reset();
     document.body.classList.add('scene');
     this.scene = this.counted = scene;
-    this.plan = scene.plan(this.grid, this.seed).map((p) => ({ ...p, step: p.step + this.steps }));
+    this.plan = sceneEvents(scene, this.grid, this.seed, this.steps + Number(this.busy));
     this.due();
   }
-  /** The next parts of a situation, when their time has come. */
+  /** Only one tick can be in flight. Let its result arrive before starting the next story. */
+  input(event) {
+    if (event.kind !== 'give') {
+      this.counted = null;
+      if (this.again) {
+        this.again = false;
+        this.plan = [];
+        this.scene = null;
+      }
+    }
+    if (this.busy) this.pending.push(event);
+    else this.apply(event);
+  }
   due() {
-    while (this.plan.length && this.plan[0].step <= this.steps + 1) {
-      const p = this.plan.shift(),
-        { place } = this.scene;
-      if (p.kind === 'heat') this.trouble(p.what, 'heat', p.radius > 1000 ? 'Heat everywhere' : `A heat wave around ${place}`, 'Everybody turns the fans up: a fifth more power.');
-      else if (p.kind === 'lines') this.accident(p.at, p.radius, p.lines);
-      else if (p.kind === 'storm') {
-        this.way = p.way;
-        this.windy = true;
-        this.trouble(p.what, 'storm', 'A cyclone is coming', 'It follows the dotted line at 25 km/h.');
-      } else {
-        const more = [p];
-        while (this.plan[0]?.kind === 'station') more.push(this.plan.shift());
-        for (const q of more) {
-          this.shocks.push({ at: q.at, radius: 40, t: 0 });
-          if (q !== p) this.send({ trouble: q.what });
-        }
-        this.origin = p.at;
-        feel('trip');
-        this.trouble(p.what, 'station', `The ${more.length} largest power plants stop`, `${count(more.reduce((s, q) => s + q.mw, 0))} MW are missing at once.`);
+    if (this.busy) return;
+    while (this.pending.length) this.apply(this.pending.shift());
+    while (this.plan[0]?.step <= this.steps) {
+      const p = this.plan.shift();
+      if (p.kind !== 'station' || this.scene?.key !== 'stations') this.apply(p, this.scene);
+      else {
+        const group = [p];
+        while (this.plan[0]?.kind === 'station' && this.plan[0].step === p.step) group.push(this.plan.shift());
+        this.plants(group);
       }
     }
   }
@@ -168,7 +202,7 @@ export class Free {
           this.pick(on ? tool : null);
           if (on && this.still) this.goOn();
           if (on && (this.told || !this.log.length)) card(name, text, ...(tool === 'storm' ? [this.real()] : []));
-          else if (!on && !this.log.length) this.menu();
+          else if (!on && !this.log.length) this.again ? card(AGAIN) : this.menu();
         };
         return b;
       }),
@@ -180,7 +214,7 @@ export class Free {
   /** True if the finger belongs to a tool now. at: longitude and latitude; x, y on the page. */
   press(at, x, y) {
     if (!this.tool) return false;
-    this.drag = { at, x, y, tool: this.tool, radius: 60, way: [at], seed: this.seed + this.count };
+    this.drag = { at, x, y, tool: this.tool, radius: 60, way: [at], seed: this.nextSeed };
     feel('press');
     this.aim();
     return true;
@@ -224,44 +258,105 @@ export class Free {
     const d = this.drag;
     this.drag = null;
     if (!d || !ok) return;
-    const { count } = this;
-    this.let_go(d);
-    if (this.count !== count) this.counted = null;
-  }
-  let_go(d) {
-    const where = this.near(...d.at);
-    if (d.tool === 'lines') this.accident(d.at, d.radius, d.lines);
-    else if (d.tool === 'station') {
-      if (!d.station) return card('No power plant there', 'Tap one of the bright rings.');
-      this.stop(d.station);
-    } else if (d.tool === 'heat') {
-      this.trouble({ heat: [...d.at, d.radius, HEAT] }, 'heat', `Heat around ${where}`, `A fifth more power, up to ${Math.round(d.radius)} km away.`);
-    } else {
-      let long = 0;
-      for (let i = 1; i < d.way.length; i++) long += km(d.way[i - 1], d.way[i]);
-      if (long < 200) return card('Too short for a cyclone', 'Draw a longer line, right across the country.');
-      this.way = d.way;
-      this.windy = true;
-      this.trouble({ storm: d.way }, 'storm', 'A cyclone is coming', `It follows your line, ${count(long)} km at 25 km/h.`);
+    const { tool: kind, at, radius, seed, station } = d;
+    if (kind === 'lines') this.accident(at, radius, seed);
+    else if (kind === 'station') {
+      if (!station) return card('No power plant there', 'Tap one of the bright rings.');
+      this.stop(station);
+    } else if (kind === 'heat') this.input({ kind, at, radius });
+    else {
+      const way = d.way.map((p) => p.map((v) => Math.round(v * 100) / 100));
+      if (lengthOf(way) < 200) return card('Too short for a cyclone', 'Draw a longer line, right across the country.');
+      this.input({ kind, way });
     }
   }
-  accident(at, radius, lines = accident(this.grid, at, radius, this.seed + this.count)) {
-    lines.forEach((l) => this.broken.add(l));
-    this.shocks.push({ at, radius, t: 0 });
-    this.origin = at;
-    feel('trip');
-    this.trouble(
-      { lines, hours: REPAIR },
-      'lines',
-      lines.length === 1 ? `A line breaks near ${this.near(...at)}` : `${lines.length} lines break around ${this.near(...at)}`,
-      `Repaired after ${REPAIR} hours.`,
-    );
+  get nextSeed() {
+    return this.seed + this.count + this.pending.filter((e) => e.kind !== 'give').length;
+  }
+  accident(at, radius, seed = this.nextSeed) {
+    this.input({ kind: 'lines', at, radius, seed });
   }
   stop(s) {
-    this.shocks.push({ at: s.at, radius: 30, t: 0 });
-    this.origin = s.at;
+    this.input({ kind: 'station', station: s.k });
+  }
+  give(on) {
+    this.input({ kind: 'give', on });
+  }
+  plant(k) {
+    const g = this.grid.gens[k],
+      bus = this.grid.buses[g[0]];
+    return { name: named(g[2]), mw: g[5], at: [bus[2], bus[3]] };
+  }
+  plants(group) {
+    let mw = 0;
+    for (const p of group) {
+      const s = this.plant(p.station);
+      this.events.push({ ...p, step: this.steps });
+      this.shocks.push({ at: s.at, radius: 40, t: 0 });
+      this.origin = s.at;
+      mw += s.mw;
+      if (p !== group.at(-1)) this.send({ trouble: damage(this.grid, p) });
+    }
     feel('trip');
-    this.trouble({ station: s.k, hours: REPAIR }, 'station', `${s.name} stops`, `${count(s.mw)} MW are missing at once.`);
+    this.trouble(
+      damage(this.grid, group.at(-1)),
+      'station',
+      `The ${group.length} largest power plants stop`,
+      `${count(mw)} MW are missing at once.`,
+    );
+  }
+  apply(p, scene) {
+    this.events.push({ ...p, step: this.steps });
+    if (p.kind === 'give') return this.switchTo(p.on);
+    const { kind, at, radius, way } = p,
+      what = damage(this.grid, p);
+    if (kind === 'lines') {
+      const { lines } = what;
+      lines.forEach((l) => this.broken.add(l));
+      this.shocks.push({ at, radius, t: 0 });
+      this.origin = at;
+      feel('trip');
+      this.trouble(
+        what,
+        kind,
+        lines.length === 1
+          ? `A line breaks near ${this.near(...at)}`
+          : `${lines.length} lines break around ${this.near(...at)}`,
+        `Repaired after ${REPAIR} hours.`,
+      );
+    } else if (kind === 'station') {
+      const s = this.plant(p.station);
+      this.shocks.push({ at: s.at, radius: 30, t: 0 });
+      this.origin = s.at;
+      feel('trip');
+      this.trouble(what, kind, `${s.name} stops`, `${count(s.mw)} MW are missing at once.`);
+    } else if (kind === 'heat') {
+      if (scene)
+        this.trouble(
+          what,
+          kind,
+          radius > 1000 ? 'Heat everywhere' : `A heat wave around ${scene.place}`,
+          'Everybody turns the fans up: a fifth more power.',
+        );
+      else
+        this.trouble(
+          what,
+          kind,
+          `Heat around ${this.near(...at)}`,
+          `A fifth more power, up to ${Math.round(radius)} km away.`,
+        );
+    } else {
+      this.way = way;
+      this.windy = true;
+      this.trouble(
+        what,
+        kind,
+        'A cyclone is coming',
+        scene
+          ? 'It follows the dotted line at 25 km/h.'
+          : `It follows your line, ${count(lengthOf(way))} km at 25 km/h.`,
+      );
+    }
   }
   trouble(what, kind, title, text) {
     if (this.still) this.goOn();
@@ -281,7 +376,7 @@ export class Free {
     }
     this.last = this.steps;
     this.quiet = 0;
-    this.drawn = this.told && kind === 'storm' && this.tool === 'storm';
+    this.drawn = this.told && kind === 'storm' && (this.tool === 'storm' || (this.again && !this.scene));
     this.told = false;
     this.playing = true;
     this.tell();
@@ -291,8 +386,9 @@ export class Free {
     return this.eye?.wind ?? 0;
   }
   hit() {}
-  give(on) {
+  switchTo(on) {
     this.stopped = !on;
+    this.switched(on);
     this.send({ give: on });
     this.log.unshift({
       kind: 'check',
@@ -364,17 +460,27 @@ export class Free {
       this.hist[k].push([s.dark, s.own, s.cut]);
     });
     if (r.act?.sent) this.act(r.act);
+    let finished = false;
     if (!this.told) {
       const gap = r.sides[0].dark - r.sides[1].dark,
         now = { gap, sides: r.sides, step: r.step, index: this.hist[0].length };
       if (gap > (this.best?.gap ?? 0)) this.best = now;
       if (gap < (this.worst?.gap ?? 0)) this.worst = now;
-      this.due();
       // over when everything is repaired and lit again; what a storm tore down in the towns takes days, on both sides
-      const lit = !r.eye && !this.plan.length && r.step > this.repaired && r.step - this.last >= 18 && r.sides.every((s) => s.dark - s.own < 3e5);
+      const lit =
+        !r.eye && r.step > this.repaired && r.step - this.last >= 18 && r.sides.every((s) => s.dark - s.own < 3e5);
       this.quiet = lit ? this.quiet + 1 : 0;
-      if (this.quiet > 3 || (!r.eye && !this.plan.length && r.step - this.last > 400)) this.verdict();
+      finished = this.quiet > 3 || (!r.eye && r.step - this.last > 400);
     }
+    // A link can include earlier rounds followed by Keep going. Count each round separately.
+    if (finished && [...this.plan, ...this.pending].some((p) => p.kind !== 'give')) {
+      this.told = true;
+      this.windy = false;
+      this.fresh = null;
+      finished = false;
+    }
+    this.due();
+    if (finished && !this.plan.length) this.verdict();
     this.changed();
   }
   act(o) {
@@ -403,7 +509,8 @@ export class Free {
     const first = this.log.find((x) => x.kind !== 'ai'),
       box = el('div', undefined, 'answer');
     this.view = null;
-    card(first.title, first.text, box);
+    if (this.again) card(AGAIN, first.title, box);
+    else card(first.title, first.text, box);
     if (this.log[0].kind !== 'ai' && !this.fresh) return box.remove();
     this.view = box;
     this.answer();
@@ -431,6 +538,7 @@ export class Free {
       The map goes back to the moment with the largest difference. */
   verdict() {
     this.told = true;
+    this.again = false;
     this.fresh = null;
     document.body.classList.remove('scene');
     this.windy = false;
@@ -488,13 +596,15 @@ export class Free {
       }
     this.moments = moments;
     if (better || worse) feel(better ? 'yes' : 'no');
-    card(
-      title,
-      quiet ? did : '',
-      ...(quiet ? [] : [table, el('p', did, 'dim long')]),
-      proofs,
-      row(['Try another', () => this.reset(), 'yes'], ['Keep going', () => this.goOn()]),
-    );
+    const link = write(this.seed, this.events),
+      actions = row(['Try another', () => this.reset(), 'yes'], ['Keep going', () => this.goOn()]);
+    if (link) {
+      const b = el('button', 'Copy link', 'copy');
+      b.type = 'button';
+      b.onclick = () => copy(b, link);
+      actions.append(b);
+    }
+    card(title, quiet ? did : '', ...(quiet ? [] : [table, el('p', did, 'dim long')]), proofs, actions);
     if (moments.children.length) $('#card').prepend(moments);
     const most = (this.best?.gap ?? 0) >= -(this.worst?.gap ?? 0) ? this.best : this.worst,
       m = quiet ? null : better ? this.best : worse ? this.worst : most; // no real difference: the largest one there was

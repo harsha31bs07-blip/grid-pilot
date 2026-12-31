@@ -31,6 +31,15 @@ export function accident(grid, at, radius, seed) {
   return all.length || nearest < 0 ? all : [nearest];
 }
 
+/** Only the circle and seed travel with an accident. Find the lines on this grid. */
+export function damage(grid, event) {
+  const { kind, at, radius, seed, station, way } = event;
+  if (kind === 'lines') return { lines: accident(grid, at, radius, seed), hours: REPAIR };
+  if (kind === 'heat') return { heat: [...at, radius, 0.2] };
+  if (kind === 'station') return { station, hours: REPAIR };
+  if (kind === 'storm') return { storm: way };
+}
+
 export class Core {
   constructor(E, G, seed) {
     this.E = E;
@@ -138,3 +147,18 @@ export const SCENES = [
     ],
   },
 ];
+
+/** Scene steps start at one. A link counts how many steps the worker has finished. */
+export function sceneEvents(scene, grid, seed, start) {
+  const events = scene.plan(grid, seed).map((p) => {
+    const { kind, at, radius } = p,
+      step = start + p.step - 1;
+    if (kind === 'station') return { step, kind, station: p.what.station };
+    if (kind === 'storm') return { step, kind, way: p.way };
+    if (kind === 'lines') return { step, kind, at, radius, seed };
+    return { step, kind, at, radius };
+  });
+  // The four plants were always sent with the largest last, together with its card.
+  if (scene.key === 'stations') events.push(events.splice(1, 1)[0]);
+  return events;
+}

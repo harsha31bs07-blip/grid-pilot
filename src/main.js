@@ -5,6 +5,7 @@ import { guardPage } from './guard-page.js';
 import { labels } from './labels.js';
 import { NightMap } from './map.js';
 import { Free } from './free.js';
+import { read } from './link.js';
 import { draw, icon } from './icons.js';
 import { forecast, report, rings, spots } from './now.js';
 import { Opening } from './opening.js';
@@ -404,10 +405,7 @@ function bigLever() {
 /** Somebody pulled the switch while a day or a storm is running. */
 function turned(ai) {
   if (!run || run.ended) return;
-  if (run.kind === 'free') {
-    run.give(ai);
-    return sides('Nobody at the switch', ai ? 'AI at the switch' : 'You took it back');
-  }
+  if (run.kind === 'free') return run.give(ai);
   run.stopped = !ai;
   if (ai) run.desk.give();
   else run.desk.stop();
@@ -726,7 +724,7 @@ function stormCompare(on) {
 
 // ---- break something: today's grid that runs on and on
 /** True when it is there; false when it could not load or something else was opened in the meantime. */
-async function freely() {
+async function freely(replay) {
   if (!play_) {
     const me = ++visit,
       slow = setTimeout(() => me === visit && hint('Loading'), 300);
@@ -742,7 +740,10 @@ async function freely() {
     hint();
     if (!got) {
       if (run) card('This part did not load', 'Check the connection and try again.', row(['Try again', freely, 'yes'], ['Start page', home]));
-      else hint('This part did not load. Check the connection and try again.', 6);
+      else {
+        if (replay?.events) home();
+        hint('This part did not load. Check the connection and try again.', 6);
+      }
       return false;
     }
     const [results, storms, scenes] = got;
@@ -750,6 +751,10 @@ async function freely() {
     play_.build(freely);
     play_.reset = freely;
     play_.send_real = real;
+    play_.switched = (ai) => {
+      lever.set(ai);
+      sides('Nobody at the switch', ai ? 'AI at the switch' : 'You took it back');
+    };
     play_.hit = (at, game = play_.game, was = touched) => {
       if (!at || game !== play_.game || was !== touched) return; // gone, or somebody moved the line
       if (map.flying) return void setTimeout(() => run === play_ && !play_.told && play_.hit(at, game, was), 300); // first the map has to be where it stays
@@ -799,13 +804,12 @@ async function freely() {
   }
   run = play_;
   state('run');
-  run.start();
+  run.start(replay?.events ? replay : null);
   $('#title').textContent = 'Break something';
   $('#clock span').textContent = 'hours';
   $('#find').value = '';
   $('#lever').hidden = false;
-  lever.set(true);
-  sides('Nobody at the switch', 'AI at the switch');
+  run.switched(!run.stopped);
   split(0.5);
   freeShow();
   fly(calm.matches ? 0 : 1.4);
@@ -1546,7 +1550,9 @@ try {
     ...[...new Set(grid.buses.map((b) => b[4]))].sort().map((s) => new Option(s)),
     ...towns.slice(0, 600).map((t) => new Option(`${t[0]}, ${t[1]}`)),
   );
-  if (location.hash === '#start') home();
+  const again = location.hash.startsWith('#again=') && read(location.hash.slice(7));
+  if (again) freely(again);
+  else if (location.hash === '#start') home();
   else play8();
   requestAnimationFrame(loop);
   if (!phone.matches) detail();
