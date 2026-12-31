@@ -127,7 +127,13 @@ h3 {
     0 0 3px var(--ink),
     0 0 7px var(--ink),
     0 0 2px var(--ink);
-  transition: color 0.4s;
+  transition:
+    color 0.4s,
+    opacity 0.24s;
+}
+#labels span[hidden] {
+  display: inline;
+  opacity: 0;
 }
 #labels .off {
   color: #ff9a76;

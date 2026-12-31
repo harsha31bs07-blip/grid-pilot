@@ -1642,6 +1642,7 @@ try {
     return [...t.slice(0, 5), t[5].map(([i, k]) => [i, k / all])];
   }); // the shares of the places that feed a town, together one
   map = await NightMap.make($('#map'), { land: ground, buses: grid.buses, grid, night, earth, fed, routes, mobile: phone.matches });
+  map.libre.on('render', () => names()); // right after the map is drawn: a name must not run a picture behind its town
   E = ready;
   ways = new Ways(grid);
   spot = new Spot(map, towns, ways);
@@ -1684,6 +1685,9 @@ try {
     },
     get turn() {
       return turn;
+    },
+    get towns() {
+      return towns;
     },
     get map() {
       return map;
