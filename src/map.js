@@ -798,6 +798,13 @@ export class NightMap {
       }
     }
     this.time = seconds;
+    // a weak graphics chip: after a second of slow pictures the map gets coarser, twice at most
+    this.slow = dt > 0.034 ? (this.slow ?? 0) + 1 : Math.max(0, (this.slow ?? 0) - 2);
+    if (this.slow > 28 && (this.coarser ?? 0) < 2) {
+      this.slow = 0;
+      this.coarser = (this.coarser ?? 0) + 1;
+      this.libre.setPixelRatio(Math.max(0.75, this.libre.getPixelRatio() * 0.7));
+    }
     if (this.rising && this.raised < 1) this.raised = Math.min(1, this.raised + dt / 1.6);
     const z = this.libre.getZoom(),
       r = this.raised;

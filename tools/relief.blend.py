@@ -1,17 +1,19 @@
-"""India's relief in moonlight, seen straight from above: blender -b --factory-startup -P tools/relief.blend.py -- <heights.npy> <out.png>
+"""India's relief in moonlight, seen straight from above: blender -b --factory-startup -P tools/relief.blend.py -- <heights.npy> <out.png> [half]
 A real surface, lit in Cycles: a low moon in the south-west with soft shadows, and a dim sky that leaves the valleys dark."""
 import math, sys
 import bpy, numpy as np
 
 src, out = sys.argv[sys.argv.index("--") + 1 :][:2]
 h = np.load(src).astype(np.float32)
-h = h.reshape(h.shape[0] // 2, 2, h.shape[1] // 2, 2).mean((1, 3))  # 1792 x 1664
+if "half" in sys.argv:
+    h = h.reshape(h.shape[0] // 2, 2, h.shape[1] // 2, 2).mean((1, 3))  # 1792 x 1664, for phones and the first moment
 H, W = h.shape
+UNIT = W / 6.5  # points in one unit of length
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 # low hills count more than their height, or the Ghats vanish beside the Himalaya
 z = (h / 8848) ** 0.72 * 0.62
-xs, ys = np.meshgrid((np.arange(W) + 0.5) / 256, (H - np.arange(H) - 0.5) / 256)
+xs, ys = np.meshgrid((np.arange(W) + 0.5) / UNIT, (H - np.arange(H) - 0.5) / UNIT)
 co = np.stack([xs, ys, z], 2).reshape(-1, 3)
 i = np.arange(W * H).reshape(H, W)
 quads = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], 2).reshape(-1, 4)
@@ -31,12 +33,12 @@ from mathutils import Vector
 so.rotation_euler = Vector((1, 0.62, -0.72)).to_track_quat("-Z", "Y").to_euler()
 world = bpy.data.worlds.new("sky"); world.use_nodes = True; scene.world = world
 world.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1); world.node_tree.nodes["Background"].inputs[1].default_value = 0.42
-cam = bpy.data.cameras.new("up"); cam.type = "ORTHO"; cam.ortho_scale = max(W, H) / 256
-co_ = bpy.data.objects.new("up", cam); co_.location = (W / 512, H / 512, 5); scene.collection.objects.link(co_); scene.camera = co_
+cam = bpy.data.cameras.new("up"); cam.type = "ORTHO"; cam.ortho_scale = max(W, H) / UNIT
+co_ = bpy.data.objects.new("up", cam); co_.location = (W / UNIT / 2, H / UNIT / 2, 5); scene.collection.objects.link(co_); scene.camera = co_
 r = scene.render; r.engine = "CYCLES"; r.resolution_x, r.resolution_y, r.resolution_percentage = W, H, 100
 r.image_settings.file_format = "PNG"; r.image_settings.color_mode = "BW"; r.image_settings.color_depth = "16"; r.filepath = out
 scene.view_settings.view_transform = "Standard"
-c = scene.cycles; c.samples = 40; c.use_denoising = True; c.max_bounces = 4
+c = scene.cycles; c.samples = 32; c.use_denoising = True; c.max_bounces = 4
 p = bpy.context.preferences.addons["cycles"].preferences
 for kind in ("OPTIX", "CUDA"):
     try:
