@@ -1,6 +1,7 @@
 // The page: two sides of the same day. Left what happened, right the same grid with the AI. The engine is asked again for every picture.
 import { engine } from './engine.js';
 import { Desk, guard } from './desk.js';
+import { get } from './get.js';
 import { guardPage } from './guard-page.js';
 import { labels } from './labels.js';
 import { NightMap } from './map.js';
@@ -27,11 +28,7 @@ const HOME = { x: 82.6, y: 22.4, far: 70 },
 const LATER = 1,
   ALONE = 2,
   HAND = 3; // the orders the engine keeps: 0 the first, then these
-const file = async (f, how) => {
-  const r = await fetch(`./${f}`);
-  if (!r.ok) throw new Error(`${f}: ${r.status}`);
-  return r[how]();
-};
+const file = (f, how) => get(`./${f}`, how);
 let E,
   G,
   map,
@@ -1462,9 +1459,10 @@ function look() {
   } else focus = t ? { name: t[0], town: t, people: t[4], fed: t[5], x: t[2], y: t[3] - (phone.matches ? 0 : 0.02), far: 1.7 } : null;
   spot.close();
   if (run?.kind === 'free') run.near_by = null;
+  $('#feed p').dataset.town = focus?.town?.[0] ?? ''; // a phone shows it: there the name on the map can be out of sight
   feed.set(focus?.town, !run?.kind);
   fly(calm.matches ? 0 : 1.6);
-  if (focus) $('#find').blur();
+  $('#find').blur(); // also closes the keyboard and its row of names on a phone
   if (!run) return; // the wind of today: only the camera goes there
   if (run.kind === 'storm') run.dirty = true;
   else if (!run.kind) {
@@ -1584,7 +1582,7 @@ try {
     file('map/fed.bin', 'arrayBuffer'),
     file('map/routes.bin?v=2', 'arrayBuffer'),
     file('map/places.json', 'json'),
-    guard(fetch('./guard.wasm')),
+    guard(get('./guard.wasm')),
   ]);
   files = loaded;
   grid = JSON.parse(new TextDecoder().decode(files[1]));
@@ -1659,5 +1657,8 @@ try {
 } catch (e) {
   console.error(e);
   document.body.dataset.state = 'intro';
-  $('#wait').textContent = `This page could not start: ${e.message}`;
+  const again = el('button', 'Try again');
+  again.type = 'button';
+  again.onclick = () => location.reload();
+  $('#wait').replaceChildren(e instanceof TypeError && /fetch/i.test(e.message) ? 'The connection broke while loading. ' : `This page could not start: ${e.message}. `, again);
 }

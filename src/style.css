@@ -1954,7 +1954,7 @@ dd {
     right: 62px;
     width: 42px;
     height: 42px;
-    overflow: hidden;
+    overflow: clip; /* hidden could still be scrolled by the browser: the sign slipped aside */
     background: rgba(9, 15, 27, 0.86);
     transition: width 0.25s ease-out;
   }
@@ -2182,6 +2182,12 @@ dd {
   }
   .local:not(.told, .empty) #panel {
     max-height: 70vh;
+  }
+  #feed p::before {
+    content: attr(data-town);
+    display: block;
+    font-size: 18px;
+    font-weight: 640;
   }
   #panel:has(.answer) {
     max-height: 63vh;

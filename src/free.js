@@ -314,7 +314,9 @@ export class Free {
   all(all) {
     const [xs, ys] = [0, 1].map((k) => all.map((p) => p[k])),
       [w, e, s, n] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    this.go_to({ x: (w + e) / 2, y: (s + n) / 2, far: Math.min(66, Math.max(1.2, Math.max(e - w, n - s) * 3 + 0.4)) });
+    // a moment later: the end of a touch stops every flight of the map
+    const game = this.game;
+    setTimeout(() => game === this.game && this.go_to({ x: (w + e) / 2, y: (s + n) / 2, far: Math.min(66, Math.max(1.2, Math.max(e - w, n - s) * 3 + 0.4)) }), 140);
   }
   give(on) {
     this.input({ kind: 'give', on });

@@ -1,4 +1,5 @@
 // A second engine and a second guard beside the page, so that the map stays smooth while the AI thinks.
+import { get } from './get.js';
 import { guard } from './desk.js';
 import { engine } from './engine.js';
 import { Core } from './free-core.js';
@@ -11,7 +12,7 @@ let E,
 async function work(data) {
   if (data.files) {
     E = await engine(data.files);
-    G = await guard(fetch(data.guard));
+    G = await guard(get(data.guard));
   } else if (data.seed !== undefined) {
     core = new Core(E, G, data.seed);
     game = data.game;

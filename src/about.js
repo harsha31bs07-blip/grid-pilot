@@ -1,4 +1,5 @@
 // "How good is it?" Every number comes from public/results.json, which the Rust program engine/src/bin/results.rs writes.
+import { get } from './get.js';
 import { clock, count } from './story.js';
 
 const el = (tag, ...kids) => {
@@ -45,12 +46,10 @@ export async function about(box) {
   const body = box.querySelector('.text');
   if (body.childElementCount) return;
   const [r, S, F, C] = await Promise.all([
-      fetch('./results.json').then((x) => x.json()),
-      fetch('./storm-results.json')
-        .then((x) => (x.ok ? x.json() : null))
-        .catch(() => null),
-      fetch('./free-results.json').then((x) => x.json()),
-      fetch('./check.json').then((x) => x.json()),
+      get('./results.json', 'json'),
+      get('./storm-results.json', 'json').catch(() => null),
+      get('./free-results.json', 'json'),
+      get('./check.json', 'json'),
     ]),
     [a, b] = r.days,
     p = (t) => into.append(el('p', t)),
