@@ -10,7 +10,7 @@ Tap the map, and power lines break there. On the left nobody helps. On the right
 
 ![One accident near Lucknow on a hot evening, both sides at once. Green: lit thanks to the AI](docs/accident.jpg)
 
-![A cyclone as strong as Fani on its way from Chennai to Delhi, in 3D, with both sides of the grid under it](docs/cyclone.jpg)
+![A cyclone as strong as Fani on its way from Chennai to Delhi, with both sides of the grid under it](docs/cyclone.jpg)
 
 ## Try this first
 
