@@ -140,6 +140,8 @@ test('what the README says about accidents, the lost case, the grid and the seco
 test('numbers in words', () => {
   assert.deepEqual(people(807e6), ['807', 'million without power']);
   assert.equal(people(612000)[0], '0.6');
+  assert.equal(people(34200)[0], '0');
+  assert.deepEqual(people(34200, 1e3), ['34,000', 'people without power']);
   assert.equal(people(3.04e6)[0], '3.0');
   assert.equal(words(0), 'Nobody');
   assert.equal(words(23.4e6), '23 million');

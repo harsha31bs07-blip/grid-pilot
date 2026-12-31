@@ -53,7 +53,7 @@ const EDGE_F = `#version 300 es
 precision highp float; in float side; uniform vec4 color; uniform float px; out vec4 o;
 void main() { float a = color.a * clamp(px + .5 - abs(side), 0., 1.); o = vec4(color.rgb * a, a); }`;
 const PHOTO_F = `${LOOK}
-in vec2 uv; in vec3 at, n; uniform sampler2D night, preview, other, relief, soil; uniform float raised, fade, near, planned, versus, close, bend; out vec4 o; ${DUSK}
+in vec2 uv; in vec3 at, n; uniform sampler2D night, preview, other, relief, soil; uniform float raised, fade, near, planned, versus, close, bend, town; out vec4 o; ${DUSK}
 void main() {
   vec3 c = texture(night, uv).rgb; vec2 l = lit(served, uv);
   c = clamp(c + (c - textureLod(night, uv, 1.6).rgb) * .45 * close, 0., 1.); // close up the picture is stretched: its small lights get their edges back
@@ -62,7 +62,7 @@ void main() {
   // the picture holds two things: moonlit land, which is bluish, and lamps, which are not
   float warm = smoothstep(.02, .16, c.r - c.b * .55), glow = max(0., dot(c, vec3(.34, .38, .28)) - .10) / .90 * warm;
   // the camera of the satellite is blinded by a city: its middle comes back from what lies around it
-  float core = textureLod(night, uv, 4.).g, hot = pow(glow, mix(1.05, 1.7, close)) * mix(1., .62 + .46 * core, close), lamps = hot;
+  float core = textureLod(night, uv, 4.).g, hot = pow(glow, mix(1.05, 1.7, close)) * mix(1., .62 + .46 * core, close), lamps = hot * mix(1., .40 / (.55 + .6 * hot), town); hot *= mix(1., .46, town);
   // moonlight on the mountains, from a Blender render of the real heights
   float shade = texture(relief, uv).r / .853, moon = mix(1., shade < 1. ? pow(shade, 1.5) : 1. + (shade - 1.) * 3., raised);
   vec3 land = dusk(texture(soil, uv).rgb, normalize(n), at, moon); land = mix(land, land * 1.35 + vec3(.022, .026, .046) * moon, l.y); // India a little nearer to the moon than its neighbours
@@ -71,7 +71,7 @@ void main() {
   lamp *= mix(vec3(.62, .46, .32) * mix(1., .38, close), vec3(1.12), l.y); // the neighbours stay quiet
   vec3 ember = vec3(.62, .13, .05) * lamps * .55 * l.y;
   vec3 dead = land * mix(1., .30, l.y * (1. - on));
-  lamp = mix(lamp, vec3(.40, 1., .66) * (.8 + .6 * lamps), kept); dead = mix(dead, vec3(.020, .165, .098) + land * vec3(.4, 1.25, .8), kept * .9); // saved by the AI
+  lamp = mix(lamp, vec3(.40, 1., .66) * (.8 + .6 * lamps), kept); dead = mix(dead, vec3(.020, .165, .098) + land * vec3(.4, 1.25, .8), kept * mix(.9, .42, close)); // saved by the AI
   lamp = mix(lamp, vec3(1., .42, .18), smoothstep(.02, .25, lost) * .85); // and what it took away, also where that is little
   dead += vec3(.95, .36, .14) * .8 * smoothstep(.16, 0., abs(lost - .5)) * step(.05, lost); // an edge around what only the AI's side lost
   o = vec4((dead + mix(ember, lamp * pow(lamps, mix(.70, 1.05, close)), on)) * near, 1.);
@@ -170,7 +170,8 @@ const merc = (lon, lat) => {
 };
 
 /** Streets, water and names from OpenFreeMap: they come in when somebody goes near. */
-function style() {
+function style(rings) {
+  const india = { type: 'MultiPolygon', coordinates: rings.map((r) => [[...r, r[0]]]) };
   const lamp = '#ffb35a',
     grow = (...stops) => ['interpolate', ['exponential', 1.6], ['zoom'], ...stops],
     road = (id, min, classes, color, width, opacity) => ({
@@ -272,6 +273,16 @@ function style() {
           'fill-extrusion-vertical-gradient': true,
         },
       },
+      {
+        id: 'states',
+        type: 'line',
+        source: 'near',
+        'source-layer': 'boundary',
+        minzoom: 7.6,
+        filter: ['all', ['==', ['get', 'admin_level'], 4], ['!=', ['get', 'maritime'], 1], ['within', india]],
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#b4c8ff', 'line-width': grow(8, 1.4, 14, 3), 'line-opacity': grow(7.6, 0, 8.2, 0.8) },
+      },
       name('villages', 12.4, ['village', 'suburb', 'quarter'], 13, '#b9b6a4'),
       name('cities', 8.9, ['city'], grow(9, 17, 13, 22), '#f1ead9'),
       name('towns', 8.9, ['town'], grow(8, 12, 13, 17), '#d9d3be'),
@@ -283,7 +294,7 @@ export class NightMap {
   static async make(box, { land, buses, grid, night, earth, fed, routes, mobile }) {
     const map = new Libre({
       container: box,
-      style: style(),
+      style: style(land.india),
       center: [81.5, 22],
       zoom: 4,
       minZoom: 2.3,
@@ -975,6 +986,7 @@ export class NightMap {
     gl.uniform1f(u.raised, this.raised);
     gl.uniform1f(u.versus, this.compare && side === this.sides[1] ? 1 : 0);
     gl.uniform1f(u.close, Math.min(1, Math.max(0, (z - 5.4) / 2)));
+    gl.uniform1f(u.town, Math.min(1, Math.max(0, (z - 5.9) / 1.5))); // the lamps of a large city do not become one white spot
     gl.uniform1f(u.near, z < 7.6 ? 1 : Math.max(0.1, 1 - (z - 7.6) * 0.42)); // near the ground the streets take over
     gl.uniform1f(u.planned, side.planned ? 1 : 0);
     gl.enable(gl.BLEND);
@@ -986,14 +998,14 @@ export class NightMap {
     const z = this.libre.getZoom(),
       u = this.use(gl, this.edge_, eye, side, []),
       ratio = this.libre.getPixelRatio() / 2,
-      near = Math.min(1, Math.max(0, 10 - z)); // the outline is coarse: beside streets it would be wrong
+      near = Math.min(1, Math.max(0, (8.3 - z) / 0.6)); // the outline is coarse: beside streets the finer one of the street map takes over
     if (!near) return;
     gl.uniform2f(u.screen, W / 2, H / 2);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     [
-      [1, [0.62, 0.72, 0.95, 0.10 * near], 0.6],
-      [0, [0.72, 0.83, 1, 0.40 * near], 1],
+      [1, [0.80, 0.88, 1, 0.58 * near], 1.15], // the states
+      [0, [0.86, 0.92, 1, 0.80 * near], 1.6], // the country
     ].forEach(([k, color, wide]) => {
       gl.uniform4f(u.color, ...color);
       gl.uniform1f(u.px, ratio * wide * Math.min(1.8, 0.8 + (z - 3) / 6));

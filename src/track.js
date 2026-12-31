@@ -29,6 +29,8 @@ export function hourly(line, speed = 25) {
   }
   return out;
 }
+/** Where the way comes into India: from the sea, or over a border in the north. */
+const sea = ([x, y]) => y < 21.8 || (x < 71 && y < 23.7);
 export class Track {
   /** path: one place an hour; rings: the shape of India */
   constructor(path, rings, name) {
@@ -57,7 +59,7 @@ export class Track {
       on = this.land[Math.floor(hour)],
       coast = on ? -1 : this.land.indexOf(true, i),
       h = Math.max(1, Math.round(coast - hour));
-    return [`${this.name ?? 'Cyclone'}, ${speed}`, on ? 'Over land' : coast > 0 ? `At the coast in ${h} ${h === 1 ? 'hour' : 'hours'}` : 'Over the sea'];
+    return [`${this.name ?? 'Cyclone'}, ${speed}`, on ? 'Over land' : coast > 0 ? `${sea(this.path[coast]) ? 'At the coast' : 'In India'} in ${h} ${h === 1 ? 'hour' : 'hours'}` : sea([eye.lon, eye.lat]) ? 'Over the sea' : 'Outside India'];
   }
   /** The way, once in every pane. */
   paint(c, put, eye, bent, grips = []) {

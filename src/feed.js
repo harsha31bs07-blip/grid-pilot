@@ -56,7 +56,7 @@ export class Feed {
     const places = this.on.way.flatMap((w) => w?.places ?? []).map((p) => this.map.buses[p]),
       [x, y] = [2, 3].map((k) => places.map((b) => b[k])),
       [w, e, s, n] = [Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)];
-    return { x: (w + e) / 2, y: (s + n) / 2, far: Math.min(40, Math.max(3, Math.max(e - w, n - s) * 3.3 + 1)), tilt: 0.35 };
+    return { x: (w + e) / 2, y: (s + n) / 2, far: Math.min(40, Math.max(3, Math.max(e - w, n - s) * 3.3 + 1)) };
   }
   paint(c, seconds, readings) {
     if (!this.on || !readings?.[0] || !readings[1]) return;

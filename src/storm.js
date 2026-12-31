@@ -210,5 +210,5 @@ export function paint(canvas, map, panes, { line, run, step, seconds, bent }) {
 /** What the big numbers show: everybody without power, and how many of them the storm itself cut off. */
 export const split = ([all, own]) => {
   const [n, u] = people(all);
-  return [n, u, own < 5e4 || all < 5e4 ? '' : `${words(own)} by the\u00a0storm`];
+  return [n, u, own < 5e4 || all < 5e4 ? '' : `${words(own).replaceAll(' ', '\u00a0')}\u00a0by\u00a0the\u00a0storm`];
 };

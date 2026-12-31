@@ -241,6 +241,21 @@ h3 {
   background: rgba(10, 16, 29, 0.94);
   box-shadow: inset 0 0 0 1px var(--hair);
 }
+#miss {
+  position: fixed;
+  z-index: 2;
+  top: 68px;
+  left: 16px;
+  max-width: 248px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(10, 16, 29, 0.94);
+  font-size: var(--small);
+  line-height: 1.35;
+}
+#miss:empty {
+  display: none;
+}
 #search i {
   margin: 0 -2px 0 12px;
   color: var(--dim);
@@ -1462,7 +1477,8 @@ dd {
 .rules + div .yes {
   max-width: none;
 }
-.tricks button:first-child {
+.tricks button[aria-pressed='true'],
+.tricks:not(:has([aria-pressed='true'])) button:first-child {
   background: var(--lamp);
   color: var(--ink);
 }
@@ -1738,7 +1754,23 @@ dd {
     translate: -20px;
   }
   .asking #panel {
-    max-height: 68vh;
+    max-height: 73vh;
+  }
+  /* a hint on the start page lies over the map: the title does not move */
+  [data-state='intro'] #wait:not(:empty) {
+    position: fixed;
+    bottom: calc(100vh - var(--start, 40vh) + 12px);
+    left: 20px;
+    padding: 8px 12px;
+    margin: 0;
+    border-radius: 10px;
+    background: rgba(9, 13, 32, 0.92);
+  }
+  #sheet h2 {
+    flex: 1 0 100%;
+  }
+  #sheet :is(td, th) + :is(td, th) {
+    padding-left: 12px;
   }
   .told #panel {
     max-height: 66vh;
@@ -1797,7 +1829,7 @@ dd {
   }
   .score span {
     font-size: 13px;
-    white-space: pre;
+    white-space: pre-line;
     line-height: 1.25;
   }
   .score.right {
@@ -1844,7 +1876,6 @@ dd {
     font-size: 21px;
     margin-bottom: 3px;
   }
-  #card p,
   /* what a question needs stays in sight: its buttons */
   #card > .row {
     position: sticky;
@@ -2151,6 +2182,14 @@ dd {
   }
   .local:not(.told, .empty) #panel {
     max-height: 70vh;
+  }
+  #panel:has(.answer) {
+    max-height: 63vh;
+  }
+  #miss {
+    top: calc(max(58px, env(safe-area-inset-top) + 50px) + 50px);
+    left: auto;
+    right: 12px;
   }
 }
 

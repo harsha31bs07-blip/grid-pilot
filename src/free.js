@@ -195,6 +195,20 @@ export class Free {
     for (const b of $('#tools').children) b.setAttribute('aria-pressed', b.dataset.tool === tool);
     document.body.classList.toggle('armed', !!tool);
   }
+  /** A tool needs something to work on: a cyclone the whole country, a power plant at least three of them in the picture. */
+  fit(tool) {
+    const { map } = this,
+      z = map.libre.getZoom();
+    if (tool === 'storm' && z > 6) this.wide();
+    if (tool !== 'station' || z < 6) return;
+    const c = map.libre.getCenter(),
+      seen = this.stations.filter((s) => {
+        const [x, y, ok] = map.place(...s.at);
+        return ok && x > 20 && x < innerWidth - (phone.matches ? 20 : 460) && y > 90 && y < innerHeight - (phone.matches ? 330 : 60);
+      });
+    if (seen.length) return;
+    this.all([...this.stations].sort((a, b) => km(a.at, [c.lng, c.lat]) - km(b.at, [c.lng, c.lat])).slice(0, 3).map((s) => s.at).concat([[c.lng, c.lat]]));
+  }
   build(reset) {
     const box = $('#tools');
     box.replaceChildren(
@@ -208,6 +222,7 @@ export class Free {
           if (this.dead) return;
           const on = this.tool !== tool;
           this.pick(on ? tool : null);
+          if (on) this.fit(tool);
           if (on && this.still) this.goOn();
           if (on && (this.told || !this.log.length)) card(name, text, ...(tool === 'storm' ? [this.real()] : []));
           else if (!on && !this.log.length) this.again ? card(AGAIN) : this.menu();
@@ -222,7 +237,7 @@ export class Free {
   /** True if the finger belongs to a tool now. at: longitude and latitude; x, y on the page. */
   press(at, x, y) {
     if (!this.tool) return false;
-    this.drag = { at, x, y, tool: this.tool, radius: 60, way: [at], seed: this.nextSeed };
+    this.drag = { at, x, y, tool: this.tool, radius: this.size(at, 60, 48), way: [at], seed: this.nextSeed };
     feel('press');
     this.aim();
     return true;
@@ -235,9 +250,15 @@ export class Free {
       if (km(q, at) > 12) d.way.push(at);
     } else {
       const far = Math.hypot(x - d.x, y - d.y);
-      if (far > 8) d.radius = Math.min(d.tool === 'heat' ? 900 : 200, Math.max(20, km(d.at, at)));
+      if (far > 8) d.radius = Math.min(d.tool === 'heat' ? 900 : 200, Math.max(this.size(d.at, 20, 10), km(d.at, at)));
     }
     this.aim();
+  }
+  /** A circle that fits what is seen: so many points of the screen in km, never more than `most`. Heat always reaches at least one substation. */
+  size(at, most, points) {
+    const seen = (points * 78.27 * Math.cos((at[1] * Math.PI) / 180)) / 2 ** this.map.libre.getZoom(),
+      least = this.tool === 'heat' ? Math.min(...this.grid.buses.map((b) => km(at, [b[2], b[3]]))) + 0.5 : 0;
+    return Math.max(least, Math.min(most, seen));
   }
   /** What would break if the finger let go now. */
   aim() {
@@ -245,6 +266,8 @@ export class Free {
     if (d.tool === 'lines') {
       const before = d.lines?.length;
       d.lines = accident(this.grid, d.at, d.radius, d.seed);
+      const ends = d.lines.length === 1 ? this.grid.lines[d.lines[0]].slice(0, 2).map((b) => km(d.at, [this.grid.buses[b][2], this.grid.buses[b][3]])) : [0];
+      d.off = Math.min(...ends) > d.radius ? Math.min(...ends) : 0; // no line ends in the circle: the nearest one breaks
       if (before !== undefined && d.lines.length !== before) feel('tick');
     } else if (d.tool === 'station') d.station = this.station(d.x, d.y);
   }
@@ -274,7 +297,7 @@ export class Free {
     } else if (kind === 'heat') this.input({ kind, at, radius });
     else {
       const way = d.way.map((p) => p.map((v) => Math.round(v * 100) / 100));
-      if (lengthOf(way) < 200) return card('Too short for a cyclone', 'Draw a longer line, right across the country.');
+      if (lengthOf(way) < 200) return card('Too short for a cyclone', 'Draw a longer line, right across the country.', this.real());
       this.input({ kind, way });
     }
   }
@@ -286,6 +309,12 @@ export class Free {
   }
   stop(s) {
     this.input({ kind: 'station', station: s.k });
+  }
+  /** The camera goes back until all these places are in the picture: the whole line that broke, or the next power plants. */
+  all(all) {
+    const [xs, ys] = [0, 1].map((k) => all.map((p) => p[k])),
+      [w, e, s, n] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    this.go_to({ x: (w + e) / 2, y: (s + n) / 2, far: Math.min(66, Math.max(1.2, Math.max(e - w, n - s) * 3 + 0.4)) });
   }
   give(on) {
     this.input({ kind: 'give', on });
@@ -323,6 +352,7 @@ export class Free {
       lines.forEach((l) => this.broken.add(l));
       this.shocks.push({ at, radius, t: 0 });
       this.origin = at;
+      if (!scene && radius < 12) this.all(lines.flatMap((l) => this.map.way(l)).concat([at]));
       feel('trip');
       this.trouble(
         what,
@@ -501,7 +531,7 @@ export class Free {
     if (o.cut >= 1) parts.push(`homes use ${count(o.cut)} MW less, by turns`);
     const did = (parts.join(', ') || 'A small correction').replace(/^./, (c) => c.toUpperCase());
     this.log.unshift({ kind: 'ai', title: `${line}: ${Math.round(o.full * 100)}% full`, text: `${did}. Guard: yes, ${o.ms}\u00a0ms.`, step: this.steps });
-    this.fresh = [`Order ${o.number - this.first}`, `${line} is at ${Math.round(o.full * 100)}% of its limit.`, `${did}.`, `Guard: yes, ${o.ms}\u00a0ms`];
+    this.fresh = [`Order ${o.number - this.first}`, `${line} ${phone.matches ? 'at' : 'is at'} ${Math.round(o.full * 100)}%${phone.matches ? '' : ' of its limit'}.`, `${did}.`, `Guard: yes, ${o.ms}\u00a0ms`];
     for (const [k, mw] of o.turn.slice(0, 7)) {
       const g = this.grid.gens[k],
         bus = this.grid.buses[g[0]];
@@ -780,7 +810,7 @@ export class Free {
         const hot = drag.tool === 'heat',
           [x, y, R] = ring(drag.at, drag.radius, hot ? 'rgba(255, 190, 90, .95)' : 'rgba(255, 122, 74, .95)', 2.5, hot ? [] : [7, 6]);
         const g = c.createRadialGradient(x, y, 0, x, y, R);
-        g.addColorStop(0, hot ? 'rgba(255, 170, 60, .34)' : 'rgba(255, 90, 40, .20)');
+        g.addColorStop(0, hot ? `rgba(255, 170, 60, ${R > 700 ? 0.16 : 0.34})` : 'rgba(255, 90, 40, .20)');
         g.addColorStop(1, hot ? 'rgba(255, 170, 60, .06)' : 'rgba(255, 90, 40, .05)');
         c.fillStyle = g;
         c.fill();
@@ -798,7 +828,7 @@ export class Free {
           c.stroke();
         }
         say(
-          hot ? '+20%' : drag.lines.length === 1 ? '1 line' : `${drag.lines.length} lines`,
+          hot ? (R > 700 ? `+20%, ${Math.round(drag.radius)} km around` : '+20%') : drag.off ? `Nearest line, ${Math.max(1, Math.round(drag.off))} km away` : drag.lines.length === 1 ? '1 line' : `${drag.lines.length} lines`,
           x,
           Math.max(30, y - R - 14),
           hot ? '#ffd08a' : '#ffb08c',

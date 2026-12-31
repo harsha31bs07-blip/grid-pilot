@@ -76,7 +76,7 @@ test('the same plant gets one sentence, different sources get a line each', (t) 
   assert.equal(read(off, right), 'Without the AI: no power now.\n' + second);
   assert.equal(
     read({ ...left, generation: [100, 100, 90] }, right),
-    'Without the AI: from Uri, a dam, right here.\n' + second,
+    'Without the AI: from Uri, a dam, close by.\n' + second,
   );
   assert.equal(button.hidden, false);
 });

@@ -117,10 +117,10 @@ export class Ways {
       g = way.station,
       from = g ? plant(g) : 'the big lines',
       far = `over ${km} km ${g ? `from ${from}` : 'of big lines'}`; // without a plant the way ends somewhere in the grid
-    if (side) return km ? `${side}: ${far}.` : `${side}: from ${from}, right here.`;
+    if (side) return km ? `${side}: ${far}.` : `${side}: from ${from}, close by.`;
     if (!lit) return `No power now. It came ${km ? far : `from ${from}`}.`;
     if (km && !g) return `Its strongest line leads back ${far}.`;
-    return km ? `Its strongest line leads back over ${km} km to ${from}.` : `Its power comes from ${from}, right here.`;
+    return km ? `Its strongest line leads back over ${km} km to ${from}.` : `Its power comes from ${from}, close by.`;
   }
   /** past: the day is in 2012, but our grid has the power plants of today. */
   tell(way, past) {
@@ -130,7 +130,7 @@ export class Ways {
       n = way.lines.length,
       g = way.station;
     const from = g ? plant(g) : `a big line ${km} km away`;
-    if (!n) return g ? `Its power comes from ${from} right here.` : 'No line brings any power here now.';
+    if (!n) return g ? `Its power comes from ${from} close by.` : 'On the side you tapped, no line brings power here now.';
     return `Follow the strongest line back, again and again: ${n === 1 ? 'one line' : `${n} lines`} and ${km} km to ${from}.${past ? ' Our grid has today’s power plants, scaled to 2012.' : ''}`;
   }
 }

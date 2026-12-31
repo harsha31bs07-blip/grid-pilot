@@ -4,8 +4,9 @@ export const clock = (m) => {
   const t = ((Math.floor(m) % 1440) + 1440) % 1440;
   return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 };
-export const people = (x) =>
-  x < 5e4
+/** least: below that it counts as nobody; in one town a few thousand are worth saying. */
+export const people = (x, least = 5e4) =>
+  x < least
     ? ['0', 'million without power']
     : x >= 9.95e6
       ? [String(Math.round(x / 1e6)), 'million without power']
@@ -20,7 +21,7 @@ export const words = (x) => {
 export const DAYS = [
   {
     name: '30 July 2012',
-    view: { x: 78.8, y: 27.2, far: 34, tilt: 0.3 },
+    view: { x: 78.8, y: 27.2, far: 34 },
     dark: 'the whole north went dark. It was using about 36,000 MW.',
     kept: 'Badarpur in Delhi',
     news: [
@@ -34,7 +35,7 @@ export const DAYS = [
   },
   {
     name: '31 July 2012',
-    view: { x: 81.8, y: 26.2, far: 37, tilt: 0.3 },
+    view: { x: 81.8, y: 26.2, far: 37 },
     dark: 'the north, the east and the north-east went dark, about 48,000 MW.',
     kept: 'parts of Delhi and Kolkata',
     news: [

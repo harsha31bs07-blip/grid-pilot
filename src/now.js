@@ -146,7 +146,7 @@ export function rings(canvas, map, pane, list, f, before = null) {
     if (v >= strong) {
       const text = `${t[0]} ${Math.round(v * KMH)}`,
         box = [at - 4, y - 10, at + c.measureText(text).width + 4, y + 10];
-      if (box[2] <= W && !names.some((b) => b[0] < box[2] && b[2] > box[0] && b[1] < box[3] && b[3] > box[1])) {
+      if (box[2] <= W && !(W < 760 && box[1] < 108) && !names.some((b) => b[0] < box[2] && b[2] > box[0] && b[1] < box[3] && b[3] > box[1])) {
         names.push(box);
         label = text;
       }

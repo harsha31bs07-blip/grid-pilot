@@ -110,6 +110,7 @@ export function guardPage(dialog, g) {
     b.type = 'button';
     b.onclick = () => {
       const { verdict, text, ms } = tryOrder(g, key);
+      for (const x of buttons.children) x.setAttribute('aria-pressed', x === b);
       answer.className = verdict === VERDICT.ok ? 'yes' : 'no';
       answer.replaceChildren(text, el('small', ` ${ms} ms`, 'dim'));
       answer.scrollIntoView({ block: 'nearest' });

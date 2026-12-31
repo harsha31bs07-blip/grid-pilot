@@ -20,9 +20,9 @@ import { DAYS, clock, count, people, say, words } from './story.js';
 import { Turn } from './turn.js';
 import { Ways } from './way.js';
 
-const HOME = { x: 82.6, y: 22.4, far: 70, tilt: 0.12 },
-  HOME_PHONE = { x: 82.3, y: 21.4, far: 78, tilt: 0.12 },
-  WHOLE = { x: 82.6, y: 22.4, far: 70, tilt: 0.12 },
+const HOME = { x: 82.6, y: 22.4, far: 70 },
+  HOME_PHONE = { x: 82.3, y: 21.4, far: 78 },
+  WHOLE = { x: 82.6, y: 22.4, far: 70 },
   STEP = 10; // minutes from one point of the curve to the next
 const LATER = 1,
   ALONE = 2,
@@ -300,7 +300,7 @@ function trip() {
   map.wave(0, lon, lat, begin, 1.6);
   if (!ok) map.wave(1, lon, lat, begin, 1.6);
   if (!free && !focus) {
-    map.look({ x: lon, y: lat + 0.4, far: 17, tilt: 0.5 }, 0.9);
+    map.look({ x: lon, y: lat + 0.4, far: 17 }, 0.9);
     run.later.push({ in: begin + 0.35, go: () => fly(1.7, true) });
   }
 }
@@ -492,7 +492,7 @@ function yours(clocked = true) {
   );
   const see = () => {
     map.leave(room());
-    map.look({ x: 78.2, y: 30.2, far: phone.matches ? 24 : 26, tilt: 0.3 }, calm.matches ? 0 : 1.4);
+    map.look({ x: 78.2, y: 30.2, far: phone.matches ? 24 : 26 }, calm.matches ? 0 : 1.4);
   };
   see();
 }
@@ -574,6 +574,7 @@ function empty() {
   spot.close();
   state('draw');
   $('#title').textContent = 'The grid of 21 May 2026';
+  $('#find').value = '';
   const all = { served: new Float32Array(map.n).fill(1), full: new Float32Array(today()).fill(0.3) };
   for (const s of [0, 1]) {
     map.show(s, all.served, all.full, true);
@@ -681,9 +682,9 @@ function stormShow(at) {
     map.show(s, f.served, f.full);
     map.sides[s].planned = false;
     run.readings[s] = f;
-    const [n, unit, own] = focus ? people(inPlace(f.served)) : shares(run.people[s][at]);
+    const [n, unit, own] = focus ? people(inPlace(f.served), 1e3) : shares(run.people[s][at]);
     box.children[1].textContent = fine ? (run.people[s][at][0] / 1e6).toFixed(1) : n;
-    box.children[2].textContent = own ? `${unit}\n${own}` : unit;
+    box.children[2].textContent = own ? `${unit}\n${own}` : focus ? `${unit} in ${focus.name}` : unit;
   });
   const top = Math.max(5e6, ...run.people[0].map((p) => p[0]), ...run.people[1].map((p) => p[0])),
     x = (k) => (((k + 1) / run.steps) * 1000).toFixed(1),
@@ -771,6 +772,7 @@ async function freely(replay) {
     };
     /** The camera goes to where the two sides differ most, then the line sweeps over it: all without the AI, all with it. */
     play_.reveal = ([a, b], worse, compare) => {
+      play_.near_by = null;
       if (play_.drawn) return stormCompare(compare);
       const list = grid.buses
         .map((x, i) => ({ x: x[2], y: x[3], n: x[5] * Math.max(0, (b.served[i] - a.served[i]) * (worse ? -1 : 1)) }))
@@ -788,10 +790,20 @@ async function freely(replay) {
       if (all > 3e5 && !free) {
         const [w, e] = ends('x'),
           [s, n] = ends('y');
-        play_.look = { x: (w + e) / 2, y: (s + n) / 2, far: cap(Math.max(e - w, n - s) * 2.6 + 12, 26, 66), tilt: 0.3 };
+        play_.look = { x: (w + e) / 2, y: (s + n) / 2, far: cap(Math.max(e - w, n - s) * 2.6 + 12, 26, 66) };
         fly(calm.matches ? 0 : 1.4, true);
       }
       calm.matches ? split(0.4) : glide([0.94, 1.4], [0.94, 0.9], [0.06, 1.7], [0.06, 1.2], [0.4, 0.9]);
+    };
+    // for a tool: the camera goes where it can work, also away from the town that somebody looked for
+    play_.go_to = (view) => {
+      play_.near_by = view;
+      fly(calm.matches ? 0 : 1.6);
+    };
+    play_.wide = () => {
+      play_.near_by = null;
+      if (focus) play_.whole();
+      else fly(calm.matches ? 0 : 1.2);
     };
     play_.back = () => {
       if (play_.drawn) slide = null;
@@ -799,7 +811,7 @@ async function freely(replay) {
       fly(calm.matches ? 0 : 1.2, true);
     };
   }
-  turn = line = wind = focus = play_.look = null;
+  turn = line = wind = focus = play_.look = play_.near_by = null;
   free = false;
   $('#turn').replaceChildren();
   card();
@@ -842,6 +854,11 @@ function legend(minimum) {
     kept += x[5] * Math.max(0, b[i] - a[i]);
     lost += x[5] * Math.max(0, a[i] - b[i]);
   });
+  if (focus) {
+    // what the map shows here, not what is green somewhere else in the country
+    const gap = inPlace(a) - inPlace(b);
+    [kept, lost, minimum] = [Math.max(0, gap), Math.max(0, -gap), 2e4];
+  }
   $('#legend .kept').hidden = kept < minimum;
   $('#legend .lost').hidden = lost < minimum;
 }
@@ -913,7 +930,7 @@ function play8() {
   if (calm.matches) return home();
   stage();
   map.leave({});
-  map.look({ x: 82.3, y: phone.matches ? 19 : 22.4, far: 70, tilt: 0.12 });
+  map.look({ x: 82.3, y: phone.matches ? 19 : 22.4, far: 70 });
   versus(true);
   opening = new Opening({
     map,
@@ -934,19 +951,21 @@ function play8() {
 // ---- camera
 /** auto: the page moves the camera by itself; not when the visitor holds it. */
 function fly(seconds, auto = false) {
+  document.body.classList.toggle('local', !!focus && !!run?.kind); // the number is about the town, the curve about the country
   if (auto && free) return;
   free = false;
   map.leave(room());
   if (!seconds && !auto) for (const e of ['#map', '#over']) $(e).animate([{ opacity: 0.15 }, { opacity: 1 }], 500); // no flight, but no hard cut either
   if (!run && !focus) return map.look(document.body.dataset.state === 'intro' ? (phone.matches ? HOME_PHONE : HOME) : WHOLE, seconds);
+  if (run?.kind === 'free' && run.near_by) return map.look(run.near_by, seconds);
   if (focus?.town && feed.wide) return map.look(feed.view, seconds);
-  if (focus) return map.look({ x: focus.x, y: focus.y, far: focus.far, tilt: focus.town ? 1.05 : 0.5, zoom: focus.town ? (focus.people > 3e6 ? 11.7 : 12.5) : undefined }, seconds);
+  if (focus) return map.look({ x: focus.x, y: focus.y, far: focus.far, zoom: focus.town ? (focus.people > 3e6 ? 11.7 : 12.5) : undefined }, seconds);
   if (run.kind === 'free') return map.look(run.look ?? WHOLE, seconds);
   if (run.kind === 'storm') {
     const xs = run.path.map((p) => p[0]),
       ys = run.path.map((p) => p[1]),
       mid = (a) => (Math.min(...a) + Math.max(...a)) / 2;
-    return map.look({ x: cap(mid(xs), 76, 86), y: cap(mid(ys), 18, 24), far: 58, tilt: 0.2 }, seconds);
+    return map.look({ x: cap(mid(xs), 76, 86), y: cap(mid(ys), 18, 24), far: 58 }, seconds);
   }
   map.look(run.ended ? WHOLE : DAYS[run.d].view, seconds); // the end shows the whole country
 }
@@ -1059,9 +1078,9 @@ function step(dt) {
 function numbers() {
   [$('.left'), $('.right')].forEach((box, s) => {
     // the numbers count along with the lights
-    const [n, unit] = people(run.ended ? run.peaks[s] : inPlace(map.sides[s].shown)),
+    const [n, unit] = people(run.ended ? run.peaks[s] : inPlace(map.sides[s].shown), focus ? 1e3 : undefined),
       what = run.ended ? (s ? `${unit.split(' ')[0]}, simulated` : unit.replace('without power', 'at the worst')) : run.still ? unit.replace('without power', `at ${run.time}`) : unit,
-      text = focus && run.kind === 'free' ? `${what} in ${focus.name}` : what;
+      text = focus ? `${what} in ${focus.name}` : what;
     if (box.children[1].textContent !== n) box.children[1].textContent = n;
     if (box.children[2].textContent !== text) box.children[2].textContent = text;
   });
@@ -1403,11 +1422,34 @@ function tapped(x, y) {
   });
   feel('press');
 }
+/** Names that people still type. */
+const ONCE = {
+  bangalore: 'Bengaluru', mysore: 'Mysuru', mangalore: 'Mangaluru', bombay: 'Mumbai', calcutta: 'Kolkata', madras: 'Chennai', trivandrum: 'Thiruvananthapuram',
+  cochin: 'Kochi', calicut: 'Kozhikode', baroda: 'Vadodara', gurgaon: 'Gurugram', pondicherry: 'Puducherry', allahabad: 'Prayagraj', poona: 'Pune', benares: 'Varanasi',
+  banaras: 'Varanasi', vizag: 'Visakhapatnam', orissa: 'Odisha', hubli: 'Hubballi', belgaum: 'Belagavi', gulbarga: 'Kalaburagi', simla: 'Shimla', 'new delhi': 'Delhi',
+};
+let missing = 0;
 /** Only one town or one state, from the search field. */
 function look() {
-  const want = $('#find').value.trim().toLowerCase(),
-    t = towns.find((x) => `${x[0]}, ${x[1]}`.toLowerCase() === want) ?? towns.find((x) => x[0].toLowerCase() === want),
-    at = grid.buses.filter((b) => b[4].toLowerCase() === want);
+  const typed = $('#find').value.trim(),
+    want = (ONCE[typed.toLowerCase()] ?? typed).toLowerCase(),
+    starts = (name) => want.length > 2 && name.toLowerCase().startsWith(want);
+  let at = grid.buses.filter((b) => b[4].toLowerCase() === want),
+    t = towns.find((x) => `${x[0]}, ${x[1]}`.toLowerCase() === want) ?? towns.find((x) => x[0].toLowerCase() === want);
+  if (want && !t && !at.length) {
+    // only the beginning of a name
+    const state = grid.buses.find((b) => starts(b[4]))?.[4];
+    if (state) at = grid.buses.filter((b) => b[4] === state);
+    else t = towns.find((x) => starts(x[0]));
+  }
+  clearTimeout(missing);
+  $('#miss').textContent = '';
+  if (want && !t && !at.length) {
+    $('#miss').textContent = `We do not have “${typed}”. Try a larger town nearby, or a state.`;
+    missing = setTimeout(() => ($('#miss').textContent = ''), 6000);
+    return; // the map stays where it is
+  }
+  if (want) $('#find').value = at.length ? at[0][4] : `${t[0]}, ${t[1]}`;
   if (at.length) {
     const low = (k) => Math.min(...at.map((b) => b[k])),
       high = (k) => Math.max(...at.map((b) => b[k]));
@@ -1417,12 +1459,12 @@ function look() {
       y: (low(3) + high(3)) / 2 - 0.2,
       far: cap(Math.max(high(2) - low(2), high(3) - low(3)) * 2.6, 6, 30),
     };
-  } else focus = t ? { name: t[0], town: t, people: t[4], fed: t[5], x: t[2], y: t[3] - 0.02, far: 1.7 } : null;
+  } else focus = t ? { name: t[0], town: t, people: t[4], fed: t[5], x: t[2], y: t[3] - (phone.matches ? 0 : 0.02), far: 1.7 } : null;
   spot.close();
+  if (run?.kind === 'free') run.near_by = null;
   feed.set(focus?.town, !run?.kind);
   fly(calm.matches ? 0 : 1.6);
   if (focus) $('#find').blur();
-  document.body.classList.toggle('local', !!focus && run?.kind === 'free');
   if (!run) return; // the wind of today: only the camera goes there
   if (run.kind === 'storm') run.dirty = true;
   else if (!run.kind) {
@@ -1446,7 +1488,7 @@ $('#sound').onclick = async () => {
 };
 $('#whole').onclick = () => {
   $('#find').value = '';
-  if (run) run.look = null;
+  if (run) run.look = run.near_by = null;
   if (focus) look();
   else fly(calm.matches ? 0 : 0.9);
 };
