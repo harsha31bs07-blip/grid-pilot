@@ -106,9 +106,9 @@ void main() {
 const LINE_V = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 in vec2 corner; in vec4 ends; in float before; in uvec4 how; // from, to, number, kind: 1 between the regions, 2 the 220 kV level
-uniform mat4 eye; uniform vec2 screen; uniform vec4 storm; uniform float px, wide, small; uniform sampler2D served, full;
+uniform mat4 eye; uniform vec2 screen; uniform vec4 storm; uniform float px, wide, small, beam; uniform sampler2D served, full;
 ${HIGH}
-out vec4 c; out float along, side; flat out float off, gone, hot, way_, fat;
+out vec4 c; out float along, side; out vec2 here; flat out float off, gone, hot, way_, fat, long_;
 float look(sampler2D t, uint i) { return texelFetch(t, ivec2(int(i) % ${WIDE}, int(i) / ${WIDE}), 0).r; }
 void main() {
   vec3 n; vec4 a = eye * vec4(stand(ends.xy, high(ends.xy / vec2(${SIZE})), n), 1.), b = eye * vec4(stand(ends.zw, high(ends.zw / vec2(${SIZE})), n), 1.);
@@ -116,19 +116,28 @@ void main() {
   float f = look(full, how.z), on = min(look(served, how.x), look(served, how.y)), tie = (how.w & 1u) == 1u ? 1. : 0., low = (how.w & 2u) == 2u ? 1. : 0.;
   way_ = f < 0. ? -1. : 1.; gone = f < -9. ? 1. : 0.; off = max(gone, on < .03 ? 1. : 0.); f = abs(f); hot = mix(smoothstep(1.0, 1.06, f) * small, smoothstep(.97, 1.03, f), tie) * (1. - off);
   float scale = mix(min(wide, 1.65), wide, max(off, smoothstep(.97, 1., f)));
-  float w = px * mix(mix(1.7, 1.2, low) * scale, 4.5, hot) + px; fat = w / px;
-  vec4 p = mix(a, b, corner.x); p.xy += (vec2(-way.y, way.x) * corner.y * w + way * (corner.x * 2. - 1.) * w * .5 * hot) / screen * p.w; gl_Position = vec4(p.xy, 0., p.w);
+  // a line over its limit is drawn a second time as a beam (beam = 1): a wider strip around it, for the glow and the round ends
+  float w = beam > .5 ? 18. * px : px * mix(1.7, 1.2, low) * scale + px, t = beam > .5 ? corner.x + (corner.x * 2. - 1.) * w / max(len, .01) : corner.x; fat = w / px; long_ = len; here = vec2(t * len, corner.y * w);
+  vec4 p = mix(a, b, corner.x); p.xy += (vec2(-way.y, way.x) * corner.y * w + way * (corner.x * 2. - 1.) * w * min(beam, 1.)) / screen * p.w; gl_Position = beam > .5 && hot < .01 ? vec4(2., 2., 2., 1.) : vec4(p.xy, 0., p.w);
   vec4 calm = vec4(.72, .82, 1., mix(mix(.15, .065, low), mix(.47, .37, low), smoothstep(.5, 1., f))); calm.rgb = mix(calm.rgb, vec3(1., .74, .42), smoothstep(.7, 1., f));
   float risk = storm.w * smoothstep(storm.z, storm.z * .55, distance(mix(ends.xy, ends.zw, corner.x), storm.xy)); calm = mix(calm, vec4(1., .86, .58, .62), risk * .8); // where gusts can break it
-  c = off > .5 ? vec4(.92, .27, .13, mix(mix(.42, .2, low), .9, gone)) : mix(calm, vec4(1., .38, .16, 1.), hot);
-  along = before + corner.x * length(ends.zw - ends.xy); side = corner.y;
+  c = off > .5 ? vec4(.92, .27, .13, mix(mix(.42, .2, low), .9, gone)) : calm;
+  along = before + t * length(ends.zw - ends.xy); side = corner.y;
 }`;
 const LINE_F = `#version 300 es
-precision highp float; in vec4 c; in float along, side; flat in float off, gone, hot, way_, fat; uniform float time, beat; out vec4 o;
+precision highp float; in vec4 c; in float along, side; in vec2 here; flat in float off, gone, hot, way_, fat, long_; uniform float time, beat, beam, px; out vec4 o;
 void main() {
+  if (beam > .5) { // first the thin line in one colour, then its bright core and a soft glow (with MAX, so that the joints of a bent line do not show)
+    float d = length(vec2(max(0., max(-here.x, here.x - long_)), here.y)) / px, body = 1. - smoothstep(2.1, 2.1 + 1.3 / px, d), core = 1. - smoothstep(.2, 1.7, d);
+    float glow = (.50 * exp(-d * d / 26.) + .20 * exp(-d * d / 90.)) * smoothstep(18., 11., d) * (1. + .12 * sin(time * 2.2));
+    float bead = fract(way_ * along / beat * .5 - time * .3), k = smoothstep(.45, .95, bead) * (1. - smoothstep(.95, 1., bead));
+    if (beam < 1.5) o = vec4(1., .47, .19, 1.) * body * hot;
+    else o = vec4(max(vec3(1., .42, .12) * glow * (1. + .5 * k), vec3(1., .92, .78) * core * (.62 + .38 * k)), max(glow, core)) * hot;
+    return;
+  }
   float edge = clamp((1. - abs(side)) * fat, 0., 1.), a = c.a * edge; vec3 rgb = c.rgb;
   if (off > .5) a *= mix(1., step(.45, fract(along / beat * 9.)), gone);
-  else { float bead = fract(way_ * along / beat - time * .45), k = smoothstep(.86, .985, bead) * (1. - smoothstep(.985, 1., bead)); rgb = mix(rgb, vec3(1., .95, .82), k * .7); a = min(1., a * (.85 + 1.1 * k)); a *= 1. + hot * .25 * sin(time * 5.); } // light that runs the way the power goes
+  else { float bead = fract(way_ * along / beat - time * .45), k = smoothstep(.86, .985, bead) * (1. - smoothstep(.985, 1., bead)); rgb = mix(rgb, vec3(1., .95, .82), k * .7); a = min(1., a * (.85 + 1.1 * k)); } // light that runs the way the power goes
   o = vec4(rgb * a, a);
 }`;
 
@@ -1100,6 +1109,14 @@ export class NightMap {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.bindVertexArray(this.old.shape);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, z > 5.6 ? this.count : this.high);
+    const many = z > 5.6 ? this.count : this.high;
+    gl.uniform1f(u.beam, 0);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, many);
+    gl.uniform1f(u.beam, 1); // the lines over their limit, on top
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, many);
+    gl.uniform1f(u.beam, 2);
+    gl.blendEquation(gl.MAX);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, many);
+    gl.blendEquation(gl.FUNC_ADD);
   }
 }
