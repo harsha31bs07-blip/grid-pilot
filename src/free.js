@@ -3,7 +3,7 @@ import { Track, hourly } from './track.js';
 import { accident, damage, differs, km, REPAIR, SCENES, sceneEvents } from './free-core.js';
 import { icon } from './icons.js';
 import { write } from './link.js';
-import { $, calm, card, el, phone, row } from './page.js';
+import { $, calm, card, el, phone, row, side } from './page.js';
 import { feel } from './sound.js';
 import { REAL } from './storm.js';
 import { count, words } from './story.js';
@@ -141,7 +141,7 @@ export class Free {
       b.onclick = () => this.play(s);
       list.append(b);
     }
-    card('What goes wrong today?', '', list, el('p', 'Or choose a tool and break it yourself.', 'dim'));
+    card('What goes wrong today?', '', list, el('p', phone.matches ? 'Or choose a tool and break it yourself.' : 'Or take a tool above the map and break it yourself.', 'dim'));
   }
   play(scene) {
     if (this.log.length) this.reset();
@@ -204,7 +204,7 @@ export class Free {
     const c = map.libre.getCenter(),
       seen = this.stations.filter((s) => {
         const [x, y, ok] = map.place(...s.at);
-        return ok && x > 20 && x < innerWidth - (phone.matches ? 20 : 460) && y > 90 && y < innerHeight - (phone.matches ? 330 : 60);
+        return ok && x > side() + 20 && x < innerWidth - 20 && y > 90 && y < innerHeight - (phone.matches ? 330 : 60);
       });
     if (seen.length) return;
     this.all([...this.stations].sort((a, b) => km(a.at, [c.lng, c.lat]) - km(b.at, [c.lng, c.lat])).slice(0, 3).map((s) => s.at).concat([[c.lng, c.lat]]));

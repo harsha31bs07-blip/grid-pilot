@@ -1,5 +1,5 @@
 // The way of a cyclone: where it was, where it goes, a mark every six hours, and one label with what matters: how strong, and when it reaches the coast.
-import { phone } from './page.js';
+import { phone, side } from './page.js';
 const KM = 111.2;
 export const inside = (ring, [x, y]) => {
   let odd = false;
@@ -121,7 +121,7 @@ export class Track {
       px = small ? 44 : 76,
       py = small ? 58 : 84,
       free = cut && x + px < cut + 12 && x + px + W > cut - 12 ? cut + 14 : x + px, // not over the line between the sides
-      left = Math.max(12, Math.min(innerWidth - W - 12, free)),
+      left = Math.max(side() + 12, Math.min(innerWidth - W - 12, free)),
       top = Math.max(small ? 100 : 124, y - py - H);
     c.setLineDash([]);
     c.lineCap = 'round';

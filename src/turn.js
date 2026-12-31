@@ -1,5 +1,6 @@
 // "Your turn": 31 July 2012, 12:57. Three minutes before the line from Bina trips, a visitor pulls power off the states of the north by hand.
 // Every move goes through the engine and the guard, so the answer follows the finger.
+import { side } from './page.js';
 import { inside } from './track.js';
 import { feel } from './sound.js';
 import { hold } from './press.js';
@@ -271,7 +272,7 @@ export class Turn {
     for (const s of this.states) {
       const [x, y] = this.map.place(s.at[0], s.at[1], pane),
         pulled = (s.share / PLACE) * PULL + (s.slack ?? 0);
-      s.cord.style.transform = `translate(${Math.min(innerWidth - 58, Math.max(58, x))}px, ${y}px)`;
+      s.cord.style.transform = `translate(${Math.min(innerWidth - 58, Math.max(side() + 58, x))}px, ${y}px)`;
       s.rope.style.height = `${10 + pulled}px`;
       s.knob.style.transform = `translateY(${pulled}px)`;
     }

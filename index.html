@@ -54,7 +54,18 @@
     <p id="legend" aria-live="polite"><span class="kept" hidden>Lit thanks to the AI</span><span class="lost" hidden>Dark because of the AI</span></p>
     <p id="credit">Photos: NASA. <span>Heights: NASA, USGS. </span>Map: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>, <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a></p>
 
+    <nav id="rail" aria-label="Parts of this page">
+      <button type="button" data-go="#home" title="Start page"><img src="./icon.svg" alt="" width="36" height="36" /><span>Start</span></button>
+      <button type="button" data-go="#break" title="Break something and watch both sides"><i data-icon="lines"></i><span>Break</span></button>
+      <button type="button" data-go="[data-day]" title="The two blackouts of July 2012"><i data-icon="day"></i><span>July 2012</span></button>
+      <button type="button" data-go="#mine" title="Save the grid yourself"><i data-icon="hand"></i><span>Your turn</span></button>
+      <button type="button" data-go="#now" title="India’s wind now"><i data-icon="wind"></i><span>Wind now</span></button>
+      <button type="button" data-go="#trick" title="Trick the guard"><i data-icon="guard"></i><span>Guard</span></button>
+      <button type="button" data-go="#how" title="How good is it?"><i data-icon="bars"></i><span>Results</span></button>
+    </nav>
+
     <div id="panel">
+      <button type="button" id="fold" aria-expanded="true" aria-label="Hide the panel" title="Hide the panel" data-icon="back"></button>
       <button type="button" id="grip" aria-label="Show less or more"></button>
       <header><button type="button" id="home" aria-label="Start page" data-icon="back"></button><span id="title"></span><button type="button" id="fresh" aria-label="Repair everything and start again" data-icon="again"></button><button type="button" id="sound" aria-pressed="false" aria-label="Sound" data-icon="mute"></button></header>
       <div id="top">

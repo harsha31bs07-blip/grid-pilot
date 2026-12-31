@@ -8,6 +8,8 @@ export const el = (tag, text, cls) => {
 };
 export const cap = (v, a, b) => Math.min(b, Math.max(a, v));
 export const phone = matchMedia('(max-width: 760px)');
+/** How much of the left the bar and the panel take away from the map, in pixels. A phone has them below. */
+export const side = () => (phone.matches ? 0 : parseFloat(getComputedStyle(document.body).getPropertyValue('--side')) || 0);
 /** Less movement, if the device asks for it and the visitor has not said otherwise. */
 export const calm = {
   asked: matchMedia('(prefers-reduced-motion: reduce)'),

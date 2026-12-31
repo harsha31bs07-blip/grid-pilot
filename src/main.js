@@ -10,7 +10,7 @@ import { read } from './link.js';
 import { draw, icon } from './icons.js';
 import { forecast, report, Breeze, rings, spots } from './now.js';
 import { Opening } from './opening.js';
-import { $, calm, cap, card, el, overlay, phone, row } from './page.js';
+import { $, calm, cap, card, el, overlay, phone, row, side } from './page.js';
 import { Lever, hold } from './press.js';
 import { sheet } from './sheet.js';
 import { feel, sound } from './sound.js';
@@ -69,6 +69,10 @@ function hint(text = '', seconds = 0) {
   $('#wait').textContent = text;
   if (seconds) quiet = setTimeout(hint, seconds * 1000);
 }
+/** The bar on the left shows where you are. */
+const mark = (at = run?.mode === 'you' ? '#mine' : run ? (run.kind ? '#break' : '[data-day]') : document.body.dataset.state === 'intro' ? '#home' : '#now') => {
+  for (const b of document.querySelectorAll('#rail button')) b.dataset.go === at ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+};
 const state = (name) => {
   visit++;
   slide = null;
@@ -79,6 +83,7 @@ const state = (name) => {
   if (run?.kind !== 'free') document.body.classList.remove('armed');
   spot?.close();
   feed?.set(focus?.town, !run?.kind);
+  mark();
   if (lever) lever.at();
   versus(name === 'intro');
   $('#legend .kept').hidden = $('#legend .lost').hidden = true;
@@ -110,11 +115,11 @@ function room() {
     document.body.style.setProperty('--start', `${top}px`);
     if (small) return { bottom: innerHeight - top + 10, top: 52 };
   }
-  if (intro) return small ? {} : { left: Math.min(620, innerWidth * 0.42) };
-  return small ? { bottom: p.height, top: 56 } : { right: p.width + 32 };
+  if (intro) return small ? {} : { left: side() + Math.min(620, innerWidth * 0.4) };
+  return small ? { bottom: p.height, top: 56 } : { left: side(), top: 64, bottom: 24 };
 }
 /** How many pixels of the page the map has for itself. */
-const wide = () => (phone.matches || !run ? innerWidth : innerWidth - $('#panel').offsetWidth - 32);
+const wide = () => (run ? innerWidth - side() : innerWidth);
 
 // ---- one day of July 2012
 function begin(d, mode, day) {
@@ -764,7 +769,7 @@ async function freely(replay) {
     play_.hit = (at, game = play_.game, was = touched) => {
       if (!at || game !== play_.game || was !== touched) return; // gone, or somebody moved the line
       if (map.flying) return void setTimeout(() => run === play_ && !play_.told && play_.hit(at, game, was), 300); // first the map has to be where it stays
-      const x = map.place(...at)[0] / wide();
+      const x = (map.place(...at)[0] - side()) / wide();
       if (x > 0.08 && x < 0.92) calm.matches ? split(x) : glide([x, 0.7]);
     };
     /** The camera goes to where the two sides differ most, then the line sweeps over it: all without the AI, all with it. */
@@ -1167,7 +1172,7 @@ function loop(at) {
 function split(v) {
   share = v;
   const d = $('#divider'),
-    x = (v * wide()) / innerWidth;
+    x = ((run ? side() : 0) + v * wide()) / innerWidth;
   const alone = document.body.dataset.state === 'draw' || document.body.dataset.state === 'turn';
   map.panes = alone
     ? [{ side: 1, x: 0, y: 0, w: 1, h: 1 }]
@@ -1191,7 +1196,7 @@ const edge = () => 0.04;
 drag($('#divider'), (e) => {
   slide = null;
   touched++;
-  split(cap(e.clientX / wide(), edge(), 1 - edge()));
+  split(cap((e.clientX - (run ? side() : 0)) / wide(), edge(), 1 - edge()));
 });
 $('#divider').addEventListener('keydown', (e) => {
   const k = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
@@ -1494,6 +1499,23 @@ const stormZoom = (e) => (run?.kind === 'storm' || run?.drawn || run?.tool === '
 $('#in').onclick = (e) => map.libre.zoomIn({}, stormZoom(e));
 $('#out').onclick = (e) => map.libre.zoomOut({}, stormZoom(e));
 $('#home').onclick = home;
+for (const b of document.querySelectorAll('#rail button')) {
+  b.onclick = () => {
+    if (!E) return;
+    const { go } = b.dataset;
+    if (go !== '#home' && go !== '#trick' && go !== '#how') home(); // leaves what is going on, as the way over the start page does
+    $(go).click();
+  };
+}
+$('#fold').onclick = () => {
+  const away = document.body.classList.toggle('folded'),
+    text = away ? 'Show the panel' : 'Hide the panel';
+  $('#fold').title = text;
+  $('#fold').setAttribute('aria-label', text);
+  $('#fold').setAttribute('aria-expanded', !away);
+  split(share);
+  if (!turn) fly(calm.matches ? 0 : 0.5, true);
+};
 $('#break').onclick = () => {
   if (E) freely();
 };
