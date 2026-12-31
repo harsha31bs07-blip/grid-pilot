@@ -150,6 +150,7 @@ export class Free {
   }
   /** Only one tick can be in flight. Let its result arrive before starting the next story. */
   input(event) {
+    if (this.dead) return; // only "Start again" helps now
     if (event.kind !== 'give') {
       this.counted = null;
       if (this.again) {
@@ -161,9 +162,11 @@ export class Free {
     if (this.busy) this.pending.push(event);
     else this.apply(event);
   }
-  due() {
+  /** late: called by an answer of the engine. What was planned then must not end a pause; what the visitor does may. */
+  due(late) {
     if (this.busy) return;
     while (this.pending.length) this.apply(this.pending.shift());
+    const on = this.playing;
     while (this.plan[0]?.step <= this.steps) {
       const p = this.plan.shift();
       if (p.kind !== 'station' || this.scene?.key !== 'stations') this.apply(p, this.scene);
@@ -172,6 +175,7 @@ export class Free {
         while (this.plan[0]?.kind === 'station' && this.plan[0].step === p.step) group.push(this.plan.shift());
         this.plants(group);
       }
+      if (late) this.playing = on;
     }
   }
   leave() {
@@ -198,6 +202,7 @@ export class Free {
         b.innerHTML = icon(tool);
         b.append(el('span', name));
         b.onclick = () => {
+          if (this.dead) return;
           const on = this.tool !== tool;
           this.pick(on ? tool : null);
           if (on && this.still) this.goOn();
@@ -403,7 +408,7 @@ export class Free {
   tick(dt) {
     for (const name of ['marks', 'shocks', 'flashes']) this[name] = this[name].filter((m) => (m.t += dt) < 2.4);
     if ((this.shownAt += dt) > 1.5 && this.fresh) this.answer();
-    if (!this.playing) return;
+    if (!this.playing || this.dead) return;
     if (this.counted?.key === 'cyclone' && this.windy) {
       const pace = 0.045;
       this.wait = Math.min(this.wait + dt, pace * 2);
@@ -479,7 +484,7 @@ export class Free {
       this.fresh = null;
       finished = false;
     }
-    this.due();
+    this.due(true);
     if (finished && !this.plan.length) this.verdict();
     this.changed();
   }
@@ -573,12 +578,13 @@ export class Free {
       const tr = table.appendChild(el('tr'));
       x.forEach((t, i) => tr.append(el(i && x[0] ? 'td' : 'th', t)));
     }
-    const picked = this.counted && this.scenes[this.counted.key],
+    const alone = this.events.some((e) => e.kind === 'give'), // the visitor had the switch for a while
+      picked = this.counted && this.scenes[this.counted.key],
       r = this.results,
       proof = picked
-        ? `Our pick. ${this.counted.fixed ? 'Nothing in it is random, so the AI does worse every time.' : `AI better in ${picked.better} of ${picked.tries} tries, worse in ${picked.worse}.`}| In ${r.cases} random accidents: better in ${r.better}, worse in ${r.worse}. In the rest, no real difference.`
+        ? `Our pick. ${alone ? 'With the AI at the switch all the time: ' : ''}${this.counted.fixed ? (alone ? 'worse, every time.' : 'Nothing in it is random, so the AI does worse every time.') : `${alone ? '' : 'AI '}better in ${picked.better} of ${picked.tries} tries, worse in ${picked.worse}.`}| In ${r.cases} random accidents: better in ${r.better}, worse in ${r.worse}. In the rest, no real difference.`
         : `${r.cases} random accidents: AI better in ${r.better}, worse in ${r.worse}.| Counted once. In the rest, no real difference. Where the lines themselves are gone, no switch helps.`,
-      did = orders ? `The AI gave ${n}. The guard checked ${orders === 1 ? 'it' : 'every one'}.` : 'No line got too full, so the AI only watched.';
+      did = orders ? `The AI gave ${n}. The guard checked ${orders === 1 ? 'it' : 'every one'}.` : alone ? 'You took the switch, and the AI gave no order.' : 'No line got too full, so the AI only watched.';
     const [short, long] = proof.split('|'),
       proofs = el('p', short, 'dim');
     if (long) proofs.append(el('span', long, 'long'));

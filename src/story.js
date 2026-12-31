@@ -109,7 +109,7 @@ export const say = {
                   : !ok
                     ? `At ${clock(day.first)} the cut looked like enough, but the load kept growing. At ${clock(day.last)} the AI knew what was missing, ${count(last.mw)} MW, and you said yes at once. By phone that takes 30 minutes. The line had ${day.trip - day.last === 3 ? 'three' : day.trip - day.last}.`
                     : mode === 'switch'
-                      ? `${real} ${right}: our simulation with the AI at the switch. After ${orders.length > 1 ? 'the second' : 'that'} cut the grid could have lost any one line we watch.${d ? ' No later reading exists to check that against.' : ''}`
+                      ? `${real} ${right}: our simulation with the AI at the switch. After ${orders.length > 1 ? 'the second' : 'that'} cut the grid could have lost any one line we watch.${d ? ' Later there are only readings of single lines, too few to check that against.' : ''}`
                       : `${real} ${right}: our simulation. The first cut was planned with nothing but the readings of ${clock(day.first)}. Checked against those of ${clock(day.last)}, the grid could have lost any one line we watch, and no other would have gone over ${Math.round(seen.after * 100)}% of what we allow for a short time.${seen.normal > 1 ? ` One line was still at ${Math.round(seen.normal * 100)}% of its normal limit.` : ''}`;
     return [
       text,
