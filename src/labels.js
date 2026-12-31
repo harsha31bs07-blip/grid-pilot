@@ -10,9 +10,11 @@ let looked = 0,
   seen = '',
   you;
 
-const put = (span, x, y, left) => {
-  span.style.transform = left ? `translate(${x - 8}px, ${y - 12}px) translateX(-100%)` : `translate(${x + 8}px, ${y - 12}px)`;
-};
+// The turn is too small to see. Without it the browser moves letters from pixel to pixel, and a name trembles on a map that glides.
+const GLIDE = ' rotate(0.01deg)',
+  put = (span, x, y, left) => {
+    span.style.transform = (left ? `translate(${x - 8}px, ${y - 12}px) translateX(-100%)` : `translate(${x + 8}px, ${y - 12}px)`) + GLIDE;
+  };
 
 export function labels(map, towns, { now = false, focus = null, hide = false, signs = [] } = {}) {
   const t0 = performance.now();
@@ -49,7 +51,7 @@ export function labels(map, towns, { now = false, focus = null, hide = false, si
     you ??= $('#labels').appendChild(el('span', undefined, 'you'));
     you.hidden = !ok;
     you.textContent = t[0];
-    you.style.transform = `translate(${x}px, ${y - 46}px) translateX(-50%)`;
+    you.style.transform = `translate(${x}px, ${y - 46}px) translateX(-50%)${GLIDE}`;
     taken.push([x - half, y - 48, x + half, y - 18]);
   }
   const past = [], // a town that finds no room keeps its small neighbours from standing for it
