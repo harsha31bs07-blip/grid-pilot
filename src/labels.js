@@ -10,11 +10,15 @@ let looked = 0,
   seen = '',
   you;
 
-// The turn is too small to see. Without it the browser moves letters from pixel to pixel, and a name trembles on a map that glides.
-const GLIDE = ' rotate(0.01deg)',
-  put = (span, x, y, left) => {
-    span.style.transform = (left ? `translate(${x - 8}px, ${y - 12}px) translateX(-100%)` : `translate(${x + 8}px, ${y - 12}px)`) + GLIDE;
-  };
+// On a map that moves the names glide with it: the turn is too small to see, but without it the browser moves letters from
+// pixel to pixel, and they tremble. On a map that stands still they stand on whole pixels, where letters are sharpest.
+const place = (x, y, more, still) => {
+  const whole = (v) => (still ? Math.round(v * devicePixelRatio) / devicePixelRatio : v);
+  return `translate(${whole(x)}px, ${whole(y)}px)${more}${still ? '' : ' rotate(0.01deg)'}`;
+};
+const put = (span, x, y, left, still) => {
+  span.style.transform = left ? place(x - 8, y - 12, ' translateX(-100%)', still) : place(x + 8, y - 12, '', still);
+};
 
 export function labels(map, towns, { now = false, focus = null, hide = false, signs = [] } = {}) {
   const t0 = performance.now();
@@ -51,7 +55,7 @@ export function labels(map, towns, { now = false, focus = null, hide = false, si
     you ??= $('#labels').appendChild(el('span', undefined, 'you'));
     you.hidden = !ok;
     you.textContent = t[0];
-    you.style.transform = `translate(${x}px, ${y - 46}px) translateX(-50%)${GLIDE}`;
+    you.style.transform = place(x, y - 46, ' translateX(-50%)', !moves);
     taken.push([x - half, y - 48, x + half, y - 18]);
   }
   const past = [], // a town that finds no room keeps its small neighbours from standing for it
@@ -98,7 +102,7 @@ export function labels(map, towns, { now = false, focus = null, hide = false, si
       name.left = left;
       name.span.hidden = false;
       name.span.classList.toggle('off', power < 0.5);
-      put(name.span, x, y, left);
+      put(name.span, x, y, left, !moves);
     };
     if (!rest) for (const t of towns) if (names.get(t)?.on) stand(t);
     if (more) for (const t of towns) stand(t);
@@ -106,7 +110,7 @@ export function labels(map, towns, { now = false, focus = null, hide = false, si
   for (const [t, n] of names) {
     if (stay.has(t)) continue;
     if (n.on) [n.on, n.since, n.span.hidden] = [false, t0, true];
-    if (t0 - n.since < FADE) put(n.span, ...map.place(t[2], t[3]).slice(0, 2), n.left); // it goes with the map until it has faded
+    if (t0 - n.since < FADE) put(n.span, ...map.place(t[2], t[3]).slice(0, 2), n.left, !moves); // it goes with the map until it has faded
     else if (names.size > 120) {
       n.span.remove();
       names.delete(t);
