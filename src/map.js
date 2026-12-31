@@ -2,6 +2,7 @@
 // and the darkness are drawn here, inside the same picture. The shaders ask two small textures what the engine says right now:
 // how much power a place gets, and how full a line is.
 import { Map as Libre, setWorkerUrl } from 'maplibre-gl';
+import { BALL } from './ball.js';
 import { Sky } from './sky.js';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -17,6 +18,9 @@ const TILES = 'https://tiles.openfreemap.org/planet',
 const FROM = [87 / 128, 49 / 128],
   SIZE = [13 / 128, 14 / 128];
 
+// the picture of the whole Earth: its corners on the map, from 12 to 152 degrees east and 64 north to 48 south
+const EARTH = [0.5333333333, 0.2666934428, 0.9222222222, 0.6523855844];
+const soft = (t) => (t = Math.min(1, Math.max(0, t))) * t * (3 - 2 * t);
 const LOOK = `
 precision highp float; precision highp int; precision highp sampler2D; precision highp usampler2D;
 uniform sampler2D served; uniform usampler2D fed;
@@ -35,17 +39,29 @@ vec2 lit(sampler2D t, vec2 uv) {
 // the land stands up: real heights, drawn larger than they are, and flat again near the streets
 const ROWS = 256,
   COLS = 232,
-  TALL = 0.0085; // the height of Everest on the map, in widths of the world
+  TALL = 0.0045; // the height of Everest on the map, in widths of the world
 const HIGH = `uniform sampler2D heights; uniform float lift;
-float high(vec2 uv) { float s = textureLod(heights, uv, 0.).r; return pow(s, 1.7) * lift; }`;
+float high(vec2 uv) { vec2 e = smoothstep(vec2(0.), vec2(.08), uv) * smoothstep(vec2(0.), vec2(.08), 1. - uv); return pow(textureLod(heights, uv, 0.).r, 1.7) * lift * e.x * e.y; }
+${BALL}`;
+// the ground at night: NASA's Blue Marble under a moon, a sea that shines, and air that turns the rim blue
+const DUSK = `
+uniform vec3 cam;
+vec3 dusk(vec3 c, vec3 n, vec3 p, float moon) {
+  float g = dot(c, vec3(.3, .55, .15)), sea = smoothstep(.01, .06, c.b - c.r); vec3 v = normalize(cam - p);
+  vec3 land = pow(mix(vec3(g), c, .42), vec3(1.18)) * vec3(.40, .46, .74) * moon + vec3(.010, .016, .036);
+  vec3 h = normalize(v + normalize(vec3(.62, .30, .72))); float shine = pow(max(dot(n, h), 0.), 26.);
+  vec3 water = vec3(.007, .018, .052) + c * vec3(.35, .52, .62) * .62 + vec3(.20, .30, .55) * shine * .62;
+  vec3 o = mix(land, water, sea); float rim = 1. - max(dot(n, v), 0.);
+  return mix(o, vec3(.20, .38, .82), pow(rim, 3.4) * .70 * bend);
+}`;
 const SHEET_V = `#version 300 es
-precision highp float; precision highp int; precision highp sampler2D; uniform mat4 eye; out vec2 uv; ${HIGH}
-void main() { uv = vec2(gl_VertexID % ${COLS + 1}, gl_VertexID / ${COLS + 1}) / vec2(${COLS}., ${ROWS}.); gl_Position = eye * vec4(uv * vec2(${SIZE}), high(uv), 1.); }`;
+precision highp float; precision highp int; precision highp sampler2D; uniform mat4 eye; out vec2 uv; out vec3 at, n; ${HIGH}
+void main() { uv = vec2(gl_VertexID % ${COLS + 1}, gl_VertexID / ${COLS + 1}) / vec2(${COLS}., ${ROWS}.); at = stand(uv * vec2(${SIZE}), high(uv), n); gl_Position = eye * vec4(at, 1.); }`;
 const EDGE_V = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 in vec2 corner; in vec4 ends; uniform mat4 eye; uniform vec2 screen; uniform float px; out float side; ${HIGH}
 void main() {
-  vec4 a = eye * vec4(ends.xy, high(ends.xy / vec2(${SIZE})), 1.), b = eye * vec4(ends.zw, high(ends.zw / vec2(${SIZE})), 1.);
+  vec3 n; vec4 a = eye * vec4(stand(ends.xy, high(ends.xy / vec2(${SIZE})), n), 1.), b = eye * vec4(stand(ends.zw, high(ends.zw / vec2(${SIZE})), n), 1.);
   vec2 way = (b.xy / b.w - a.xy / a.w) * screen; way = length(way) < .01 ? vec2(1., 0.) : normalize(way);
   vec4 p = mix(a, b, corner.x); p.xy += vec2(-way.y, way.x) * corner.y * (px + .5) / screen * p.w; gl_Position = p; side = corner.y * (px + .5);
 }`;
@@ -54,34 +70,32 @@ precision highp float; in float side; uniform vec4 color; uniform float px; out 
 void main() { float a = color.a * clamp(px + .5 - abs(side), 0., 1.); o = vec4(color.rgb * a, a); }`;
 const PHOTO_F = `#version 300 es
 ${LOOK}
-in vec2 uv; uniform sampler2D night, preview, other, reach, relief, heights; uniform float raised, fade, near, planned, versus, close; out vec4 o;
+in vec2 uv; in vec3 at, n; uniform sampler2D night, preview, other, relief, soil; uniform float raised, fade, near, planned, versus, close, bend; out vec4 o; ${DUSK}
 void main() {
   vec3 c = texture(night, uv).rgb; vec2 l = lit(served, uv);
   c = clamp(c + (c - textureLod(night, uv, 1.6).rgb) * .45 * close, 0., 1.); // close up the picture is stretched: its small lights get their edges back
   if (fade > 0.) c = mix(c, texture(preview, uv).rgb, fade);
   float gap = versus > 0. ? (l.x - lit(other, uv).x) * l.y : 0., kept = smoothstep(.12, .7, gap), lost = -gap; // against the side without the AI
   // the picture holds two things: moonlit land, which is bluish, and lamps, which are not
-  float warm = smoothstep(.02, .16, c.r - c.b * .55), glow = max(0., dot(c, vec3(.34, .38, .28)) - .10) / .90 * warm, ground = c.b * (1. - warm);
+  float warm = smoothstep(.02, .16, c.r - c.b * .55), glow = max(0., dot(c, vec3(.34, .38, .28)) - .10) / .90 * warm;
   // the camera of the satellite is blinded by a city: its middle comes back from what lies around it
   float core = textureLod(night, uv, 4.).g, hot = pow(glow, mix(1.05, 1.7, close)) * mix(1., .62 + .46 * core, close), lamps = hot;
-  vec3 land = mix(vec3(.012, .024, .027), vec3(.031, .055, .055), smoothstep(.05, .16, ground)) + vec3(.045, .078, .072) * smoothstep(.18, .42, ground);
-  land = mix(land, land * 1.6 + vec3(.006, .014, .012), l.y);
   // moonlight on the mountains, from a Blender render of the real heights
-  float shade = texture(relief, uv).r / .853, moon = shade < 1. ? pow(shade, 1.7) : 1. + (shade - 1.) * 4., alt = texture(heights, uv).r;
-  vec3 rock = mix(vec3(.034, .064, .061), vec3(.44, .52, .47), smoothstep(.25, .85, alt)) * mix(.46, 1., l.y);
-  land = mix(land, (land * .35 + rock) * moon, raised);
+  float shade = texture(relief, uv).r / .853, moon = mix(1., shade < 1. ? pow(shade, 1.5) : 1. + (shade - 1.) * 3., raised);
+  vec3 land = dusk(texture(soil, uv).rgb, normalize(n), at, moon); land = mix(land, land * 1.35 + vec3(.022, .026, .046) * moon, l.y); // India a little nearer to the moon than its neighbours
   float on = pow(l.x, 1.7), cut = planned * smoothstep(.004, .1, 1. - l.x) * l.y;
-  vec3 lamp = mix(mix(vec3(1., .50, .17), vec3(1., .74, .42), smoothstep(.06, .5, hot)), vec3(1., .94, .80), smoothstep(.5, .95, hot)); lamp = mix(lamp, vec3(.36, 1., .66), cut * .85);
-  lamp *= mix(vec3(.30, .20, .13) * mix(1., .38, close), vec3(1.1), l.y); // the neighbours stay quiet
+  vec3 lamp = mix(mix(vec3(1., .55, .16), vec3(1., .76, .36), smoothstep(.06, .5, hot)), vec3(1., .94, .80), smoothstep(.5, .95, hot)); lamp = mix(lamp, vec3(.36, 1., .66), cut * .85);
+  lamp *= mix(vec3(.62, .46, .32) * mix(1., .38, close), vec3(1.12), l.y); // the neighbours stay quiet
   vec3 ember = vec3(.62, .13, .05) * lamps * .55 * l.y;
   vec3 dead = land * mix(1., .42, l.y * (1. - on));
   lamp = mix(lamp, vec3(.40, 1., .66) * (.8 + .6 * lamps), kept); dead = mix(dead, vec3(.020, .165, .098) + land * vec3(.4, 1.25, .8), kept * .9); // saved by the AI
   lamp = mix(lamp, vec3(1., .42, .18), smoothstep(.02, .25, lost) * .85); // and what it took away, also where that is little
   dead += vec3(.95, .36, .14) * .8 * smoothstep(.16, 0., abs(lost - .5)) * step(.05, lost); // an edge around what only the AI's side lost
-  o = vec4((dead + mix(ember, lamp * pow(lamps, mix(.8, 1.05, close)), on)) * near, 1.);
-  // the picture ends along the shape of India, not in a box; under it the coasts go on
-  vec2 rim = smoothstep(vec2(0.), vec2(.16, .05), uv) * smoothstep(vec2(0.), vec2(.16, .10), 1. - uv);
-  o *= max(l.y, max(smoothstep(.0, .42, texture(reach, uv).r), raised * .75 * near)) * rim.x * rim.y;
+  o = vec4((dead + mix(ember, lamp * pow(lamps, mix(.70, 1.05, close)), on)) * near, 1.);
+  o.rgb += vec3(1., .62, .26) * pow(textureLod(night, uv, 3.6).r, 1.6) * .42 * on * (1. - kept) * near * (1. - close) * mix(.4, 1., l.y); // light in the air over the towns
+  // around this picture the whole Earth goes on
+  vec2 rim = smoothstep(vec2(0.), vec2(.10), uv) * smoothstep(vec2(0.), vec2(.10), 1. - uv);
+  o *= max(l.y, near) * rim.x * rim.y;
 }`;
 const DARK_F = `#version 300 es
 ${LOOK}
@@ -98,14 +112,14 @@ ${HIGH}
 out vec4 c; out float along, side; flat out float off, gone, hot, way_, fat;
 float look(sampler2D t, uint i) { return texelFetch(t, ivec2(int(i) % ${WIDE}, int(i) / ${WIDE}), 0).r; }
 void main() {
-  vec4 a = eye * vec4(ends.xy, high(ends.xy / vec2(${SIZE})), 1.), b = eye * vec4(ends.zw, high(ends.zw / vec2(${SIZE})), 1.);
+  vec3 n; vec4 a = eye * vec4(stand(ends.xy, high(ends.xy / vec2(${SIZE})), n), 1.), b = eye * vec4(stand(ends.zw, high(ends.zw / vec2(${SIZE})), n), 1.);
   vec2 way = (b.xy / b.w - a.xy / a.w) * screen; float len = length(way); way = len < .01 ? vec2(1., 0.) : way / len;
   float f = look(full, how.z), on = min(look(served, how.x), look(served, how.y)), tie = (how.w & 1u) == 1u ? 1. : 0., low = (how.w & 2u) == 2u ? 1. : 0.;
   way_ = f < 0. ? -1. : 1.; gone = f < -9. ? 1. : 0.; off = max(gone, on < .03 ? 1. : 0.); f = abs(f); hot = mix(smoothstep(1.0, 1.06, f) * small, smoothstep(.97, 1.03, f), tie) * (1. - off);
   float scale = mix(min(wide, 1.65), wide, max(off, smoothstep(.97, 1., f)));
   float w = px * mix(mix(1.7, 1.2, low) * scale, 4.5, hot) + px; fat = w / px;
   vec4 p = mix(a, b, corner.x); p.xy += (vec2(-way.y, way.x) * corner.y * w + way * (corner.x * 2. - 1.) * w * .5 * hot) / screen * p.w; gl_Position = p;
-  vec4 calm = vec4(.74, .84, .80, mix(mix(.15, .065, low), mix(.47, .37, low), smoothstep(.5, 1., f))); calm.rgb = mix(calm.rgb, vec3(1., .74, .42), smoothstep(.7, 1., f));
+  vec4 calm = vec4(.72, .82, 1., mix(mix(.15, .065, low), mix(.47, .37, low), smoothstep(.5, 1., f))); calm.rgb = mix(calm.rgb, vec3(1., .74, .42), smoothstep(.7, 1., f));
   c = off > .5 ? vec4(.92, .27, .13, mix(mix(.42, .2, low), .9, gone)) : mix(calm, vec4(1., .38, .16, 1.), hot);
   along = before + corner.x * length(ends.zw - ends.xy); side = corner.y;
 }`;
@@ -118,11 +132,54 @@ void main() {
   o = vec4(rgb * a, a);
 }`;
 
+// The planet itself and the space around it, worked out for every point of the screen
+const EARTH_V = `#version 300 es
+precision highp float; uniform vec3 rayA, rayB, rayC; out vec3 ray; out vec2 s;
+void main() { s = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1.; ray = rayA + rayB * s.x + rayC * s.y; gl_Position = vec4(s, 0., 1.); }`;
+const EARTH_F = `#version 300 es
+precision highp float; precision highp sampler2D; in vec3 ray; in vec2 s; uniform sampler2D earth; out vec4 o;
+${BALL} ${DUSK}
+float rnd(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void main() {
+  vec3 d = normalize(ray), c = vec3(mid, -R), q = cam - c; float b = dot(q, d), k = dot(q, q), far = sqrt(max(0., k - b * b)), hit = R * R - far * far;
+  vec3 space = vec3(.006, .009, .022);
+  vec2 cell = floor(gl_FragCoord.xy / 3.); float star = rnd(cell); space += vec3(.75, .84, 1.) * smoothstep(.9985, 1., star) * (.15 + .5 * rnd(cell + 7.));
+  float out_ = max(0., far / R - 1.); vec3 air = vec3(.50, .72, 1.) * exp(-out_ * 260.) * .62 + vec3(.13, .30, .80) * exp(-out_ * 42.) * .42 + vec3(.05, .11, .36) * exp(-out_ * 9.) * .45;
+  vec3 col = space * (1. - exp(-out_ * 12.)) + air;
+  if (hit > 0. && b < 0.) {
+    vec3 p = cam + d * (-b - sqrt(hit)), n = (p - c) / R;
+    float north = -n.y, sn = tip.y * north + tip.x * n.z, l = atan(n.x, tip.y * n.z - tip.x * north); // back to a place on the map
+    vec2 m = vec2(mid.x + l / 6.2831853, .5 - .5 * log((1. + sn) / (1. - sn)) / 6.2831853 - ${FROM[1]});
+    vec2 uv = (m + vec2(${FROM}) - vec2(${EARTH.slice(0, 2)})) / vec2(${EARTH[2] - EARTH[0]}, ${EARTH[3] - EARTH[1]});
+    vec2 e = smoothstep(vec2(0.), vec2(.03), uv) * smoothstep(vec2(0.), vec2(.03), 1. - uv);
+    vec3 ground = mix(vec3(.01, .03, .10), textureLod(earth, clamp(uv, 0., 1.), 0.).rgb, e.x * e.y);
+    col = mix(col, dusk(ground, n, p, 1.), smoothstep(0., .006, hit / (R * R)));
+  }
+  o = vec4(col, 1.) * bend;
+}`;
+
+/** The way back through a 4 x 4 matrix. */
+const inverse = (m) => {
+  const a = Array.from({ length: 4 }, (_, r) => [0, 1, 2, 3].map((c) => m[c * 4 + r]).concat([0, 1, 2, 3].map((c) => +(c === r))));
+  for (let i = 0; i < 4; i++) {
+    let best = i;
+    for (let r = i + 1; r < 4; r++) if (Math.abs(a[r][i]) > Math.abs(a[best][i])) best = r;
+    [a[i], a[best]] = [a[best], a[i]];
+    const d = a[i][i];
+    for (let c = 0; c < 8; c++) a[i][c] /= d;
+    for (let r = 0; r < 4; r++) {
+      if (r === i) continue;
+      const k = a[r][i];
+      for (let c = 0; c < 8; c++) a[r][c] -= k * a[i][c];
+    }
+  }
+  return a.map((r) => r.slice(4)); // rows
+};
 const shift = (m, [x, y]) => {
   // the matrix of the map, with our own corner as the starting point; in 64 bits
   const o = Float64Array.from(m);
   for (let i = 0; i < 4; i++) o[12 + i] += m[i] * x + m[4 + i] * y;
-  return new Float32Array(o);
+  return o;
 };
 const merc = (lon, lat) => {
   const s = Math.sin((lat * Math.PI) / 180);
@@ -162,7 +219,7 @@ function style() {
         'text-max-width': 8,
         'text-padding': 6,
       },
-      paint: { 'text-color': color, 'text-halo-color': 'rgba(6, 12, 12, .85)', 'text-halo-width': 1.4 },
+      paint: { 'text-color': color, 'text-halo-color': 'rgba(5, 9, 18, .85)', 'text-halo-width': 1.4 },
     });
   return {
     version: 8,
@@ -171,8 +228,8 @@ function style() {
       near: { type: 'vector', url: TILES },
     },
     layers: [
-      { id: 'ground', type: 'background', paint: { 'background-color': '#080e0e' } },
-      { id: 'sea', type: 'fill', source: 'near', 'source-layer': 'water', filter: ['==', ['get', 'class'], 'ocean'], paint: { 'fill-color': '#030607' } },
+      { id: 'ground', type: 'background', paint: { 'background-color': '#070b14' } },
+      { id: 'sea', type: 'fill', source: 'near', 'source-layer': 'water', filter: ['==', ['get', 'class'], 'ocean'], paint: { 'fill-color': '#040a1c' } },
       {
         id: 'coast',
         type: 'line',
@@ -180,7 +237,7 @@ function style() {
         'source-layer': 'water',
         filter: ['==', ['get', 'class'], 'ocean'],
         maxzoom: 7,
-        paint: { 'line-color': '#5f7f78', 'line-width': 0.8, 'line-opacity': 0.22 },
+        paint: { 'line-color': '#4f6fa8', 'line-width': 0.8, 'line-opacity': 0.22 },
       },
       {
         id: 'water',
@@ -188,7 +245,7 @@ function style() {
         source: 'near',
         'source-layer': 'water',
         minzoom: 7,
-        paint: { 'fill-color': '#04090b', 'fill-opacity': grow(7, 0, 9, 0.85) },
+        paint: { 'fill-color': '#050b1c', 'fill-opacity': grow(7, 0, 9, 0.85) },
       },
       {
         id: 'rivers',
@@ -196,7 +253,7 @@ function style() {
         source: 'near',
         'source-layer': 'waterway',
         minzoom: 8,
-        paint: { 'line-color': '#0c2226', 'line-width': grow(8, 0.6, 13, 3) },
+        paint: { 'line-color': '#0e2040', 'line-width': grow(8, 0.6, 13, 3) },
       },
       {
         // where people live the ground itself glows a little
@@ -240,7 +297,7 @@ function style() {
 }
 
 export class NightMap {
-  static async make(box, { land, buses, grid, night, fed, routes, mobile }) {
+  static async make(box, { land, buses, grid, night, earth, fed, routes, mobile }) {
     const map = new Libre({
       container: box,
       style: style(),
@@ -272,9 +329,9 @@ export class NightMap {
     });
     map.on('error', (e) => console.warn('map:', e.error?.message ?? e)); // no streets without the net; everything of ours still works
     await new Promise((go) => map.once('style.load', go));
-    return new NightMap(map, { box, land, buses, grid, night, fed, routes, mobile });
+    return new NightMap(map, { box, land, buses, grid, night, earth, fed, routes, mobile });
   }
-  constructor(libre, { box, land, buses, grid, night, fed, routes, mobile }) {
+  constructor(libre, { box, land, buses, grid, night, earth, fed, routes, mobile }) {
     Object.assign(this, {
       land,
       mobile,
@@ -310,7 +367,7 @@ export class NightMap {
         },
         before,
       );
-    layer('photo', 'water', this.photo, (gl) => this.begin(gl, night, fed));
+    layer('photo', 'water', this.photo, (gl) => this.begin(gl, night, fed, earth));
     layer('edge', 'villages', this.edge);
     layer('dark', 'edge', this.dark);
     layer('power', 'villages', this.power);
@@ -343,7 +400,7 @@ export class NightMap {
     }
     return { p, u, at: (name) => gl.getAttribLocation(p, name) };
   }
-  begin(gl, night, fed) {
+  begin(gl, night, fed, earth) {
     this.gl = gl;
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
@@ -352,10 +409,12 @@ export class NightMap {
     this.dark_ = this.program(SHEET_V, DARK_F);
     this.line_ = this.program(LINE_V, LINE_F);
     this.edge_ = this.program(EDGE_V, EDGE_F);
+    this.earth_ = this.program(EARTH_V, EARTH_F);
     this.empty = gl.createVertexArray();
     this.surface = this.sheet(COLS, ROWS);
     this.heights = this.plain(0); // flat until the heights are here
     this.relief = this.plain(217);
+    [this.earth, this.soil] = [earth, earth].map((x, i) => (i ? this.part(x) : this.coloured(x)));
     this.borders = [this.land.india, Object.values(this.land.states).flat()].map((rings) => this.ring(rings));
     this.night = this.texture();
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, night);
@@ -368,41 +427,7 @@ export class NightMap {
     gl.bindTexture(gl.TEXTURE_2D, this.fed);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16UI, w, h, 0, gl.RED_INTEGER, gl.UNSIGNED_SHORT, ids);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
-    this.reach = this.halo(ids, w, h);
     for (const s of this.sides) s.servedT = this.table(this.n);
-  }
-  /** How near every place is to India, very softly: 1 inside, 0 some 250 km away. */
-  halo(ids, w, h) {
-    const { gl } = this,
-      step = 8,
-      W = Math.ceil(w / step),
-      H = Math.ceil(h / step),
-      far = 3;
-    let a = new Float32Array(W * H);
-    for (let i = 0; i < ids.length; i++) if (ids[i] !== 65535) a[Math.floor(Math.floor(i / w) / step) * W + Math.floor((i % w) / step)] += 1 / step ** 2;
-    for (const [dx, dy] of [
-      [1, 0],
-      [0, 1],
-      [1, 0],
-      [0, 1],
-    ])
-      a = a.map((_, i) => {
-        const x = i % W,
-          y = Math.floor(i / W);
-        let sum = 0;
-        for (let k = -far; k <= far; k++) {
-          const u = x + k * dx,
-            v = y + k * dy;
-          if (u >= 0 && v >= 0 && u < W && v < H) sum += a[v * W + u];
-        }
-        return sum / (2 * far + 1);
-      });
-    const t = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, W, H, 0, gl.RED, gl.UNSIGNED_BYTE, Uint8Array.from(a, (x) => Math.min(255, x * 255)));
-    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
-    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
-    return t;
   }
   /** A surface of cols x rows squares, from the far edge to the near one, so that near hills cover far ones. */
   sheet(cols, rows) {
@@ -432,6 +457,21 @@ export class NightMap {
     gl.generateMipmap(gl.TEXTURE_2D);
     return t;
   }
+  coloured(picture) {
+    const { gl } = this,
+      t = this.texture();
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, picture);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    return t;
+  }
+  /** India's frame cut out of the picture of the Earth, until the sharp one is here. */
+  part(earth) {
+    const c = document.createElement('canvas').getContext('2d'),
+      [x, y] = [earth.width / (EARTH[2] - EARTH[0]), earth.height / (EARTH[3] - EARTH[1])];
+    [c.canvas.width, c.canvas.height] = [416, 448];
+    c.drawImage(earth, (FROM[0] - EARTH[0]) * x, (FROM[1] - EARTH[1]) * y, SIZE[0] * x, SIZE[1] * y, 0, 0, 416, 448);
+    return this.coloured(c.canvas);
+  }
   /** Outlines as pieces of line that lie on the land. */
   ring(rings) {
     const { gl } = this,
@@ -455,7 +495,7 @@ export class NightMap {
     return { shape, count: list.length / 4 };
   }
   /** The mountains and the cloud come after the first picture; then the land rises. */
-  rise({ heights, relief, cloud }) {
+  rise({ heights, relief, cloud, soil }) {
     const { gl } = this,
       c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     [c.canvas.width, c.canvas.height] = [heights.width, heights.height];
@@ -463,6 +503,8 @@ export class NightMap {
     this.metres = c.getImageData(0, 0, heights.width, heights.height);
     [this.heights, this.relief] = [heights, relief].map((x) => this.plain(x));
     this.sky.texture = this.plain(cloud);
+    gl.deleteTexture(this.soil);
+    this.soil = this.coloured(soil);
     gl.bindTexture(gl.TEXTURE_2D, null);
     this.rising = true;
   }
@@ -482,7 +524,7 @@ export class NightMap {
       [i, j] = [Math.floor(x), Math.floor(y)],
       at = (a, b) => data[(b * W + a) * 4],
       row = (b) => at(i, b) * (1 - x + i) + at(i + 1, b) * (x - i);
-    return ((row(j) * (1 - y + j) + row(j + 1) * (y - j)) / 255) ** 1.7 * this.up;
+    return ((row(j) * (1 - y + j) + row(j + 1) * (y - j)) / 255) ** 1.7 * this.up * [u / SIZE[0], v / SIZE[1]].reduce((k, x) => k * soft(x / 0.08) * soft((1 - x) / 0.08), 1);
   }
   texture() {
     const { gl } = this,
@@ -766,24 +808,48 @@ export class NightMap {
       [u, v] = merc(lon, lat),
       h = this.lift(u, v),
       m = this.seen;
-    if (h && m) {
-      // on a mountain a place stands higher on the page
-      const [x, y, w] = [0, 1, 3].map((k) => m[k] * u + m[4 + k] * v + m[8 + k] * h + m[12 + k]);
+    let here = true;
+    if (m && (h || this.ball.bend)) {
+      const s = this.stand(u, v, h),
+        [x, y, w] = [0, 1, 3].map((k) => m[k] * s.p[0] + m[4 + k] * s.p[1] + m[8 + k] * s.p[2] + m[12 + k]);
       p.x = (x / w / 2 + 0.5) * this.box.clientWidth;
       p.y = (0.5 - y / w / 2) * this.box.clientHeight;
+      here = s.here;
     }
-    return [p.x, p.y, p.x > -400 && p.x < innerWidth + 400 && p.y > -400 && p.y < innerHeight + 400];
+    return [p.x, p.y, here && p.x > -400 && p.x < innerWidth + 400 && p.y > -400 && p.y < innerHeight + 400];
   }
   /** The point of the page back to longitude and latitude. */
   under(x, y) {
-    let p = this.libre.unproject([x, y]);
+    const round = this.ball?.bend > 0.5,
+      back = (a, b) => {
+        const p = (round && this.ground(a, b)) || this.libre.unproject([a, b]);
+        return Array.isArray(p) ? p : [p.lng, p.lat];
+      };
+    let p = back(x, y);
     // on a mountain: look for the place whose lifted point is under the finger
-    for (let i = 0, u = x, v = y; i < 4 && this.up; i++) {
-      const [a, b] = this.place(p.lng, p.lat);
+    for (let i = 0, u = x, v = y; i < 5 && (this.up || this.ball?.bend); i++) {
+      const [a, b] = this.place(...p);
       if (Math.hypot(a - x, b - y) < 1) break;
-      p = this.libre.unproject([(u += x - a), (v += y - b)]);
+      p = back((u += x - a), (v += y - b));
     }
-    return [p.lng, p.lat];
+    return p;
+  }
+  /** Where the line from the eye through a point of the page meets the planet; beside it, the nearest point of its rim. */
+  ground(x, y) {
+    const { mid, tip, R, cam, rays } = this.ball,
+      [a, b] = [(x / this.box.clientWidth) * 2 - 1, 1 - (y / this.box.clientHeight) * 2],
+      d = [0, 1, 2].map((k) => rays[0][k] + rays[1][k] * a + rays[2][k] * b),
+      long = Math.hypot(...d),
+      q = [cam[0] - mid[0], cam[1] - mid[1], cam[2] + R],
+      t = q.reduce((s, v, k) => s + (v * d[k]) / long, 0),
+      hit = t * t - q.reduce((s, v) => s + v * v, 0) + R * R,
+      go = -t - Math.sqrt(Math.max(0, hit)),
+      p = q.map((v, k) => v + (d[k] / long) * go),
+      r = Math.hypot(...p),
+      n = p.map((v) => v / r),
+      s = tip[1] * -n[1] + tip[0] * n[2],
+      l = Math.atan2(n[0], tip[1] * n[2] + tip[0] * n[1]);
+    return [(mid[0] + FROM[0] + l / 2 / Math.PI) * 360 - 180, (Math.asin(Math.max(-0.99, Math.min(0.99, s))) * 180) / Math.PI];
   }
   /** May the visitor move the map now? */
   let(free) {
@@ -825,6 +891,7 @@ export class NightMap {
       W = gl.drawingBufferWidth,
       H = gl.drawingBufferHeight;
     this.seen = eye;
+    this.globe(eye);
     if (this.fresh) this.load();
     for (const s of this.sides) {
       if (s.moved) s.servedT.put(s.shown);
@@ -840,14 +907,53 @@ export class NightMap {
         b = Math.round((p.x + p.w) * W);
       if (b - a < 1) continue;
       gl.scissor(a, 0, b - a, H);
-      draw.call(this, gl, eye, this.sides[p.side], W, H);
+      draw.call(this, gl, this.eye, this.sides[p.side], W, H);
     }
     gl.disable(gl.SCISSOR_TEST);
     gl.bindVertexArray(null);
   }
+  /** Where the planet is in this picture: from far away the map is a ball, close to the ground it is flat. */
+  globe(eye) {
+    this.eye = new Float32Array(eye);
+    const c = this.libre.getCenter(),
+      a = (c.lat * Math.PI) / 180,
+      z = this.libre.getZoom(),
+      back = inverse(eye),
+      [, , , w] = back,
+      deep = -w[3] / w[2], // the depth at which a point of the screen is a direction
+      cam = [0, 1, 2].map((k) => back[k][2] / w[2]);
+    let rays = [
+      [0, 0, deep, 1],
+      [1, 0, 0, 0],
+      [0, 1, 0, 0],
+    ].map((v) => [0, 1, 2].map((k) => back[k].reduce((s, x, i) => s + x * v[i], 0)));
+    this.ball = { mid: merc(c.lng, c.lat), tip: [Math.sin(a), Math.cos(a)], R: 1 / (2 * Math.PI * Math.cos(a)), bend: 1 - soft((z - 6.6) / 1.2), cam, rays };
+  }
+  tell(gl, u) {
+    const { mid, tip, R, bend, cam, rays } = this.ball;
+    gl.uniform2f(u.mid, ...mid);
+    gl.uniform2f(u.tip, ...tip);
+    gl.uniform1f(u.R, R);
+    gl.uniform1f(u.bend, bend);
+    if (u.cam) gl.uniform3f(u.cam, ...cam);
+    if (u.rayA) ['rayA', 'rayB', 'rayC'].forEach((k, i) => gl.uniform3f(u[k], ...rays[i]));
+  }
+  /** A place of the map in space, the same as in the shaders, and whether it is on our side of the planet. */
+  stand(u, v, h) {
+    const { mid, tip, R, bend, cam } = this.ball,
+      l = (u - mid[0]) * 2 * Math.PI,
+      y = (0.5 - v - FROM[1]) * 2 * Math.PI,
+      s = Math.tanh(y),
+      c = 1 / Math.cosh(y),
+      n = [c * Math.sin(l), tip[0] * c * Math.cos(l) - tip[1] * s, tip[0] * s + tip[1] * c * Math.cos(l)],
+      p = [mid[0] + n[0] * (R + h), mid[1] + n[1] * (R + h), n[2] * (R + h) - R],
+      flat = [u, v, h];
+    return { p: p.map((x, k) => flat[k] + (x - flat[k]) * bend), here: bend < 1 || n.reduce((t, x, k) => t + x * (cam[k] - p[k]), 0) > 0.004 };
+  }
   use(gl, { p, u }, eye, side, textures) {
     gl.useProgram(p);
     gl.uniformMatrix4fv(u.eye, false, eye);
+    this.tell(gl, u);
     gl.uniform1f(u.lift, this.up ?? 0);
     [['heights', this.heights], ...textures].forEach(([name, t], i) => {
       gl.activeTexture(gl.TEXTURE0 + i);
@@ -856,7 +962,19 @@ export class NightMap {
     });
     return u;
   }
-  photo(gl, eye, side) {
+  photo(gl, eye, side, W, H) {
+    if (this.ball.bend > 0) {
+      const { p, u } = this.earth_;
+      gl.useProgram(p);
+      this.tell(gl, u);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.earth);
+      gl.uniform1i(u.earth, 0);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.bindVertexArray(this.empty);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
     const z = this.libre.getZoom(),
       u = this.use(gl, this.photo_, eye, side, [
         ['night', this.night],
@@ -864,7 +982,7 @@ export class NightMap {
         ['fed', this.fed],
         ['other', this.sides[0].servedT.t],
         ['preview', this.preview ?? this.night],
-        ['reach', this.reach],
+        ['soil', this.soil],
         ['relief', this.relief],
       ]);
     gl.uniform1f(u.fade, this.fade);
@@ -888,8 +1006,8 @@ export class NightMap {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     [
-      [1, [0.62, 0.72, 0.68, 0.13 * near], 0.6],
-      [0, [0.81, 0.88, 0.84, 0.46 * near], 1],
+      [1, [0.62, 0.72, 0.95, 0.10 * near], 0.6],
+      [0, [0.72, 0.83, 1, 0.40 * near], 1],
     ].forEach(([k, color, wide]) => {
       gl.uniform4f(u.color, ...color);
       gl.uniform1f(u.px, ratio * wide * Math.min(1.8, 0.8 + (z - 3) / 6));

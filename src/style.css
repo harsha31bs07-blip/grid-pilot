@@ -1,12 +1,12 @@
 @import '@fontsource-variable/anek-latin/wdth.css';
 :root {
-  --ink: #050908;
-  --card: #0b1210;
-  --lift: #16201d;
-  --lift2: #202d29;
+  --ink: #04070f;
+  --card: #0a101c;
+  --lift: #151d2d;
+  --lift2: #1f2a40;
   --bone: #f1ead9;
-  --dim: #a3a794;
-  --line: #25312d;
+  --dim: #a9adb4;
+  --line: #243049;
   --lamp: #ffb35a;
   --ember: #ff7a4a;
   --mint: #92e6b4;
@@ -111,7 +111,7 @@ h3 {
   pointer-events: none;
 }
 [data-state='intro'] #shade {
-  background: linear-gradient(90deg, rgba(5, 9, 8, 0.94), rgba(5, 9, 8, 0.72) 30%, transparent 56%);
+  background: linear-gradient(90deg, rgba(4, 7, 15, 0.94), rgba(4, 7, 15, 0.72) 30%, transparent 56%);
 }
 #labels span {
   position: fixed;
@@ -218,7 +218,7 @@ h3 {
   position: absolute;
   padding: 4px 12px;
   border-radius: 8px;
-  background: rgba(8, 13, 12, 0.72);
+  background: rgba(7, 12, 22, 0.72);
   white-space: nowrap;
 }
 #sides span:first-child {
@@ -238,7 +238,7 @@ h3 {
   display: flex;
   align-items: center;
   border-radius: var(--round);
-  background: rgba(13, 20, 18, 0.94);
+  background: rgba(10, 16, 29, 0.94);
   box-shadow: inset 0 0 0 1px var(--hair);
 }
 #search i {
@@ -262,7 +262,7 @@ h3 {
   display: grid;
   border-radius: var(--round);
   overflow: hidden;
-  background: rgba(13, 20, 18, 0.94);
+  background: rgba(10, 16, 29, 0.94);
   box-shadow: inset 0 0 0 1px var(--hair);
 }
 #zoom button + button {
@@ -292,7 +292,7 @@ h3 {
   gap: 8px;
   padding: 7px 12px 7px 10px;
   border-radius: var(--round);
-  background: rgba(13, 20, 18, 0.92);
+  background: rgba(10, 16, 29, 0.92);
   box-shadow: inset 0 0 0 1px var(--hair);
 }
 #legend span::before {
@@ -313,7 +313,7 @@ h3 {
   bottom: 10px;
   padding: 2px 8px;
   border-radius: 6px;
-  background: rgba(5, 9, 8, 0.6);
+  background: rgba(4, 7, 15, 0.6);
   font-size: 12px;
   color: var(--dim);
 }
@@ -428,7 +428,7 @@ h1 {
   flex-direction: column;
   padding: 8px 24px 24px;
   border-radius: 20px;
-  background: rgba(13, 20, 18, 0.96);
+  background: rgba(10, 16, 29, 0.96);
   box-shadow:
     inset 0 0 0 1px var(--hair),
     0 16px 48px rgba(0, 0, 0, 0.5);
@@ -1071,7 +1071,7 @@ footer {
   display: grid;
   padding: 5px 9px 4px;
   border-radius: 8px;
-  background: rgba(5, 9, 8, 0.82);
+  background: rgba(4, 7, 15, 0.82);
 }
 .cord b {
   font-size: 18px;
@@ -1235,7 +1235,7 @@ footer {
   bottom: 22px;
   padding: 9px 22px;
   border-radius: var(--round);
-  background: rgba(11, 17, 15, 0.86);
+  background: rgba(9, 15, 27, 0.86);
   transform: translateX(-50%);
   color: var(--bone);
   font-size: 16px;
@@ -1281,7 +1281,7 @@ dialog {
   overscroll-behavior: contain;
 }
 dialog::backdrop {
-  background: rgba(3, 6, 5, 0.78);
+  background: rgba(3, 5, 11, 0.78);
 }
 dialog form {
   position: sticky;
@@ -1612,7 +1612,7 @@ dd {
 /* ---- phone: the panel comes up from below */
 @media (max-width: 760px) {
   [data-state='intro'] #shade {
-    background: linear-gradient(transparent calc(var(--start, 40vh) - 40px), rgba(5, 9, 8, 0.96) calc(var(--start, 40vh) + 6px));
+    background: linear-gradient(transparent calc(var(--start, 40vh) - 40px), rgba(4, 7, 15, 0.96) calc(var(--start, 40vh) + 6px));
   }
   #intro {
     left: 20px;
@@ -1761,7 +1761,7 @@ dd {
     right: 0;
     margin: 0;
     padding: max(8px, env(safe-area-inset-top)) 8px 26px;
-    background: linear-gradient(rgba(5, 9, 8, 0.9) 45%, transparent);
+    background: linear-gradient(rgba(4, 7, 15, 0.9) 45%, transparent);
     pointer-events: none;
   }
   header button {
@@ -1907,7 +1907,7 @@ dd {
     width: 42px;
     height: 42px;
     overflow: hidden;
-    background: rgba(11, 18, 16, 0.86);
+    background: rgba(9, 15, 27, 0.86);
     transition: width 0.25s ease-out;
   }
   #search:focus-within {
@@ -1935,7 +1935,7 @@ dd {
     bottom: auto;
     left: auto;
     right: 12px;
-    background: rgba(11, 18, 16, 0.86);
+    background: rgba(9, 15, 27, 0.86);
   }
   #zoom button {
     width: 42px;

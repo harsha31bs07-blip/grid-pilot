@@ -20,9 +20,9 @@ import { DAYS, clock, count, people, say, words } from './story.js';
 import { Turn } from './turn.js';
 import { Ways } from './way.js';
 
-const HOME = { x: 82.6, y: 22.3, far: 64, tilt: 0.8 },
-  HOME_PHONE = { x: 82.3, y: 22.6, far: 62, tilt: 0.7 },
-  WHOLE = { x: 82.6, y: 22.3, far: 62, tilt: 0.8 },
+const HOME = { x: 82.6, y: 20.6, far: 69, tilt: 0.8 },
+  HOME_PHONE = { x: 82.3, y: 21, far: 64, tilt: 0.7 },
+  WHOLE = { x: 82.6, y: 20.6, far: 67, tilt: 0.8 },
   STEP = 10; // minutes from one point of the curve to the next
 const LATER = 1,
   ALONE = 2,
@@ -1507,8 +1507,8 @@ const picture = (name) =>
 /** The mountains and the cloud of a cyclone, made in Blender. Without them the map stays flat and everything works. */
 async function mountains(sharp) {
   try {
-    const [heights, relief, cloud] = await Promise.all(['heights', 'relief', 'cloud'].map(picture));
-    map.rise({ heights, relief, cloud });
+    const [heights, relief, cloud, soil] = await Promise.all(['heights', 'relief', 'cloud', 'soil'].map(picture));
+    map.rise({ heights, relief, cloud, soil });
     names(true);
     if (phone.matches) return;
     await sharp;
@@ -1533,11 +1533,12 @@ async function detail() {
 
 try {
   const data = Promise.all(['engine.wasm', 'india.json', 'july.json'].map((f) => file(f, 'arrayBuffer')));
-  const [loaded, ready, ground, night, fed, routes, places, g] = await Promise.all([
+  const [loaded, ready, ground, night, earth, fed, routes, places, g] = await Promise.all([
     data,
     data.then(engine),
     file('map/land.json', 'json'),
     picture('night-small'),
+    picture('earth'),
     file('map/fed.bin', 'arrayBuffer'),
     file('map/routes.bin?v=2', 'arrayBuffer'),
     file('map/places.json', 'json'),
@@ -1551,7 +1552,7 @@ try {
     const all = t[5].reduce((s, [, k]) => s + k, 0);
     return [...t.slice(0, 5), t[5].map(([i, k]) => [i, k / all])];
   }); // the shares of the places that feed a town, together one
-  map = await NightMap.make($('#map'), { land: ground, buses: grid.buses, grid, night, fed, routes, mobile: phone.matches });
+  map = await NightMap.make($('#map'), { land: ground, buses: grid.buses, grid, night, earth, fed, routes, mobile: phone.matches });
   E = ready;
   ways = new Ways(grid);
   spot = new Spot(map, towns, ways);
