@@ -6,7 +6,7 @@
 
 **On 31 July 2012 the lights went out across half of India, for the second day in a row. We rebuilt India's grid in the browser, so that you can break it yourself and see who keeps their lights on when an AI is at the switch.**
 
-Tap the map, and power lines break there. On the left nobody helps. On the right the AI moves power to other plants and, if it must, cuts some homes by turns. Drag the line between the two sides: green is lit thanks to the AI, orange is dark because of it. All of it is a simulation and never touches a real grid.
+Tap the map, and power lines break there on a hot evening. On the left nobody helps. On the right the AI moves power to other plants and, if it must, cuts some homes by turns. Drag the line between the two sides: green is lit thanks to the AI, orange is dark because of it. All of it is a simulation and never touches a real grid.
 
 ![One accident near Lucknow on a hot evening, both sides at once. Green: lit thanks to the AI](docs/accident.jpg)
 
@@ -14,7 +14,7 @@ Tap the map, and power lines break there. On the left nobody helps. On the right
 
 ## Try this first
 
-1. **Break something.** Pick "Heat wave, then Lucknow loses its lines", or take a tool and draw your own accident, heat wave or cyclone. You can also stop a power plant. On a computer, "Copy link" at the end gives you a link that plays the same accident again, with the same numbers.
+1. **Break something.** The button starts with a heat wave, then Lucknow loses its lines ([direct link](https://grid-pilot.pages.dev/#lucknow)). A tap on the map of the start page does the same at any other place. We begin on a hot evening because the grid has the least room then, so there is the most for the AI to do. For an accident without the heat, or your own heat wave or cyclone, take a tool above the map. You can also stop a power plant. On a computer, "Copy link" at the end gives you a link that plays the same accident again, with the same numbers.
 2. **Find your town.** Type its name. You see its streets, whether it has power on each side, and which power plant its strongest line leads back to.
 3. **Play the blackouts of July 2012.** On 30 July the AI only gives advice, and in our simulation that is enough. On 31 July the same advice comes too late, because a phone call takes longer than the grid has left. So you hand it the switch.
 4. **Take the AI's place.** It is 12:57 on 31 July 2012 and the line trips in three minutes. Pull the states down with your finger until the guard says yes, then compare yourself with the AI.

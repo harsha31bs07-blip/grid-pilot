@@ -1,6 +1,6 @@
 // "Break something": the grid runs on and on, a visitor breaks it, and the AI answers on the right side of the line.
 import { Track, hourly } from './track.js';
-import { accident, damage, differs, km, REPAIR, SCENES, sceneEvents } from './free-core.js';
+import { accident, damage, differs, evening, km, REPAIR, SCENES, sceneEvents } from './free-core.js';
 import { icon } from './icons.js';
 import { write } from './link.js';
 import { $, calm, card, el, phone, row, side, desk } from './page.js';
@@ -142,6 +142,14 @@ export class Free {
       list.append(b);
     }
     card('What goes wrong today?', '', list, el('p', phone.matches ? 'Or choose a tool and break it yourself.' : 'Or take a tool above the map and break it yourself.', 'dim'));
+  }
+  /** Straight into the first situation, without the menu. */
+  first() {
+    this.play(SCENES[0]);
+  }
+  /** Somebody tapped the start page there. */
+  tapped(at) {
+    this.play(evening(this.near(...at), at));
   }
   play(scene) {
     if (this.log.length) this.reset();
@@ -362,7 +370,7 @@ export class Free {
         lines.length === 1
           ? `A line breaks near ${this.near(...at)}`
           : `${lines.length} lines break around ${this.near(...at)}`,
-        `Repaired after ${REPAIR} hours.`,
+        `${scene ? 'On a hot evening. ' : ''}Repaired after ${REPAIR} hours.`,
       );
     } else if (kind === 'station') {
       const s = this.plant(p.station);

@@ -1219,6 +1219,15 @@ drag($('#divider'), (e) => {
   touched++;
   split(cap((e.clientX - (run ? side() : 0)) / wide(), edge(), 1 - edge()));
 });
+// on the start page a tap on the line itself, not on its knob, means the place under it
+{
+  let from = null;
+  $('#divider').addEventListener('pointerdown', (e) => (from = e.target.id === 'divider' ? [e.clientX, e.clientY] : null));
+  $('#divider').addEventListener('pointerup', (e) => {
+    if (from && document.body.dataset.state === 'intro' && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 6) tapped(e.clientX, e.clientY);
+    from = null;
+  });
+}
 $('#divider').addEventListener('keydown', (e) => {
   const k = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
   if (k) {
@@ -1430,7 +1439,7 @@ async function first_tap(x, y) {
   }
   hint();
   feel('press');
-  if (await freely()) play_.accident(at, 120);
+  if (await freely()) play_.tapped(at);
 }
 function tapped(x, y) {
   if (began === 'opening' || run?.asking) return; // that tap only skipped the opening; a question comes first
@@ -1531,7 +1540,8 @@ for (const b of document.querySelectorAll('#rail button')) {
     if (!E) return;
     const { go } = b.dataset;
     if (!['#home', '#trick', '#how', '#sound'].includes(go)) home(); // leaves what is going on, as the way over the start page does
-    $(go).click();
+    if (go === '#break') freely(); // the bar opens the menu, the start page shows the first one at once
+    else $(go).click();
   };
 }
 $('#fold').onclick = () => {
@@ -1543,8 +1553,8 @@ $('#fold').onclick = () => {
   split(share);
   if (!turn) fly(calm.matches ? 0 : 0.5, true);
 };
-$('#break').onclick = () => {
-  if (E) freely();
+$('#break').onclick = async () => {
+  if (E && (await freely())) play_.first();
 };
 $('#grip').onclick = () => {
   if (run?.asking) return;
@@ -1667,6 +1677,7 @@ try {
   const again = location.hash.startsWith('#again=') && read(location.hash.slice(7));
   if (again) freely(again);
   else if (location.hash === '#start') home();
+  else if (location.hash === '#lucknow') $('#break').click(); // a link straight to the first situation
   else play8();
   requestAnimationFrame(loop);
   const sharp = phone.matches ? null : detail();

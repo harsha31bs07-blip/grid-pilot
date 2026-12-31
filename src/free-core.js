@@ -152,6 +152,9 @@ export const SCENES = [
   },
 ];
 
+/** The first tap on the start page: the same accident as with the tool, on a hot evening, when the grid has the least room. */
+export const evening = (place, at) => ({ place, plan: lost(at, 120) });
+
 /** Scene steps start at one. A link counts how many steps the worker has finished. */
 export function sceneEvents(scene, grid, seed, start) {
   const events = scene.plan(grid, seed).map((p) => {

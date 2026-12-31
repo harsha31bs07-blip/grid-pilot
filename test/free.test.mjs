@@ -5,13 +5,21 @@ import { readFileSync } from 'node:fs';
 import { engine } from '../src/engine.js';
 import { guard } from '../src/desk.js';
 import { Ways } from '../src/way.js';
-import { accident, breaks, Core, differs, km, LUCK, REPAIR, SCENES } from '../src/free-core.js';
+import { accident, breaks, Core, differs, evening, km, LUCK, REPAIR, SCENES, sceneEvents } from '../src/free-core.js';
 const file = (f) => readFileSync(new URL('../public/' + f, import.meta.url)),
   files = ['engine.wasm', 'india.json', 'july.json'].map(file),
   grid = JSON.parse(files[1]),
   G = await guard(Promise.resolve(new Response(file('guard.wasm'), { headers: { 'content-type': 'application/wasm' } }))),
   DELHI = [77.2, 28.6];
 const start = async (seed) => new Core(await engine(files), G, seed);
+
+test('a first tap on the start page brings the heat first, then breaks the lines at that place', () => {
+  const events = sceneEvents(evening('Delhi', DELHI), grid, 5, 0);
+  assert.deepEqual(events, [
+    { step: 0, kind: 'heat', at: DELHI, radius: 700 },
+    { step: 6, kind: 'lines', at: DELHI, radius: 120, seed: 5 },
+  ]);
+});
 
 test('the cyclone reaches Delhi before it fades, with time left for repairs', async () => {
   const c = await start(100),
