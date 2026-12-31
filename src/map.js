@@ -70,7 +70,7 @@ void main() {
   vec3 lamp = mix(mix(vec3(1., .55, .16), vec3(1., .76, .36), smoothstep(.06, .5, hot)), vec3(1., .94, .80), smoothstep(.5, .95, hot)); lamp = mix(lamp, vec3(.36, 1., .66), cut * .85);
   lamp *= mix(vec3(.62, .46, .32) * mix(1., .38, close), vec3(1.12), l.y); // the neighbours stay quiet
   vec3 ember = vec3(.62, .13, .05) * lamps * .55 * l.y;
-  vec3 dead = land * mix(1., .42, l.y * (1. - on));
+  vec3 dead = land * mix(1., .30, l.y * (1. - on));
   lamp = mix(lamp, vec3(.40, 1., .66) * (.8 + .6 * lamps), kept); dead = mix(dead, vec3(.020, .165, .098) + land * vec3(.4, 1.25, .8), kept * .9); // saved by the AI
   lamp = mix(lamp, vec3(1., .42, .18), smoothstep(.02, .25, lost) * .85); // and what it took away, also where that is little
   dead += vec3(.95, .36, .14) * .8 * smoothstep(.16, 0., abs(lost - .5)) * step(.05, lost); // an edge around what only the AI's side lost
@@ -89,7 +89,7 @@ void main() {
 const LINE_V = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 in vec2 corner; in vec4 ends; in float before; in uvec4 how; // from, to, number, kind: 1 between the regions, 2 the 220 kV level
-uniform mat4 eye; uniform vec2 screen; uniform float px, wide, small; uniform sampler2D served, full;
+uniform mat4 eye; uniform vec2 screen; uniform vec4 storm; uniform float px, wide, small; uniform sampler2D served, full;
 ${HIGH}
 out vec4 c; out float along, side; flat out float off, gone, hot, way_, fat;
 float look(sampler2D t, uint i) { return texelFetch(t, ivec2(int(i) % ${WIDE}, int(i) / ${WIDE}), 0).r; }
@@ -102,6 +102,7 @@ void main() {
   float w = px * mix(mix(1.7, 1.2, low) * scale, 4.5, hot) + px; fat = w / px;
   vec4 p = mix(a, b, corner.x); p.xy += (vec2(-way.y, way.x) * corner.y * w + way * (corner.x * 2. - 1.) * w * .5 * hot) / screen * p.w; gl_Position = vec4(p.xy, 0., p.w);
   vec4 calm = vec4(.72, .82, 1., mix(mix(.15, .065, low), mix(.47, .37, low), smoothstep(.5, 1., f))); calm.rgb = mix(calm.rgb, vec3(1., .74, .42), smoothstep(.7, 1., f));
+  float risk = storm.w * smoothstep(storm.z, storm.z * .55, distance(mix(ends.xy, ends.zw, corner.x), storm.xy)); calm = mix(calm, vec4(1., .86, .58, .62), risk * .8); // where gusts can break it
   c = off > .5 ? vec4(.92, .27, .13, mix(mix(.42, .2, low), .9, gone)) : mix(calm, vec4(1., .38, .16, 1.), hot);
   along = before + corner.x * length(ends.zw - ends.xy); side = corner.y;
 }`;
@@ -285,12 +286,12 @@ export class NightMap {
       style: style(),
       center: [81.5, 22],
       zoom: 4,
-      minZoom: 2.6,
+      minZoom: 2.3,
       maxZoom: 14.5,
       maxPitch: 60,
       maxBounds: [
-        [52, -6],
-        [114, 47],
+        [30, -30],
+        [135, 60],
       ],
       dragRotate: false,
       pitchWithRotate: false,
@@ -353,8 +354,8 @@ export class NightMap {
     layer('photo', 'water', this.photo, (gl) => this.begin(gl, night, fed, earth));
     layer('edge', 'villages', this.edge);
     layer('dark', 'edge', this.dark);
+    layer('sky', 'villages', (gl, eye, side, W, H) => this.sky.paint(gl, eye, side, W, H), (gl) => this.sky.begin(gl), (gl) => this.sky.make(gl));
     layer('power', 'villages', this.power);
-    layer('sky', undefined, (gl, eye, side, W, H) => this.sky.paint(gl, eye, side, W, H), (gl) => this.sky.begin(gl), (gl) => this.sky.make(gl));
     libre.on('move', () => {
       this.changed = true;
     });
@@ -894,6 +895,9 @@ export class NightMap {
     gl.disable(gl.SCISSOR_TEST);
     gl.bindVertexArray(null);
   }
+  merc(lon, lat) {
+    return merc(lon, lat);
+  }
   /** Where the planet is in this picture: from far away the map is a ball, close to the ground it is flat. */
   globe(eye) {
     this.eye = new Float32Array(eye);
@@ -1023,6 +1027,7 @@ export class NightMap {
     gl.uniform1f(u.px, this.libre.getPixelRatio() / 2);
     gl.uniform1f(u.wide, Math.min(2.4, Math.max(0.5, 0.5 + (z - 4.4) * 0.3)));
     gl.uniform1f(u.small, this.busy ? 1 : 0);
+    gl.uniform4f(u.storm, ...this.sky.danger);
     gl.uniform1f(u.time, this.time);
     gl.uniform1f(u.beat, 120 / (512 * 2 ** z)); // one bead every 120 px
     gl.enable(gl.BLEND);

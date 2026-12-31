@@ -927,6 +927,9 @@ footer {
     background: var(--lift2);
   }
 }
+.scenes button:focus-visible {
+  outline-offset: -2px;
+}
 .scenes b {
   font-size: 17px;
   font-stretch: 100%;
@@ -1621,7 +1624,9 @@ dd {
     right: 20px;
   }
   h1 {
-    font-size: clamp(52px, 17vw, 76px);
+    max-width: none;
+    font-size: clamp(42px, 13.9vw, 84px);
+    white-space: nowrap;
   }
   .lead {
     font-size: 18px;
@@ -1665,9 +1670,12 @@ dd {
   #legend span {
     padding: 4px 9px 4px 8px;
   }
+  .scenes {
+    margin-inline: -6px; /* the scrolling card cuts off what is wider */
+  }
   .scenes button {
     min-height: 52px;
-    padding: 6px 12px;
+    padding: 6px;
     column-gap: 12px;
   }
   .scenes .icon {
@@ -1677,7 +1685,8 @@ dd {
     padding: 8px;
   }
   .scenes button + button::before {
-    left: 60px;
+    left: 54px;
+    right: 6px;
   }
   .scenes span {
     display: none;

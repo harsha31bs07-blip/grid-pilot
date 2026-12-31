@@ -21,7 +21,7 @@ import { Turn } from './turn.js';
 import { Ways } from './way.js';
 
 const HOME = { x: 82.6, y: 22.4, far: 70, tilt: 0.12 },
-  HOME_PHONE = { x: 82.3, y: 22.4, far: 66, tilt: 0.12 },
+  HOME_PHONE = { x: 82.3, y: 21.4, far: 78, tilt: 0.12 },
   WHOLE = { x: 82.6, y: 22.4, far: 70, tilt: 0.12 },
   STEP = 10; // minutes from one point of the curve to the next
 const LATER = 1,

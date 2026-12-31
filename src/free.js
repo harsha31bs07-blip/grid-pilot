@@ -1,8 +1,9 @@
 // "Break something": the grid runs on and on, a visitor breaks it, and the AI answers on the right side of the line.
+import { Track, hourly } from './track.js';
 import { accident, damage, differs, km, REPAIR, SCENES, sceneEvents } from './free-core.js';
 import { icon } from './icons.js';
 import { write } from './link.js';
-import { $, calm, card, el, row } from './page.js';
+import { $, calm, card, el, phone, row } from './page.js';
 import { feel } from './sound.js';
 import { REAL } from './storm.js';
 import { count, words } from './story.js';
@@ -354,13 +355,14 @@ export class Free {
         );
     } else {
       this.way = way;
+      this.track = new Track(hourly(way), this.map.land.india);
       this.windy = true;
       this.trouble(
         what,
         kind,
         'A cyclone is coming',
         scene
-          ? 'It follows the dotted line at 25 km/h.'
+          ? 'It follows the light line at 25 km/h.'
           : `It follows your line, ${count(lengthOf(way))} km at 25 km/h.`,
       );
     }
@@ -749,8 +751,8 @@ export class Free {
             const [u, v] = put(p);
             i ? c.lineTo(u, v) : c.moveTo(u, v);
           });
-          c.strokeStyle = f.t < 0.16 ? 'rgba(255, 246, 230, .95)' : `rgba(255, 122, 74, ${0.9 * a})`;
-          c.lineWidth = 1 + 3 * a * a;
+          c.strokeStyle = f.t < 0.16 ? 'rgba(255, 246, 230, .8)' : `rgba(255, 122, 74, ${0.9 * a})`;
+          c.lineWidth = 1 + (phone.matches ? 0.8 : 1.3) * a * a;
           c.stroke();
         }
       });
@@ -759,16 +761,11 @@ export class Free {
       ring(s.at, s.radius * (calm.matches ? 1 : 0.25 + 1.1 * k), `rgba(255, 122, 74, ${0.9 * (1 - k)})`, 3);
     }
     if (this.way) {
-      const eye = this.eye,
-        line = this.way.map(put);
-      c.beginPath();
-      line.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])));
-      c.setLineDash([2, 7]);
-      c.lineCap = 'round';
-      c.lineWidth = 2;
-      c.strokeStyle = 'rgba(241, 234, 217, .55)';
-      c.stroke();
-      if (eye) map.sky.say(eye);
+      const { eye, track } = this;
+      if (eye) {
+        for (const pane of map.panes) half(pane, () => track.paint(c, (p) => map.place(p[0], p[1], pane), eye));
+        map.sky.say(eye);
+      }
     }
     if (drag && drag.tool !== 'station') {
       if (drag.tool === 'storm') {
@@ -809,7 +806,9 @@ export class Free {
         );
       }
     }
-    this.signs = []; // where the arrows stand, so that no name of a town is written over them
+    this.signs = [];
+    if (this.way && this.eye?.wind > 8) this.signs.push(...this.track.signs), this.track.label(c, put, this.eye, this.signs, right ? right.x * innerWidth : 0);
+    // where the arrows stand, so that no name of a town is written over them
     if (right)
       half(right, () => {
         const drawn = this.signs;

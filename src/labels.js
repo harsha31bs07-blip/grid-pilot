@@ -53,14 +53,15 @@ export function labels(map, towns, { now = false, focus = null, hide = false, si
         y > (pane.y + pane.h) * H - 8
       )
         continue;
+      const power = t[5].reduce((s, [i, q]) => s + q * lit[i], 0);
+      if (power >= 0.5 && map.sky.over(t[2], t[3])) continue; // on the cloud only the towns that it hit
       if (past.some(([u, v]) => Math.hypot(u - x, v - y) < 26)) continue;
       past.push([x, y]);
       if (x + wide > (pane.x + pane.w) * W) continue;
       const box = [x, y - 11, x + wide, y + 11];
       if (taken.some((b) => b[0] < box[2] + 14 && b[2] > box[0] - 14 && b[1] < box[3] + 7 && b[3] > box[1] - 7))
         continue;
-      const span = (pool[k] ??= $('#labels').appendChild(el('span'))),
-        power = t[5].reduce((s, [i, q]) => s + q * lit[i], 0);
+      const span = (pool[k] ??= $('#labels').appendChild(el('span')));
       k++;
       shown++;
       taken.push(box);

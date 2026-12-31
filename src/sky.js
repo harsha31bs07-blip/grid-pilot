@@ -94,9 +94,10 @@ void main() {
   for (int i = 0; i < 12; i++) { float h = textureLod(moon, q, 0.).b; if (h >= z) break; float k = max((z - h) * .5, .03); z -= k; q += go * k; }
   vec4 c = texture(moon, q); float light = c.r;
   vec3 rgb = mix(vec3(.050, .075, .150), vec3(.44, .55, .80), smoothstep(0., .55, light)); rgb = mix(rgb, vec3(.95, .97, 1.), smoothstep(.42, 1., light));
-  float a = c.g * mix(.62, .95, smoothstep(.25, .62, c.b));
+  float a = c.g * mix(.62, .95, smoothstep(.25, .62, c.b)), land = 0.;
   // the lamps under it light the cloud from below, as far as they still burn
-  vec2 g = ground / frame; if (g.x > 0. && g.y > 0. && g.x < 1. && g.y < 1.) { vec2 l = lit(served, g); vec3 t = textureLod(night, g, 2.6).rgb; float lamp = smoothstep(.16, .85, t.r) * l.x * mix(.3, 1., l.y); rgb += vec3(1., .66, .30) * lamp * (.62 - .38 * c.b); }
+  vec2 g = ground / frame; if (g.x > 0. && g.y > 0. && g.x < 1. && g.y < 1.) { vec2 l = lit(served, g); for (int i = 0; i < 4; i++) land += .25 * lit(served, clamp(g + (vec2(i & 1, i >> 1) * 2. - 1.) * size * .05 / frame, 0., 1.)).y; vec3 t = textureLod(night, g, 2.6).rgb; float lamp = smoothstep(.16, .85, t.r) * l.x * mix(.3, 1., l.y); rgb += vec3(1., .66, .30) * lamp * (.62 - .38 * c.b); }
+  a *= mix(1., mix(1., .74, smoothstep(.10, .50, r)), land); // over land the story lies under it
   rgb += vec3(.62, .74, 1.) * flash.z * exp(-dot(p - flash.xy, p - flash.xy) * 90.) * (.4 + c.b);
   // how far gusts can break lines: a soft ring of light
   float w = r - zone; rgb = rgb * a; float ring = zone > 0. ? (exp(-w * w * 26000.) * .30 + exp(-abs(w) * 34.) * .07) : 0.;
@@ -132,6 +133,16 @@ export class Sky {
   say(eye) {
     this.eye = eye;
     this.said = performance.now();
+  }
+  /** Where gusts can break lines, for the shader of the lines: middle, reach, how much of it to show. */
+  get danger() {
+    return this.at ? [...this.at, Math.max(1e-6, this.zone * this.size), this.power] : [0, 0, 1e-6, 0];
+  }
+  /** Is this place under the thick part of the cloud? */
+  over(lon, lat) {
+    if (!this.at || this.power < 0.3) return false;
+    const [x, y] = this.map.merc(lon, lat);
+    return Math.hypot(x - this.at[0], y - this.at[1]) < this.size * 0.62;
   }
   begin(gl) {
     const { map } = this;
@@ -199,7 +210,7 @@ export class Sky {
   step(dt, seconds, merc) {
     const there = this.eye && this.eye.wind > 8 && performance.now() - this.said < 250,
       goal = there ? Math.min(1, this.eye.wind / 30) : 0;
-    this.power += (goal - this.power) * (1 - Math.exp(-dt / 0.5));
+    this.power += (goal - this.power) * (1 - Math.exp(-dt / 0.32));
     if (this.power < 0.004) {
       this.at = null;
       this.power = 0;

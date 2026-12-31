@@ -1,6 +1,7 @@
 // "Draw your own storm": a line drawn over India becomes a cyclone over today's grid. Both sides are worked out while it moves, ten minutes of the storm at a time.
 import { Desk } from './desk.js';
 import { count, people, words } from './story.js';
+import { Track } from './track.js';
 
 export const REAL = [
   ['Fani', 2019],
@@ -185,11 +186,10 @@ export function paint(canvas, map, panes, { line, run, step, seconds, bent }) {
       };
     if (line) draw(line, 'rgba(241, 234, 217, .9)', 3);
     if (run) {
-      const h = (step + 1) / 6,
-        i = Math.min(run.path.length - 1, Math.floor(h));
-      draw(run.path, 'rgba(241, 234, 217, .6)', 2, [2, 7]);
-      if (bent) draw(bent, 'rgba(241, 234, 217, .95)', 3);
-      else
+      run.track ??= new Track(run.path, map.land.india, run.name);
+      run.track.last = Math.max(0, step / 6 - 1);
+      run.track.paint(c, at, eye, bent);
+      if (!bent)
         for (const q of [0.5, 0.75]) {
           const [u, v] = at(run.path[Math.floor((run.path.length - 1) * q)]);
           c.setLineDash([]);
@@ -201,11 +201,11 @@ export function paint(canvas, map, panes, { line, run, step, seconds, bent }) {
           c.lineWidth = 2;
           c.stroke();
         } // here the way can be taken and bent
-      draw([...run.path.slice(0, i + 1), [eye.lon, eye.lat]], 'rgba(241, 234, 217, .55)', 1.5);
       map.sky.say(eye);
     }
     c.restore();
   }
+  if (run && eye.wind > 8 && !bent) run.track.label(c, (p) => map.place(...p), eye, (run.signs = [...run.track.signs]), panes[1] ? panes[1].x * W : 0);
 }
 /** What the big numbers show: everybody without power, and how many of them the storm itself cut off. */
 export const split = ([all, own]) => {

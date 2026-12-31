@@ -1,5 +1,6 @@
 // "Your turn": 31 July 2012, 12:57. Three minutes before the line from Bina trips, a visitor pulls power off the states of the north by hand.
 // Every move goes through the engine and the guard, so the answer follows the finger.
+import { inside } from './track.js';
 import { feel } from './sound.js';
 import { hold } from './press.js';
 import { count, words } from './story.js';
@@ -31,15 +32,6 @@ const el = (tag, text, cls) => {
   return e;
 };
 const place = (line) => `the line from ${line.replace(/ \d+$/, '').replace('-', ' to ')}`;
-const inside = (ring, [x, y]) => {
-  let odd = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [a, b] = ring[i],
-      [c, d] = ring[j];
-    if (b > y !== d > y && x < ((c - a) * (y - b)) / (d - b) + a) odd = !odd;
-  }
-  return odd;
-};
 
 /** The fullest line, worked out from the guard's own numbers: { full, line, lost } with lost = -1 if nothing has to fail for it. */
 export function tight({ flow, limit, after, effect, loss, order }) {
