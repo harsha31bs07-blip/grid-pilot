@@ -1505,13 +1505,18 @@ const picture = (name) =>
   file(`map/${name}.webp`, 'blob').then((b) => createImageBitmap(b, { colorSpaceConversion: 'none' }));
 
 /** The mountains and the cloud of a cyclone, made in Blender. Without them the map stays flat and everything works. */
-async function mountains() {
+async function mountains(sharp) {
   try {
     const [heights, relief, cloud] = await Promise.all(['heights', 'relief', 'cloud'].map(picture));
     map.rise({ heights, relief, cloud });
     names(true);
+    if (phone.matches) return;
+    await sharp;
+    const large = await picture('relief-large');
+    map.finer(large);
+    large.close();
   } catch (e) {
-    console.warn('The map stays flat', e);
+    console.warn('The map stays flat, or a little soft', e);
   }
 }
 async function detail() {
@@ -1573,8 +1578,8 @@ try {
   else if (location.hash === '#start') home();
   else play8();
   requestAnimationFrame(loop);
-  mountains();
-  if (!phone.matches) detail();
+  const sharp = phone.matches ? null : detail();
+  mountains(sharp);
   $('#wait').textContent = '';
   // for tests and for the film: open a day, or go straight to its end
   window.hand = {

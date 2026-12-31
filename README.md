@@ -8,6 +8,8 @@ Tap the map, and power lines break there. On the left nobody helps. On the right
 
 ![One accident near Lucknow on a hot evening, both sides at once. Green: lit thanks to the AI](docs/accident.jpg)
 
+![A cyclone as strong as Fani on its way from Chennai to Delhi, in 3D, with both sides of the grid under it](docs/cyclone.jpg)
+
 ## Try this first
 
 1. **Break something.** Pick "Heat wave, then Lucknow loses its lines", or take a tool and draw your own accident, heat wave or cyclone. You can also stop a power plant. On a computer, "Copy link" at the end gives you a link that plays the same accident again, with the same numbers.

@@ -33,8 +33,8 @@ vec2 lit(sampler2D t, vec2 uv) {
   return vec2(in_ > .001 ? sum / in_ : 1., in_);
 }`;
 // the land stands up: real heights, drawn larger than they are, and flat again near the streets
-const ROWS = 176,
-  COLS = 160,
+const ROWS = 256,
+  COLS = 232,
   TALL = 0.0085; // the height of Everest on the map, in widths of the world
 const HIGH = `uniform sampler2D heights; uniform float lift;
 float high(vec2 uv) { float s = textureLod(heights, uv, 0.).r; return pow(s, 1.7) * lift; }`;
@@ -466,6 +466,13 @@ export class NightMap {
     gl.bindTexture(gl.TEXTURE_2D, null);
     this.rising = true;
   }
+  /** The same relief with twice the points each way, for coming closer. */
+  finer(relief) {
+    const old = this.relief;
+    this.relief = this.plain(relief);
+    this.gl.deleteTexture(old);
+    this.gl.bindTexture(this.gl.TEXTURE_2D, null);
+  }
   /** How far a place of the map is lifted, the same number as in the shaders. */
   lift(u, v) {
     if (!this.metres || !this.up) return 0;
@@ -808,7 +815,7 @@ export class NightMap {
     if (this.rising && this.raised < 1) this.raised = Math.min(1, this.raised + dt / 1.6);
     const z = this.libre.getZoom(),
       r = this.raised;
-    this.up = TALL * r * r * (3 - 2 * r) * Math.min(1, Math.max(0, (8.8 - z) / 1.8));
+    this.up = TALL * r * r * (3 - 2 * r) * (z < 4.7 ? 1 : z < 6.6 ? 1 - ((z - 4.7) / 1.9) * 0.68 : Math.max(0, 0.32 * ((8.8 - z) / 2.2))); // the nearer, the closer to the truth, and flat under the streets
     this.sky.step(dt, seconds, merc);
     this.libre.redraw();
   }

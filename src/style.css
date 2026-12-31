@@ -2168,3 +2168,10 @@ dd {
     display: none;
   }
 }
+
+@media (width <= 760px) {
+  /* one line on the phone; the heights are named under How good is it? */
+  #credit span {
+    display: none;
+  }
+}
